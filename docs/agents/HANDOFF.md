@@ -58,7 +58,8 @@ firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
 - Partes IV/V idempotentes por versión, con `regenerate` explícito.
 - Datos personales: autorización, solicitudes con plazo, exportación y supresión con retención legal.
 - Los diez asistentes que terminan en el chat le entregan el formulario y el documento leído
-  (`useStartIntakeConsultation`, `intakeMessage.ts`). El filtro de datos personales reconoce NIT y cédulas con puntos.
+  (`useStartIntakeConsultation`, `intakeMessage.ts`). Con documento, planeación, precios de transferencia, valoración,
+  conciliación y factibilidad generan su informe (`intakePipeline.ts`, `src/context/useIntakeReports.ts`). El filtro de datos personales reconoce NIT y cédulas con puntos.
 - 401 uniforme, propiedad por objeto, guard de destinos salientes, límites reales de archivos, CI con auditoría y SBOM.
 - React 19 sin errores de lint; accesibilidad del workspace revisada con axe y teclado; límites de error y 404.
 
@@ -83,8 +84,9 @@ firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
 
 - Cotejar la Ley 2646, los Decretos 1985 y 1986 de 2026 y el calendario 2027 con el texto oficial. Lo contradictorio
   entre fuentes sigue en N/D.
-- Planeación, precios de transferencia, valoración, dictamen, conciliación y factibilidad tienen un pipeline propio en
-  `/api/*`, pero la interfaz abre una consulta de chat. El asistente ya lo dice así; falta conectar esos pipelines.
+- El dictamen de revisoría fiscal (`/api/fiscal-audit-opinion`) no tiene interfaz: necesita un informe NIIF ya emitido.
+  Conectarlo exige resolver antes que la ruta recibe la Parte IV como texto del cliente.
+- Los cinco informes especializados corren en la pestaña: cambiar de área no los corta, cerrarla sí.
 - `erp_account_mapping`, `agent_telemetry` y `macro_factors` están en el esquema y ninguna migración las crea.
 - 15 vulnerabilidades altas transitivas sin parche compatible (0 críticas); motivo en `docs/AUDITORIA_OWASP_2026-08.md`.
 - Contraste de la landing (`/`), lector de pantalla real y `/admin`, que es una maqueta.
@@ -96,7 +98,7 @@ firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
 ## Próxima tarea recomendada
 
 Con `OPENAI_API_KEY` y autorización para su costo, medir el pipeline con el LLM real y revisar visualmente un PDF y un
-Excel. Después, conectar a la interfaz los seis pipelines especializados (`GenericPipelineIntake.tsx`).
+Excel. Los cinco informes especializados nunca se han ejecutado con el modelo real desde la interfaz.
 
 ## Cómo ahorrar contexto al continuar
 

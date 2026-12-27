@@ -18,6 +18,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   extractLegalReferences,
+  formatTime,
   resolveAgentPresentation,
   resolveFinalAnswer,
   UNVERIFIED_SOURCE_LABEL,
@@ -132,5 +133,13 @@ describe('resolveFinalAnswer', () => {
   it('usa el texto streameado si el evento result llego sin content', () => {
     const out = resolveFinalAnswer({ result: {}, streamed: 'texto', language: 'es' });
     expect(out).toEqual({ content: 'texto', truncated: false });
+  });
+});
+
+describe('formatTime', () => {
+  it('un mensaje sin hora no muestra "Invalid Date"', () => {
+    expect(formatTime('')).toBe('');
+    expect(formatTime('no es fecha')).toBe('');
+    expect(formatTime('2026-12-27T15:45:00Z')).toMatch(/\d{1,2}:45/);
   });
 });

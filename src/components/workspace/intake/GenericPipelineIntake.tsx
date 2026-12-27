@@ -10,7 +10,9 @@ import { StepWizard } from '@/design-system/components/StepWizard';
 import { FileUploadZone } from '@/design-system/components/FileUploadZone';
 import type { WizardStep } from '@/design-system/components/StepWizard';
 import type { CompanyMetadata } from '@/types/platform';
-import type { GenericChatCaseType } from './intakeMessage';
+import { UNIDADES_MONETARIAS, type UnidadMonetaria } from '@/lib/upload/ingest-directives';
+import type { GenericChatCaseType, GenericChatIntake } from './intakeMessage';
+import { buildIntakePipeline } from './intakePipeline';
 import { useStartIntakeConsultation } from './useStartIntakeConsultation';
 import { useDocumentExtraction, type FieldConfidence } from './useDocumentExtraction';
 
@@ -61,6 +63,7 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
   });
   const [period, setPeriod] = useState('2025');
   const [instructions, setInstructions] = useState('');
+  const [unidad, setUnidad] = useState<UnidadMonetaria | null>(null);
 
   // Prefill una sola vez por extracción, en el render en que llega (la
   // identidad del resultado la distingue de los re-renders posteriores, así que
@@ -69,6 +72,7 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
   const [prefilledFrom, setPrefilledFrom] = useState<typeof extraction>(null);
   if (extraction !== prefilledFrom) {
     setPrefilledFrom(extraction);
+    setUnidad(null);
     if (extraction) {
       const { company: found, fiscalPeriod } = extraction;
       setCompany((prev) => ({
@@ -92,17 +96,23 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
     return () => clearTimeout(timer);
   }, [prefilledFrom]);
 
+  const unitDeclared = extraction?.unit?.declared ?? null;
+  const intake: GenericChatIntake = {
+    caseType,
+    company: { ...company, entityType: company.entityType as CompanyMetadata['entityType'] },
+    period,
+    specialInstructions: instructions,
+  };
+  // Con datos suficientes se genera el informe especializado; si no, el caso
+  // abre una consulta de chat. La vista previa dice cuál de los dos ocurrirá.
+  const pipeline = buildIntakePipeline(
+    intake,
+    { rawText: extraction?.rawText ?? null, unidad: unitDeclared ? unidad : null },
+    language,
+  );
+
   const handleSubmit = () => {
-    startConsultation(
-      useCase,
-      {
-        caseType,
-        company: { ...company, entityType: company.entityType as CompanyMetadata['entityType'] },
-        period,
-        specialInstructions: instructions,
-      },
-      extractionState.chatDocument,
-    );
+    startConsultation(useCase, intake, extractionState.chatDocument, pipeline);
   };
 
   const confidence = extractionState.extracted?.confidence ?? {};
@@ -200,7 +210,11 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
     {
       id: 'review',
       label: t.stepData,
-      isValid: company.name.length > 0 && company.nit.length > 5,
+      isValid:
+        company.name.trim().length > 0 &&
+        company.nit.length > 5 &&
+        period.trim().length > 0 &&
+        (!unitDeclared || unidad !== null),
       component: (
         <div className="space-y-4 pb-6">
           <div>
@@ -218,6 +232,22 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
               </div>
             )}
           </div>
+
+          {unitDeclared && (
+            <div role="group" aria-labelledby="generic-unit-label" className="rounded-lg border border-warning bg-warning/10 px-4 py-3 space-y-2">
+              <p id="generic-unit-label" className="text-sm text-n-1000">
+                {(unitDeclared === 'miles' ? t.unitAskMiles : t.unitAskMillones)} *
+              </p>
+              <div className="flex gap-1.5 flex-wrap">
+                {UNIDADES_MONETARIAS.map(u => (
+                  <button key={u} type="button" aria-pressed={unidad === u} onClick={() => setUnidad(u)}
+                    className={cn('px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
+                      unidad === u ? 'border-n-900 bg-n-900 text-n-0' : 'border-n-300 text-n-800 hover:border-n-500')}
+                  >{t.units[u]}</button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
@@ -315,6 +345,10 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
             </div>
           </div>
 
+          <p role="status" className="text-sm text-n-800">
+            {pipeline ? t.modeReport : t.modeChat[caseType === 'fiscal_audit_opinion' ? 'opinion' : caseType === 'feasibility_study' ? 'project' : 'document']}
+          </p>
+
           {/* Pipeline */}
           <div className="bg-n-0 border border-n-200 rounded-xl p-4">
             <span className="text-2xs font-bold text-n-700 uppercase tracking-wider font-[family-name:var(--font-geist-mono)]">
@@ -349,7 +383,7 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
       onNext={() => setCurrentStep(s => Math.min(s + 1, steps.length - 1))}
       onBack={() => setCurrentStep(s => Math.max(s - 1, 0))}
       onSubmit={handleSubmit}
-      submitLabel={t.submitLabel.replace('{title}', title)}
+      submitLabel={(pipeline ? t.submitReport : t.submitLabel).replace('{title}', title)}
     />
   );
 }

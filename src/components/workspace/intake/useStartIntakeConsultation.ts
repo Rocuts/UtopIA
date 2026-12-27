@@ -6,6 +6,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import type { StoredDocument } from '@/lib/storage/conversation-history';
 import { buildIntakeMessage, type ChatIntake } from './intakeMessage';
+import type { IntakePipeline } from './intakePipeline';
 
 /**
  * Cierre común de los asistentes que terminan en el chat: abre la consulta con
@@ -19,10 +20,16 @@ export function useStartIntakeConsultation() {
   const pathname = usePathname();
 
   return useCallback(
-    (useCase: string, intake: ChatIntake, document: StoredDocument | null) => {
+    (
+      useCase: string,
+      intake: ChatIntake,
+      document: StoredDocument | null,
+      pipeline: IntakePipeline | null = null,
+    ) => {
       startConsultationFromIntake(useCase, {
         message: buildIntakeMessage(intake, language),
         documents: document ? [document] : [],
+        pipeline,
       });
       setActiveMode('chat');
       clearIntakeDraft(intake.caseType);

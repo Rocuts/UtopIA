@@ -49,6 +49,7 @@ import { TypingIndicator } from './chat/TypingIndicator';
 import { UserMessage } from './chat/UserMessage';
 import { AssistantMessage } from './chat/AssistantMessage';
 import { StarterChips } from './chat/StarterChips';
+import { REPORT_MESSAGE_PREFIX } from '@/context/useIntakeReports';
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -79,7 +80,14 @@ export function ChatWorkspace({
   onDocumentUploaded,
 }: ChatWorkspaceProps) {
   const { t } = useLanguage();
-  const { setIntelligencePanelData, intakeHandoff, clearIntakeHandoff } = useWorkspace();
+  const {
+    setIntelligencePanelData,
+    intakeHandoff,
+    clearIntakeHandoff,
+    intakeReports,
+    stopIntakeReport,
+    retryIntakeReport,
+  } = useWorkspace();
   // Consulta que llega de un asistente. Se fija al montar: el contexto la suelta
   // en cuanto se envía, y este componente sigue necesitando su documento.
   const [handoff] = useState(() =>
@@ -148,6 +156,41 @@ export function ChatWorkspace({
     toolLog: [],
   });
 
+  // Informe especializado lanzado desde un asistente. Corre en el proveedor del
+  // workspace; aquí sólo se muestra y, al terminar, se incorpora una vez.
+  const reportRun = intakeReports[conversationId];
+  const reportRunning = reportRun?.status === 'running';
+  const busy = isTyping || reportRunning;
+  if (reportRun?.status === 'done') {
+    const { report } = reportRun;
+    if (!messages.some(m => m.id === report.messageId)) {
+      setMessages([
+        ...messages,
+        { id: report.messageId, role: 'assistant', content: report.content, timestamp: report.document.uploadedAt },
+      ]);
+      if (!uploadedDocs.some(d => d.uploadedAt === report.document.uploadedAt)) {
+        const docs = [...uploadedDocs, report.document];
+        setUploadedDocs(docs);
+        setDocumentContext(joinDocContext(docs));
+      }
+    }
+  }
+  const reportError: ChatMessage | null = reportRun?.status === 'error'
+    ? {
+        id: `${REPORT_MESSAGE_PREFIX}error`,
+        role: 'assistant',
+        content: reportRun.stopped
+          ? (language === 'es' ? 'Detuvo la generación del informe.' : 'You stopped the report.')
+          : reportRun.detail ?? errorMessageText(
+              classifyError(reportRun.error, false) as ChatErrorKind,
+              language,
+            ),
+        timestamp: '',
+        errorKind: 'unknown',
+        onRetry: () => retryIntakeReport(conversationId),
+      }
+    : null;
+
   // Refs
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -184,7 +227,7 @@ export function ChatWorkspace({
     requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
   }, []);
 
-  useEffect(() => { scrollToBottom(); }, [messages, isTyping, scrollToBottom]);
+  useEffect(() => { scrollToBottom(); }, [messages, busy, scrollToBottom]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -544,6 +587,7 @@ export function ChatWorkspace({
     const timer = setTimeout(() => {
       handoffSentRef.current = true;
       clearIntakeHandoff();
+      if (!handoff.send) return;
       const first: ChatMessage[] = [{
         id: `intake-${handoff.conversationId}`,
         role: 'user',
@@ -560,7 +604,7 @@ export function ChatWorkspace({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isTyping) return;
+    if (!input.trim() || busy) return;
     let content = input.trim();
     if (content.length > 9_800) {
       // El servidor rechaza mensajes >10.000 chars — recortar e informar.
@@ -581,13 +625,17 @@ export function ChatWorkspace({
   };
 
   const handleStop = useCallback(() => {
+    if (reportRunning) {
+      stopIntakeReport(conversationId);
+      return;
+    }
     userAbortedRef.current = true;
     abortRef.current?.abort();
-  }, []);
+  }, [reportRunning, stopIntakeReport, conversationId]);
 
   /** Regenerate the last assistant reply by re-sending the prior user message. */
   const handleRegenerate = useCallback(() => {
-    if (isTyping) return;
+    if (busy) return;
     let lastUserIdx = -1;
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i].role === 'user') { lastUserIdx = i; break; }
@@ -596,7 +644,7 @@ export function ChatWorkspace({
     const truncated = messages.slice(0, lastUserIdx + 1);
     setMessages(truncated);
     sendMessage(truncated);
-  }, [isTyping, messages, sendMessage]);
+  }, [busy, messages, sendMessage]);
 
   const pickStarter = useCallback((prompt: string) => {
     setInput(prompt);
@@ -673,7 +721,7 @@ export function ChatWorkspace({
   };
 
   // Show starter chips only when the conversation is just the welcome message
-  const showStarters = !isTyping && messages.length === 1 && messages[0].id === '1';
+  const showStarters = !busy && messages.length === 1 && messages[0].id === '1';
   const hasUserMessages = messages.some(m => m.role === 'user');
 
   // ─── Render ─────────────────────────────────────────────────────────────────
@@ -734,16 +782,29 @@ export function ChatWorkspace({
                   language={language}
                   useCase={useCase}
                   isStreaming={streamingMessageId === msg.id}
-                  canRegenerate={hasUserMessages && msg.id !== '1' && !msg.errorKind}
+                  canRegenerate={hasUserMessages && msg.id !== '1' && !msg.errorKind && !msg.id.startsWith(REPORT_MESSAGE_PREFIX)}
                   onRegenerate={handleRegenerate}
                 />
+          )}
+          {reportError && (
+            <AssistantMessage
+              message={reportError}
+              language={language}
+              useCase={useCase}
+              canRegenerate={false}
+              onRegenerate={handleRegenerate}
+            />
           )}
           {showStarters && (
             <StarterChips useCase={useCase} language={language} onPick={pickStarter} />
           )}
           <AnimatePresence>
-            {isTyping && !streamingMessageId && (
-              <TypingIndicator language={language} progressStatus={progressStatus} />
+            {busy && !streamingMessageId && (
+              <TypingIndicator
+                language={language}
+                progressStatus={progressStatus}
+                detail={reportRun?.status === 'running' ? reportRun.progress ?? (language === 'es' ? 'Preparando el informe...' : 'Preparing the report...') : null}
+              />
             )}
           </AnimatePresence>
           <div ref={messagesEndRef} />
@@ -822,11 +883,11 @@ export function ChatWorkspace({
               placeholder={language === 'es'
                 ? (useCase === 'general' ? 'Escriba su consulta o suba un documento...' : 'Haga una pregunta sobre este caso...')
                 : (useCase === 'general' ? 'Type your question or upload a document...' : 'Ask a question about this case...')}
-              disabled={isTyping}
+              disabled={busy}
               className="flex-1 bg-transparent border-none focus:ring-0 text-n-900 text-md resize-none py-2.5 px-2 outline-none min-h-[40px] max-h-[120px] placeholder:text-n-400 disabled:opacity-50"
               aria-label={language === 'es' ? 'Escribir mensaje' : 'Type message'}
             />
-            {isTyping ? (
+            {busy ? (
               <button
                 type="button"
                 onClick={handleStop}

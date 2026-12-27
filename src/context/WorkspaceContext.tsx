@@ -30,6 +30,9 @@ import {
   type PendingRunRecord,
 } from '@/components/workspace/pipeline-resilience';
 
+import type { IntakePipeline } from '@/components/workspace/intake/intakePipeline';
+import { useIntakeReports, type IntakeReportRun } from './useIntakeReports';
+
 // ─── Preserved existing types ─────────────────────────────────────────────────
 
 export interface UploadedDocument {
@@ -48,11 +51,20 @@ export interface RiskAssessmentData {
   recommendations: string[];
 }
 
-/** Consulta abierta desde un asistente, pendiente de que el chat la envíe. */
+/** Consulta abierta desde un asistente. */
 export interface IntakeHandoff {
   conversationId: string;
   message: string;
   documents: StoredDocument[];
+  /** `false` cuando responde el informe especializado: el chat sólo la muestra. */
+  send: boolean;
+}
+
+export interface IntakeConsultation {
+  message: string;
+  documents: StoredDocument[];
+  /** Con pipeline se genera el informe especializado; sin él responde el chat. */
+  pipeline: IntakePipeline | null;
 }
 
 // ─── State shape ──────────────────────────────────────────────────────────────
@@ -74,9 +86,14 @@ export interface WorkspaceState {
   startNewConsultation: (useCase?: string) => void;
   /**
    * Abre una consulta con los datos de un asistente ya escritos como primer
-   * mensaje. ChatWorkspace la envía al montarse y llama `clearIntakeHandoff`.
+   * mensaje. Con `pipeline` lanza el informe especializado; sin él,
+   * ChatWorkspace la envía al montarse y llama `clearIntakeHandoff`.
    */
-  startConsultationFromIntake: (useCase: string, intake: Omit<IntakeHandoff, 'conversationId'>) => void;
+  startConsultationFromIntake: (useCase: string, intake: IntakeConsultation) => void;
+  /** Informes especializados de esta sesión, por conversación. */
+  intakeReports: Record<string, IntakeReportRun>;
+  stopIntakeReport: (conversationId: string) => void;
+  retryIntakeReport: (conversationId: string) => void;
   intakeHandoff: IntakeHandoff | null;
   clearIntakeHandoff: () => void;
   conversationListVersion: number;
@@ -273,8 +290,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     setRiskAssessmentState(null);
   }, []);
 
+  const refreshConversationList = useCallback(() => {
+    setConversationListVersion(prev => prev + 1);
+  }, []);
+
+  const {
+    runs: intakeReports,
+    startReport,
+    stopReport: stopIntakeReport,
+    retryReport: retryIntakeReport,
+  } = useIntakeReports(refreshConversationList);
+
   const startConsultationFromIntake = useCallback(
-    (useCase: string, intake: Omit<IntakeHandoff, 'conversationId'>) => {
+    (useCase: string, intake: IntakeConsultation) => {
       const conversationId = generateConversationId();
       const now = new Date().toISOString();
       const messages = [{ id: `intake-${conversationId}`, role: 'user' as const, content: intake.message }];
@@ -290,7 +318,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         riskLevel: 'bajo',
       });
       if (intake.documents.length > 0) saveConversationDocs(conversationId, intake.documents);
-      setIntakeHandoff({ conversationId, ...intake });
+      if (intake.pipeline) void startReport(conversationId, intake.pipeline);
+      setIntakeHandoff({
+        conversationId,
+        message: intake.message,
+        documents: intake.documents,
+        send: !intake.pipeline,
+      });
       setActiveCaseState(conversationId);
       setActiveUseCaseState(useCase);
       setUploadedDocuments(
@@ -304,16 +338,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         })),
       );
       setRiskAssessmentState(null);
-      setConversationListVersion((prev) => prev + 1);
+      refreshConversationList();
     },
-    [],
+    [startReport, refreshConversationList],
   );
 
   const clearIntakeHandoff = useCallback(() => setIntakeHandoff(null), []);
-
-  const refreshConversationList = useCallback(() => {
-    setConversationListVersion(prev => prev + 1);
-  }, []);
 
   // New methods
   const setActiveCaseType = useCallback((ct: CaseType | null) => {
@@ -524,6 +554,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         startConsultationFromIntake,
         intakeHandoff,
         clearIntakeHandoff,
+        intakeReports,
+        stopIntakeReport,
+        retryIntakeReport,
         conversationListVersion,
         refreshConversationList,
 

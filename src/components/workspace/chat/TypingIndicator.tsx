@@ -3,7 +3,16 @@
 import { motion } from 'motion/react';
 import { SPRING } from './constants';
 
-export function TypingIndicator({ language, progressStatus }: { language: 'es' | 'en'; progressStatus?: string }) {
+export function TypingIndicator({
+  language,
+  progressStatus,
+  detail,
+}: {
+  language: 'es' | 'en';
+  progressStatus?: string;
+  /** Texto de avance ya legible; tiene prioridad sobre `progressStatus`. */
+  detail?: string | null;
+}) {
   const labels: Record<string, Record<string, string>> = {
     classifying: { es: 'Clasificando su consulta...', en: 'Classifying your query...' },
     enhancing: { es: 'Mejorando su pregunta...', en: 'Enhancing your question...' },
@@ -12,7 +21,7 @@ export function TypingIndicator({ language, progressStatus }: { language: 'es' |
     synthesizing: { es: 'Sintetizando respuesta...', en: 'Synthesizing response...' },
   };
 
-  const label = progressStatus && labels[progressStatus]
+  const label = detail ? detail : progressStatus && labels[progressStatus]
     ? labels[progressStatus][language]
     : (language === 'es' ? 'Analizando su consulta...' : 'Analyzing your consultation...');
 

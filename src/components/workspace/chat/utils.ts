@@ -13,9 +13,12 @@ export function generateId(): string {
 }
 
 export function formatTime(iso: string): string {
-  try {
-    return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch { return ''; }
+  // Los mensajes recargados del historial no guardan hora: `new Date('')` no
+  // lanza, devuelve una fecha inválida que se mostraba como "Invalid Date".
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 /**
