@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { executeTool, getToolsForAgent } from '@/lib/agents/tools/registry';
 import { SANCTION_INPUT_FIELDS, calculateSanction } from '../sanction-calculator';
@@ -26,6 +26,15 @@ import {
   sanctionToolInputSchema,
   toSanctionCalculation,
 } from '../sanction-contract';
+
+// Las cifras esperadas son de 2026. La UVT depende de la fecha de liquidación,
+// así que se fija el reloj para que no caduquen el 1 de enero.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-20T12:00:00-05:00') });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const CASO_SALDO_A_FAVOR = {
   type: 'extemporaneidad' as const,

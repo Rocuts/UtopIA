@@ -18,7 +18,9 @@
  * - Intereses moratorios (Arts. 634 y 635 E.T.) — INTERÉS SIMPLE liquidado día a día
  *   (Art. 635 E.T. mod. Art. 279 Ley 1819/2016; Concepto DIAN 013463 de 2023).
  *
- * UVT 2026 = $52.374 COP (Resolución DIAN 000238 del 15-dic-2025).
+ * UVT: la del año de liquidación, del registro `parametros-anuales.ts`
+ * (2026 = $52.374, Resolución DIAN 000238 del 15-dic-2025). Sin UVT oficial del
+ * año, las sanciones que dependen de ella son N/D.
  *
  * APROXIMACIONES (obligatorias, no cosméticas):
  * - Art. 868 E.T. inciso final lit. c): todo valor absoluto derivado de la UVT
@@ -36,7 +38,10 @@
  * son N/D (SanctionInputError con el motivo).
  */
 
-const UVT_2026 = 52_374;
+import { exigirParametro, valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
+import { alivioLey2646Vigente } from '@/lib/normativa/reformas/ley-2646-2026';
+
+const UVT_2026 = exigirParametro('UVT', 2026);
 
 /**
  * Aproximación de valores absolutos expresados en UVT — Art. 868 E.T., inciso
@@ -70,7 +75,9 @@ export function aproximarValorDeclaracion(valor: number): number {
 }
 
 /**
- * Sanción mínima — Art. 639 E.T.: 10 UVT.
+ * Sanción mínima de 2026 — Art. 639 E.T.: 10 UVT. Es la cifra que citan los
+ * textos rotulados «2026»; el cálculo usa la del año de liquidación
+ * (`parametrosUvt`).
  * 10 × $52.374 = $523.740 → aproximado por Art. 868 lit. c) a $524.000 (2026).
  * UVT 2026: Resolución DIAN 000238 del 15-dic-2025.
  */
@@ -78,22 +85,36 @@ const MIN_SANCTION_UVT = 10;
 export const MIN_SANCTION = aproximarValorAbsolutoUvt(MIN_SANCTION_UVT * UVT_2026); // $524.000 COP
 
 /**
- * Tope absoluto de la sanción por extemporaneidad cuando NO existe saldo a
- * favor — Art. 641 E.T., incisos 2º y 3º: 2.500 UVT.
- * 2.500 × $52.374 = $130.935.000 (2026).
+ * Topes absolutos de la extemporaneidad cuando NO existe saldo a favor.
+ * Art. 641 E.T., incisos 2º y 3º: 2.500 UVT ($130.935.000 en 2026).
+ * Art. 642 E.T., inciso 2º: 5.000 UVT ($261.870.000 en 2026).
  */
 const TOPE_EXTEMPORANEIDAD_UVT = 2_500;
-const TOPE_EXTEMPORANEIDAD = aproximarValorAbsolutoUvt(TOPE_EXTEMPORANEIDAD_UVT * UVT_2026); // $130.935.000
+const TOPE_EXTEMPORANEIDAD_POST_EMPLAZAMIENTO_UVT = 5_000;
+
+/** UVT con que se liquida la sanción: la del año de la fecha de liquidación. */
+interface ParametrosUvt {
+  anio: number;
+  uvt: number;
+  minSanction: number;
+}
 
 /**
- * Tope absoluto de la sanción por extemporaneidad POSTERIOR al emplazamiento
- * cuando NO existe saldo a favor — Art. 642 E.T., inciso 2º: 5.000 UVT.
- * 5.000 × $52.374 = $261.870.000 (2026).
+ * La sanción mínima y los topes en UVT se miden con la UVT del año en que se
+ * liquida (hora de Colombia), no con la del año gravable de la declaración. Si
+ * la DIAN no ha expedido la de ese año, el resultado es N/D.
  */
-const TOPE_EXTEMPORANEIDAD_POST_EMPLAZAMIENTO_UVT = 5_000;
-const TOPE_EXTEMPORANEIDAD_POST_EMPLAZAMIENTO = aproximarValorAbsolutoUvt(
-  TOPE_EXTEMPORANEIDAD_POST_EMPLAZAMIENTO_UVT * UVT_2026,
-); // $261.870.000
+function parametrosUvt(hoy: Date): ParametrosUvt {
+  const anio = Number(mesColombia(hoy).slice(0, 4));
+  const uvt = valorParaLiquidar('UVT', anio);
+  if (uvt === null) {
+    throw new SanctionInputError(
+      `Sanción N/D: no hay una UVT ${anio} oficial registrada (resolución de la DIAN, Art. 868 E.T.). ` +
+        'La sanción mínima (Art. 639 E.T.) y los topes en UVT dependen de ella; no se usa la de otro año.',
+    );
+  }
+  return { anio, uvt, minSanction: aproximarValorAbsolutoUvt(MIN_SANCTION_UVT * uvt) };
+}
 
 /**
  * Tasa de usura certificada por la Superintendencia Financiera (E.A., %) por
@@ -109,6 +130,13 @@ const TOPE_EXTEMPORANEIDAD_POST_EMPLAZAMIENTO = aproximarValorAbsolutoUvt(
  */
 export const TASA_USURA_CERTIFICADA: Readonly<Record<string, { usuraEA: number; fuente: string }>> = {
   '2026-08': { usuraEA: 29.66, fuente: 'Res. Superfinanciera 1139 del 31-jul-2026' },
+  // 2026-09 a 2026-12: cifra y resolución coincidentes en dos o más fuentes
+  // secundarias (Ámbito Jurídico, Actualícese, El Colombiano, Portafolio). Ver
+  // docs/spec/normativa-2027.md. Enero de 2027 no estaba certificado.
+  '2026-09': { usuraEA: 29.24, fuente: 'Res. Superfinanciera 1260 de 2026' },
+  '2026-10': { usuraEA: 28.59, fuente: 'Res. Superfinanciera 1472 del 30-sep-2026' },
+  '2026-11': { usuraEA: 28.34, fuente: 'Res. Superfinanciera 1707 de 2026' },
+  '2026-12': { usuraEA: 29.27, fuente: 'Res. Superfinanciera 1908 de 2026' },
 };
 
 /** Puntos porcentuales que el Art. 635 E.T. resta a la tasa de usura. */
@@ -313,7 +341,6 @@ interface ReglaExtemporaneidad {
   topePatrimonio: number;
   multiploSaldoAFavor: number;
   topeUvt: number;
-  topeUvtCop: number;
   /** Art. 640 nums. 1-2 lit. b): no hay gradualidad si ya hubo emplazamiento. */
   admiteReduccion640: boolean;
 }
@@ -329,7 +356,6 @@ const REGLA_ART_641: ReglaExtemporaneidad = {
   topePatrimonio: 0.1,
   multiploSaldoAFavor: 2,
   topeUvt: TOPE_EXTEMPORANEIDAD_UVT,
-  topeUvtCop: TOPE_EXTEMPORANEIDAD,
   admiteReduccion640: true,
 };
 
@@ -344,7 +370,6 @@ const REGLA_ART_642: ReglaExtemporaneidad = {
   topePatrimonio: 0.2,
   multiploSaldoAFavor: 4,
   topeUvt: TOPE_EXTEMPORANEIDAD_POST_EMPLAZAMIENTO_UVT,
-  topeUvtCop: TOPE_EXTEMPORANEIDAD_POST_EMPLAZAMIENTO,
   admiteReduccion640: false,
 };
 
@@ -419,8 +444,11 @@ function aplicarReduccion640(
  */
 function calcExtemporaneidad(
   params: SanctionCalculation,
-  regla: ReglaExtemporaneidad = REGLA_ART_641,
+  regla: ReglaExtemporaneidad,
+  { anio, uvt, minSanction }: ParametrosUvt,
 ): SanctionResult {
+  const topeUvtCop = aproximarValorAbsolutoUvt(regla.topeUvt * uvt);
+  const topeUvtTxt = `$${topeUvtCop.toLocaleString('es-CO')} en ${anio}`;
   const {
     taxDue = 0,
     grossIncome = 0,
@@ -443,11 +471,11 @@ function calcExtemporaneidad(
    * cuando NO existiere saldo a favor.
    */
   const topeSaldo = saldoAFavor * regla.multiploSaldoAFavor;
-  const topeAlterno = saldoAFavor > 0 ? topeSaldo : regla.topeUvtCop;
+  const topeAlterno = saldoAFavor > 0 ? topeSaldo : topeUvtCop;
   const topeAlternoLabel =
     saldoAFavor > 0
       ? `${regla.multiploSaldoAFavor} x saldo a favor (${formatCOP(topeSaldo)})`
-      : `${new Intl.NumberFormat('es-CO').format(regla.topeUvt)} UVT (${formatCOP(regla.topeUvtCop)})`;
+      : `${new Intl.NumberFormat('es-CO').format(regla.topeUvt)} UVT (${formatCOP(topeUvtCop)})`;
 
   if (taxDue > 0) {
     const rawAmount = taxDue * regla.tasaImpuesto * months;
@@ -509,8 +537,8 @@ function calcExtemporaneidad(
         ? `El calculo bruto excede ese tope, por lo que la sancion queda en ${formatCOP(maxAmount)}.`
         : `El resultado es ${formatCOP(amount)}.`);
   } else {
-    amount = MIN_SANCTION;
-    formula = `Sancion minima: 10 UVT = ${formatCOP(MIN_SANCTION)}`;
+    amount = minSanction;
+    formula = `Sancion minima: 10 UVT = ${formatCOP(minSanction)}`;
     explanation =
       'Sin impuesto a cargo, sin ingresos brutos y sin patrimonio liquido del ano anterior ' +
       'reportados, se aplica la sancion minima de 10 UVT (Art. 639 E.T.). Si la empresa si ' +
@@ -528,10 +556,10 @@ function calcExtemporaneidad(
   }
 
   // Sancion minima — Art. 639 E.T. ("incluidas las sanciones reducidas").
-  if (amount < MIN_SANCTION) {
-    amount = MIN_SANCTION;
-    formula += ` -> Ajustado a sancion minima: 10 UVT = ${formatCOP(MIN_SANCTION)}`;
-    explanation += ` Nota: El valor calculado es inferior a la sancion minima de 10 UVT (${formatCOP(MIN_SANCTION)}), por lo que se aplica el minimo (Art. 639 E.T., incluidas las sanciones reducidas).`;
+  if (amount < minSanction) {
+    amount = minSanction;
+    formula += ` -> Ajustado a sancion minima: 10 UVT = ${formatCOP(minSanction)}`;
+    explanation += ` Nota: El valor calculado es inferior a la sancion minima de 10 UVT (${formatCOP(minSanction)}), por lo que se aplica el minimo (Art. 639 E.T., incluidas las sanciones reducidas).`;
   }
 
   // Art. 577 E.T. — los valores de las declaraciones se aproximan al mil.
@@ -545,13 +573,13 @@ function calcExtemporaneidad(
           'Si el contribuyente no cometio la misma conducta en los 2 anos anteriores (o en el ano anterior) y la DIAN no ha proferido pliego de cargos, requerimiento especial ni emplazamiento previo por no declarar, la sancion se reduce al 50% (o al 75%) — Art. 640 nums. 1 y 2 E.T. Confirme esos hechos antes de aplicar la reduccion.',
           'Considere solicitar facilidades de pago si el monto es significativo (Art. 814 E.T.).',
           'Recuerde que la sancion se liquida por cada mes o fraccion de mes calendario de retardo.',
-          'Sin impuesto a cargo, la sancion nunca excede la cifra MENOR entre el porcentaje de la base, el doble del saldo a favor y 2.500 UVT ($130.935.000 en 2026) — Art. 641 incisos 2º y 3º E.T.',
+          `Sin impuesto a cargo, la sancion nunca excede la cifra MENOR entre el porcentaje de la base, el doble del saldo a favor y 2.500 UVT (${topeUvtTxt}) — Art. 641 incisos 2º y 3º E.T.`,
         ]
       : [
           'Con emplazamiento previo por no declarar ya notificado, la sancion es la del Art. 642 E.T. (10% mensual, tope 200%). Presente la declaracion dentro del plazo del emplazamiento para evitar la sancion por no declarar (Art. 643 E.T.).',
           'La gradualidad del Art. 640 nums. 1 y 2 no procede cuando ya existe emplazamiento previo por no declarar (lit. b).',
           'Considere solicitar facilidades de pago si el monto es significativo (Art. 814 E.T.).',
-          'Sin impuesto a cargo, la sancion nunca excede la cifra MENOR entre el porcentaje de la base, cuatro veces el saldo a favor y 5.000 UVT ($261.870.000 en 2026) — Art. 642 E.T.',
+          `Sin impuesto a cargo, la sancion nunca excede la cifra MENOR entre el porcentaje de la base, cuatro veces el saldo a favor y 5.000 UVT (${topeUvtTxt}) — Art. 642 E.T.`,
         ];
 
   return {
@@ -574,13 +602,14 @@ function calcExtemporaneidad(
       delayMonths: months,
       capApplied: capApplied ?? 0,
       capLabel,
-      topeUvtCop: regla.topeUvtCop,
-      tope2500Uvt: TOPE_EXTEMPORANEIDAD,
+      topeUvtCop,
+      tope2500Uvt: aproximarValorAbsolutoUvt(TOPE_EXTEMPORANEIDAD_UVT * uvt),
       sancionPlena,
       reduccion640: reduccion.aplicada,
       amountBeforeRounding: amountRaw,
-      minSanction: MIN_SANCTION,
-      uvt2026: UVT_2026,
+      minSanction,
+      uvtAplicada: uvt,
+      anioUvt: anio,
     },
   };
 }
@@ -612,7 +641,7 @@ function calcExtemporaneidad(
  * Gradualidad: Art. 640 nums. 1-2 E.T. (sanción liquidada por el contribuyente).
  * Sancion minima: 10 UVT (Art. 639 E.T.), aplicada después de reducir.
  */
-function calcCorreccion(params: SanctionCalculation): SanctionResult {
+function calcCorreccion(params: SanctionCalculation, hoy: Date): SanctionResult {
   const { difference = 0, correccionStage, isVoluntary = true } = params;
   const mesesInicial = Math.max(0, Math.ceil(params.mesesExtemporaneidadInicial ?? 0));
 
@@ -650,10 +679,10 @@ function calcCorreccion(params: SanctionCalculation): SanctionResult {
         hito: 'antes del vencimiento del plazo para declarar',
         rate: '0%',
         amountBeforeRounding: 0,
-        minSanction: MIN_SANCTION,
       },
     };
   }
+  const { minSanction } = parametrosUvt(hoy);
 
   const antesEmplazamiento = stage === 'antes_emplazamiento';
 
@@ -693,10 +722,10 @@ function calcCorreccion(params: SanctionCalculation): SanctionResult {
   }
 
   let minApplied = false;
-  if (amount < MIN_SANCTION) {
-    amount = MIN_SANCTION;
+  if (amount < minSanction) {
+    amount = minSanction;
     minApplied = true;
-    explanation += ` Ajustado a la sancion minima de 10 UVT (${formatCOP(MIN_SANCTION)}) — Art. 639 E.T., incluidas las sanciones reducidas.`;
+    explanation += ` Ajustado a la sancion minima de 10 UVT (${formatCOP(minSanction)}) — Art. 639 E.T., incluidas las sanciones reducidas.`;
   }
 
   // Art. 577 E.T. — aproximacion al multiplo de mil mas cercano.
@@ -708,7 +737,7 @@ function calcCorreccion(params: SanctionCalculation): SanctionResult {
     amount,
     amountFormatted: formatCOP(amount),
     formula: minApplied
-      ? `${formula} -> Ajustado a sancion minima: ${formatCOP(MIN_SANCTION)}`
+      ? `${formula} -> Ajustado a sancion minima: ${formatCOP(minSanction)}`
       : formula,
     article:
       'Art. 644 del Estatuto Tributario (nums. 1 y 2, en concordancia con el Art. 685 E.T.)' +
@@ -741,7 +770,7 @@ function calcCorreccion(params: SanctionCalculation): SanctionResult {
       sancionPlena,
       reduccion640: reduccion.aplicada,
       amountBeforeRounding,
-      minSanction: MIN_SANCTION,
+      minSanction,
     },
   };
 }
@@ -762,7 +791,10 @@ function calcCorreccion(params: SanctionCalculation): SanctionResult {
  *
  * Sanción mínima: 10 UVT (Art. 639 E.T.).
  */
-function calcInexactitud(params: SanctionCalculation): SanctionResult {
+function calcInexactitud(
+  params: SanctionCalculation,
+  { minSanction }: ParametrosUvt,
+): SanctionResult {
   const { difference = 0, inexactitudReduction = 'none' } = params;
 
   // Base: 100% de la diferencia (Art. 647 inciso 1º E.T.)
@@ -790,10 +822,10 @@ function calcInexactitud(params: SanctionCalculation): SanctionResult {
       : `Se aplica la reducción del ${article} (${label}), resultando en ${formatCOP(rawAmount)}.`);
 
   let minApplied = false;
-  if (amount < MIN_SANCTION) {
-    amount = MIN_SANCTION;
+  if (amount < minSanction) {
+    amount = minSanction;
     minApplied = true;
-    explanation += ` Ajustado a la sanción mínima de 10 UVT (${formatCOP(MIN_SANCTION)}).`;
+    explanation += ` Ajustado a la sanción mínima de 10 UVT (${formatCOP(minSanction)}).`;
   }
 
   // Art. 577 E.T. — aproximación al múltiplo de mil más cercano.
@@ -805,7 +837,7 @@ function calcInexactitud(params: SanctionCalculation): SanctionResult {
     amount,
     amountFormatted: formatCOP(amount),
     formula: minApplied
-      ? `${formula} -> Ajustado a sanción mínima: ${formatCOP(MIN_SANCTION)}`
+      ? `${formula} -> Ajustado a sanción mínima: ${formatCOP(minSanction)}`
       : formula,
     article: 'Art. 647 E.T. (con reducciones Arts. 640, 709 y 713 E.T. cuando apliquen)',
     explanation,
@@ -822,7 +854,7 @@ function calcInexactitud(params: SanctionCalculation): SanctionResult {
       inexactitudReduction,
       effectiveRate: label,
       amountBeforeRounding,
-      minSanction: MIN_SANCTION,
+      minSanction,
     },
   };
 }
@@ -951,6 +983,7 @@ function sinNulos(params: SanctionCalculationInput): SanctionCalculation {
 
 /**
  * Main entry point — routes to the appropriate calculator based on type.
+ * `hoy` = fecha de liquidación: fija la UVT de la sanción y el mes de la tasa.
  * Acepta `null` en cualquier campo opcional (se trata como ausente).
  */
 export function calculateSanction(
@@ -958,17 +991,29 @@ export function calculateSanction(
   opts: { hoy?: Date } = {},
 ): SanctionResult {
   const params = sinNulos(input);
+  const hoy = opts.hoy ?? new Date();
+  const result = liquidar(params, hoy);
+  if (result.amount > 0 && alivioLey2646Vigente(hoy)) result.recommendations.push(AVISO_ALIVIO_2646);
+  return result;
+}
+
+const AVISO_ALIVIO_2646 =
+  'La Ley 2646 de 2026 abrió un alivio temporal de sanciones e intereses para obligaciones en mora al ' +
+  '30 de septiembre de 2026, con plazo hasta el 30 de junio de 2027. Esta cifra no lo incluye: ' +
+  'verifique los requisitos en el texto oficial de la ley.';
+
+function liquidar(params: SanctionCalculation, hoy: Date): SanctionResult {
   switch (params.type) {
     case 'extemporaneidad':
-      return calcExtemporaneidad(params, REGLA_ART_641);
+      return calcExtemporaneidad(params, REGLA_ART_641, parametrosUvt(hoy));
     case 'extemporaneidad_post_emplazamiento':
-      return calcExtemporaneidad(params, REGLA_ART_642);
+      return calcExtemporaneidad(params, REGLA_ART_642, parametrosUvt(hoy));
     case 'correccion':
-      return calcCorreccion(params);
+      return calcCorreccion(params, hoy);
     case 'inexactitud':
-      return calcInexactitud(params);
+      return calcInexactitud(params, parametrosUvt(hoy));
     case 'intereses_moratorios':
-      return calcInteresesMoratorios(params, opts.hoy ?? new Date());
+      return calcInteresesMoratorios(params, hoy);
     default:
       throw new SanctionInputError(
         `Tipo de sancion no reconocido: "${(params as unknown as Record<string, unknown>).type}". ` +

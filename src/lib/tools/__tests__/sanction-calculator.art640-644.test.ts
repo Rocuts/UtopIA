@@ -21,8 +21,17 @@
  *    par. 3: la base no incluye la propia sanción.
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calculateSanction, MIN_SANCTION } from '../sanction-calculator';
+
+// Las cifras esperadas son de 2026. La UVT depende de la fecha de liquidación,
+// así que se fija el reloj para que no caduquen el 1 de enero.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-20T12:00:00-05:00') });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const UVT_2026 = 52_374;
 const TOPE_5000_UVT = 5_000 * UVT_2026; // 261.870.000
