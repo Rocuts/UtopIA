@@ -57,6 +57,8 @@ firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
   hasta configurar sus semillas**.
 - Partes IV/V idempotentes por versión, con `regenerate` explícito.
 - Datos personales: autorización, solicitudes con plazo, exportación y supresión con retención legal.
+- Los diez asistentes que terminan en el chat le entregan el formulario y el documento leído
+  (`useStartIntakeConsultation`, `intakeMessage.ts`). El filtro de datos personales reconoce NIT y cédulas con puntos.
 - 401 uniforme, propiedad por objeto, guard de destinos salientes, límites reales de archivos, CI con auditoría y SBOM.
 - React 19 sin errores de lint; accesibilidad del workspace revisada con axe y teclado; límites de error y 404.
 
@@ -81,8 +83,8 @@ firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
 
 - Cotejar la Ley 2646, los Decretos 1985 y 1986 de 2026 y el calendario 2027 con el texto oficial. Lo contradictorio
   entre fuentes sigue en N/D.
-- **Los asistentes de Defensa DIAN, Devoluciones, Due Diligence e Inteligencia Financiera no envían al chat los datos del
-  formulario**: abren una consulta vacía.
+- Planeación, precios de transferencia, valoración, dictamen, conciliación y factibilidad tienen un pipeline propio en
+  `/api/*`, pero la interfaz abre una consulta de chat. El asistente ya lo dice así; falta conectar esos pipelines.
 - `erp_account_mapping`, `agent_telemetry` y `macro_factors` están en el esquema y ninguna migración las crea.
 - 15 vulnerabilidades altas transitivas sin parche compatible (0 críticas); motivo en `docs/AUDITORIA_OWASP_2026-08.md`.
 - Contraste de la landing (`/`), lector de pantalla real y `/admin`, que es una maqueta.
@@ -93,9 +95,8 @@ firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
 
 ## Próxima tarea recomendada
 
-Entregar al chat los datos y documentos de los cuatro asistentes (`src/components/workspace/intake/*Intake.tsx`,
-`handleSubmit`). Con `OPENAI_API_KEY` y autorización para su costo, medir antes el pipeline con el LLM real y revisar
-visualmente un PDF y un Excel.
+Con `OPENAI_API_KEY` y autorización para su costo, medir el pipeline con el LLM real y revisar visualmente un PDF y un
+Excel. Después, conectar a la interfaz los seis pipelines especializados (`GenericPipelineIntake.tsx`).
 
 ## Cómo ahorrar contexto al continuar
 

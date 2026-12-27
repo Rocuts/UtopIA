@@ -79,13 +79,22 @@ export function ChatWorkspace({
   onDocumentUploaded,
 }: ChatWorkspaceProps) {
   const { t } = useLanguage();
-  const { setIntelligencePanelData } = useWorkspace();
+  const { setIntelligencePanelData, intakeHandoff, clearIntakeHandoff } = useWorkspace();
+  // Consulta que llega de un asistente. Se fija al montar: el contexto la suelta
+  // en cuanto se envía, y este componente sigue necesitando su documento.
+  const [handoff] = useState(() =>
+    intakeHandoff?.conversationId === externalConversationId ? intakeHandoff : null,
+  );
   const { toast } = useToast();
   const language = propLanguage;
 
   // State
   const [conversationId] = useState(() => externalConversationId || generateConversationId());
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    // Desde memoria, no desde localStorage: así el envío no depende de la cuota.
+    if (handoff) {
+      return [{ id: `intake-${handoff.conversationId}`, role: 'user', content: handoff.message, timestamp: '' }];
+    }
     const saved = loadConversation(externalConversationId);
     const cleaned = saved && Array.isArray(saved.messages)
       ? saved.messages
@@ -117,10 +126,12 @@ export function ChatWorkspace({
   // El initializer corre una sola vez por mount; al cambiar de conversación en el sidebar,
   // `key={activeCase}` fuerza remount y se vuelve a ejecutar con el id nuevo.
   const [uploadedDocs, setUploadedDocs] = useState<UploadedDocument[]>(() => {
+    if (handoff) return handoff.documents;
     const stored = loadConversationDocs(externalConversationId);
     return stored as UploadedDocument[];
   });
   const [documentContext, setDocumentContext] = useState(() => {
+    if (handoff) return joinDocContext(handoff.documents);
     const stored = loadConversationDocs(externalConversationId);
     return joinDocContext(stored as UploadedDocument[]);
   });
@@ -521,6 +532,29 @@ export function ChatWorkspace({
     setIntelligencePanelData,
     appendErrorMessage,
   ]);
+
+  // ─── Consulta abierta desde un asistente ─────────────────────────────────────
+
+  // Se envía una sola vez. El temporizador (que la limpieza cancela) evita el
+  // doble envío del doble montaje de StrictMode, donde la limpieza de red de
+  // arriba abortaría la primera petición.
+  const handoffSentRef = useRef(false);
+  useEffect(() => {
+    if (!handoff || handoffSentRef.current) return;
+    const timer = setTimeout(() => {
+      handoffSentRef.current = true;
+      clearIntakeHandoff();
+      const first: ChatMessage[] = [{
+        id: `intake-${handoff.conversationId}`,
+        role: 'user',
+        content: handoff.message,
+        timestamp: new Date().toISOString(),
+      }];
+      setMessages(first);
+      void sendMessage(first);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [handoff, clearIntakeHandoff, sendMessage]);
 
   // ─── Handlers ───────────────────────────────────────────────────────────────
 

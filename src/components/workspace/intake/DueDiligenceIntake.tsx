@@ -17,10 +17,10 @@ import { cn } from '@/lib/utils';
 import { StepWizard, FileUploadZone } from '@/design-system';
 import type { WizardStep } from '@/design-system';
 import type { DueDiligenceIntake as DueDiligenceIntakeType } from '@/types/platform';
-import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { dict } from '@/lib/i18n/dictionaries';
 import { useIntakePersistence } from './useIntakePersistence';
+import { useStartIntakeConsultation } from './useStartIntakeConsultation';
 import { IntakePreview } from './IntakePreview';
 import { SupportDocsNote } from './SupportDocsNote';
 import { useDocumentExtraction, type FieldConfidence } from './useDocumentExtraction';
@@ -88,8 +88,7 @@ function ConfidenceDot({ level, c }: { level?: FieldConfidence; c: IntakeCommon 
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function DueDiligenceIntake() {
-  const { startNewConsultation, setIntakeModalOpen, clearIntakeDraft, setActiveMode } =
-    useWorkspace();
+  const startConsultation = useStartIntakeConsultation();
   const { state: extractionState, uploadAndExtract, reset: resetExtraction } = useDocumentExtraction();
   const { language } = useLanguage();
   const c = dict[language].intake.common;
@@ -146,11 +145,8 @@ export function DueDiligenceIntake() {
   }, [extractionState.status, extractionState.extracted, updateField]);
 
   const handleSubmit = useCallback(() => {
-    startNewConsultation('due-diligence');
-    setActiveMode('chat');
-    clearIntakeDraft('due_diligence');
-    setIntakeModalOpen(false);
-  }, [startNewConsultation, setActiveMode, clearIntakeDraft, setIntakeModalOpen]);
+    startConsultation('due-diligence', values, extractionState.chatDocument);
+  }, [startConsultation, values, extractionState.chatDocument]);
 
   // Confidence tracking
   const confidence = extractionState.extracted?.confidence ?? {};

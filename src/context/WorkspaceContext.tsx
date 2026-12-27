@@ -3,8 +3,12 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import {
   generateConversationId,
+  inferTitle,
+  saveConversation,
+  saveConversationDocs,
   saveReport,
   listReports,
+  type StoredDocument,
   type StoredReportRecord,
 } from '@/lib/storage/conversation-history';
 import type {
@@ -44,6 +48,13 @@ export interface RiskAssessmentData {
   recommendations: string[];
 }
 
+/** Consulta abierta desde un asistente, pendiente de que el chat la envíe. */
+export interface IntakeHandoff {
+  conversationId: string;
+  message: string;
+  documents: StoredDocument[];
+}
+
 // ─── State shape ──────────────────────────────────────────────────────────────
 
 export interface WorkspaceState {
@@ -61,6 +72,13 @@ export interface WorkspaceState {
   addDocument: (doc: UploadedDocument) => void;
   setRiskAssessment: (data: RiskAssessmentData | null) => void;
   startNewConsultation: (useCase?: string) => void;
+  /**
+   * Abre una consulta con los datos de un asistente ya escritos como primer
+   * mensaje. ChatWorkspace la envía al montarse y llama `clearIntakeHandoff`.
+   */
+  startConsultationFromIntake: (useCase: string, intake: Omit<IntakeHandoff, 'conversationId'>) => void;
+  intakeHandoff: IntakeHandoff | null;
+  clearIntakeHandoff: () => void;
   conversationListVersion: number;
   refreshConversationList: () => void;
 
@@ -202,6 +220,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   // Corrida persistida de una sesión anterior. Inicializador lazy: `loadPendingRun`
   // devuelve null en SSR (no hay `localStorage` en `globalThis`).
   const [pendingRun, setPendingRunState] = useState<PendingRunRecord | null>(() => loadPendingRun());
+  const [intakeHandoff, setIntakeHandoff] = useState<IntakeHandoff | null>(null);
   const [pendingChatSeed, setPendingChatSeedState] = useState<string | null>(null);
   const [pendingChatContext, setPendingChatContextState] = useState<string | null>(null);
   // Hidratar el reporte mas reciente desde localStorage al crear el state.
@@ -253,6 +272,44 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     setUploadedDocuments([]);
     setRiskAssessmentState(null);
   }, []);
+
+  const startConsultationFromIntake = useCallback(
+    (useCase: string, intake: Omit<IntakeHandoff, 'conversationId'>) => {
+      const conversationId = generateConversationId();
+      const now = new Date().toISOString();
+      const messages = [{ id: `intake-${conversationId}`, role: 'user' as const, content: intake.message }];
+      // Se guarda antes de enviar: si la respuesta falla o se cierra la pestaña,
+      // lo que la persona escribió sigue en su historial.
+      saveConversation({
+        id: conversationId,
+        title: inferTitle(messages),
+        useCase,
+        messages,
+        createdAt: now,
+        updatedAt: now,
+        riskLevel: 'bajo',
+      });
+      if (intake.documents.length > 0) saveConversationDocs(conversationId, intake.documents);
+      setIntakeHandoff({ conversationId, ...intake });
+      setActiveCaseState(conversationId);
+      setActiveUseCaseState(useCase);
+      setUploadedDocuments(
+        intake.documents.map((doc) => ({
+          id: `doc-${doc.uploadedAt}`,
+          name: doc.filename,
+          type: 'document',
+          size: doc.size,
+          status: 'ready' as const,
+          uploadedAt: doc.uploadedAt,
+        })),
+      );
+      setRiskAssessmentState(null);
+      setConversationListVersion((prev) => prev + 1);
+    },
+    [],
+  );
+
+  const clearIntakeHandoff = useCallback(() => setIntakeHandoff(null), []);
 
   const refreshConversationList = useCallback(() => {
     setConversationListVersion(prev => prev + 1);
@@ -464,6 +521,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         addDocument,
         setRiskAssessment,
         startNewConsultation,
+        startConsultationFromIntake,
+        intakeHandoff,
+        clearIntakeHandoff,
         conversationListVersion,
         refreshConversationList,
 

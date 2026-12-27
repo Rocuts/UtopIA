@@ -1326,6 +1326,36 @@ export const dict = {
         stateCurrent: 'actual',
         statePending: 'pendiente',
       },
+      /** Primer mensaje de la consulta, armado con lo escrito en el asistente. */
+      message: {
+        notProvided: 'No indicado',
+        trimmed: '[texto recortado]',
+        rowFile: 'Expediente',
+        rowFiling: 'Radicado',
+        freeText: 'Contexto adicional',
+        requests: {
+          dian_defense:
+            'Analice este caso, explique qué plazos y riesgos tengo y proponga una estrategia de respuesta. Si falta un dato para concluir, pídamelo.',
+          tax_refund:
+            'Indique si procede la devolución o compensación, qué requisitos y plazos aplican y qué documentos necesito. Si falta un dato para concluir, pídamelo.',
+          due_diligence:
+            'Prepare el plan de revisión contable, tributaria y legal para este propósito y señale los riesgos que ya se ven. Si falta un dato para concluir, pídamelo.',
+          financial_intel:
+            'Desarrolle los análisis seleccionados con los datos disponibles. Si falta un dato para calcular algo, pídamelo en lugar de suponerlo.',
+          tax_planning:
+            'Proponga alternativas lícitas de planeación tributaria para esta empresa, con su sustento y sus riesgos. Si falta un dato para concluir, pídamelo.',
+          transfer_pricing:
+            'Indique si la empresa está obligada al régimen de precios de transferencia y qué documentación debe preparar. Si falta un dato para concluir, pídamelo.',
+          business_valuation:
+            'Plantee la valoración de la empresa: métodos aplicables, supuestos y resultado posible con los datos disponibles. Si falta un dato para calcular algo, pídamelo en lugar de suponerlo.',
+          fiscal_audit_opinion:
+            'Evalúe los aspectos que debe cubrir el dictamen de revisoría fiscal y los hallazgos que ya se ven. Si falta un dato para concluir, pídamelo.',
+          tax_reconciliation:
+            'Identifique las diferencias entre la base contable y la fiscal y su efecto en el impuesto diferido. Si falta un dato para calcular algo, pídamelo en lugar de suponerlo.',
+          feasibility_study:
+            'Plantee el estudio de factibilidad: mercado, modelo financiero y riesgos con los datos disponibles. Si falta un dato para calcular algo, pídamelo en lugar de suponerlo.',
+        },
+      },
       modal: {
         close: 'Cerrar',
         titles: {
@@ -1507,7 +1537,7 @@ export const dict = {
         modelTime: '3-5 minutos estimados',
         modelAgents: '3 agentes + 4 auditores + meta',
         piiNotice:
-          'Su información será procesada de forma segura. Datos sensibles como NIT, cédula y correos son redactados automáticamente antes del envío al modelo de IA.',
+          'En los mensajes del chat, el NIT, la cédula y los correos se ocultan antes de llegar al modelo de IA. Los documentos adjuntos y los balances se envían completos, porque el análisis depende de ellos.',
       },
       dian: {
         uploadSubtitle: 'Cargue el requerimiento, liquidación o acto administrativo de la DIAN',
@@ -1722,14 +1752,13 @@ export const dict = {
         instructionsLabel: 'Instrucciones Especiales',
         instructionsPlaceholder: 'Contexto adicional para los agentes...',
         companyBlockTitle: 'Empresa',
-        pipelineTitle: 'Pipeline que se ejecutará',
-        agentN: 'Agente {n}',
+        pipelineTitle: 'Enfoque del análisis',
+        agentN: 'Rol {n}',
         modelInfo: 'Modelo: GPT-5.4 mini · 400K contexto',
-        estimate: '~3-5 min',
-        piiNotice: 'Su información es redactada (PII) antes de enviarse al LLM',
+        piiNotice: 'El NIT se oculta antes de llegar al modelo de IA. El documento adjunto se envía completo.',
         stepData: 'Datos',
         stepConfirm: 'Confirmar',
-        submitLabel: 'Generar {title}',
+        submitLabel: 'Consultar {title}',
       },
     },
     /**
@@ -3165,6 +3194,35 @@ export const dict = {
         stateCurrent: 'current',
         statePending: 'pending',
       },
+      message: {
+        notProvided: 'Not provided',
+        trimmed: '[text trimmed]',
+        rowFile: 'Case file',
+        rowFiling: 'Filing number',
+        freeText: 'Additional context',
+        requests: {
+          dian_defense:
+            'Analyze this case, explain my deadlines and risks, and propose a response strategy. If a fact is missing to reach a conclusion, ask me for it.',
+          tax_refund:
+            'Tell me whether the refund or offset applies, which requirements and deadlines apply, and which documents I need. If a fact is missing to reach a conclusion, ask me for it.',
+          due_diligence:
+            'Prepare the accounting, tax and legal review plan for this purpose and point out the risks already visible. If a fact is missing to reach a conclusion, ask me for it.',
+          financial_intel:
+            'Develop the selected analyses with the available data. If a figure is missing for a calculation, ask me for it instead of assuming it.',
+          tax_planning:
+            'Propose lawful tax-planning alternatives for this company, with their legal basis and risks. If a fact is missing to reach a conclusion, ask me for it.',
+          transfer_pricing:
+            'Tell me whether the company is subject to the transfer pricing regime and which documentation it must prepare. If a fact is missing to reach a conclusion, ask me for it.',
+          business_valuation:
+            'Set out the valuation of the company: applicable methods, assumptions and the result the available data allows. If a figure is missing for a calculation, ask me for it instead of assuming it.',
+          fiscal_audit_opinion:
+            'Assess what the statutory audit opinion must cover and the findings already visible. If a fact is missing to reach a conclusion, ask me for it.',
+          tax_reconciliation:
+            'Identify the differences between the accounting and tax bases and their effect on deferred tax. If a figure is missing for a calculation, ask me for it instead of assuming it.',
+          feasibility_study:
+            'Set out the feasibility study: market, financial model and risks with the available data. If a figure is missing for a calculation, ask me for it instead of assuming it.',
+        },
+      },
       modal: {
         close: 'Close',
         titles: {
@@ -3339,7 +3397,7 @@ export const dict = {
         modelTime: '3-5 minutes estimated',
         modelAgents: '3 agents + 4 auditors + meta',
         piiNotice:
-          'Your information is processed securely. Sensitive data such as NIT, national ID and e-mail addresses are redacted automatically before reaching the AI model.',
+          'In chat messages, NIT, national ID and e-mail addresses are hidden before they reach the AI model. Attached documents and trial balances are sent in full, because the analysis depends on them.',
       },
       dian: {
         uploadSubtitle: 'Upload the DIAN request, assessment or administrative act',
@@ -3547,14 +3605,13 @@ export const dict = {
         instructionsLabel: 'Special Instructions',
         instructionsPlaceholder: 'Additional context for the agents...',
         companyBlockTitle: 'Company',
-        pipelineTitle: 'Pipeline that will run',
-        agentN: 'Agent {n}',
+        pipelineTitle: 'Analysis focus',
+        agentN: 'Role {n}',
         modelInfo: 'Model: GPT-5.4 mini · 400K context',
-        estimate: '~3-5 min',
-        piiNotice: 'Your information is redacted (PII) before it reaches the LLM',
+        piiNotice: 'The NIT is hidden before it reaches the AI model. The attached document is sent in full.',
         stepData: 'Data',
         stepConfirm: 'Confirm',
-        submitLabel: 'Generate {title}',
+        submitLabel: 'Ask about {title}',
       },
     },
     niifIntake: {

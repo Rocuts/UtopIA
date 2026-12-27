@@ -116,12 +116,29 @@ const PATTERNS: PatternDef[] = [
   // NIT (Número de Identificación Tributaria): 9-10 digits + optional check digit
   { kind: 'NIT', regex: /\bNIT[:\s]*\d{9,10}[-–]?\d?\b/gi, legacyReplacement: '[NIT REDACTADO]' },
   { kind: 'NIT', regex: /\b\d{9,10}[-–]\d{1}\b/g, legacyReplacement: '[NIT REDACTADO]' },
+  // Con puntos de miles ("NIT 900.123.456-7"), que es como se escribe en Colombia.
+  { kind: 'NIT', regex: /\bNIT\.?[:\s]*\d{1,3}(?:\.\d{3}){2,3}(?:\s?[-–]\s?\d)?\b/gi, legacyReplacement: '[NIT REDACTADO]' },
+  // Sin rótulo sólo cuenta si trae dígito de verificación y no viene precedido
+  // de un marcador de dinero: "$ 900.123.456" es una cifra.
+  {
+    kind: 'NIT',
+    regex: /(?<![\d.])\d{3}\.\d{3}\.\d{3}[-–]\d\b(?![.,]\d)/g,
+    legacyReplacement: '[NIT REDACTADO]',
+    guard: (_match, fullText, index) => !MONEY_BEFORE_RE.test(before(fullText, index)),
+  },
 
   // RUT (Colombia: same number as NIT but explicitly labeled as RUT)
   { kind: 'RUT', regex: /\bRUT[:\s]*\d{9,10}[-–]?\d?\b/gi, legacyReplacement: '[RUT REDACTADO]' },
 
   // Cédula de Ciudadanía (CC)
   { kind: 'CED', regex: /\b(?:CC|C\.?\s?C\.?)[:\s]*\d{6,10}\b/gi, legacyReplacement: '[CC REDACTADO]' },
+  // Con puntos de miles. Exige al menos dos grupos: "CC 123.456" puede ser un
+  // centro de costo con su importe.
+  {
+    kind: 'CED',
+    regex: /\b(?:CC|C\.?\s?C\.?|c[eé]dula(?:\s+de\s+ciudadan[ií]a)?)(?:\s+(?:No|Nro|n[uú]mero)\.?)?[:\s]*\d{1,3}(?:\.\d{3}){2,3}(?![\d.])/gi,
+    legacyReplacement: '[CC REDACTADO]',
+  },
 
   // Cédula de Extranjería (CE)
   { kind: 'CE', regex: /\b(?:CE|C\.?\s?E\.?)[:\s]*\d{6,7}\b/gi, legacyReplacement: '[CE REDACTADO]' },
@@ -308,7 +325,14 @@ export interface NITContext {
  * The "último dígito del NIT" for tax calendars is the LAST digit of the main number (7),
  * NOT the check digit (4).
  */
-export function extractNITContext(text: string): NITContext | null {
+export function extractNITContext(rawText: string): NITContext | null {
+  // "900.123.456-7" → "900123456-7": quita los puntos de miles sólo cuando el
+  // número está rotulado como NIT o trae dígito de verificación.
+  const text = rawText.replace(
+    /(\bNIT\.?[:\s]*)(\d{1,3}(?:\.\d{3}){2,3})(?![\d.])|(?<![\d.])(\d{3}\.\d{3}\.\d{3})(?=[-–]\d\b)/gi,
+    (_m, label: string | undefined, labelled: string | undefined, bare: string | undefined) =>
+      `${label ? 'NIT ' : ''}${(labelled ?? bare ?? '').replace(/\./g, '')}`,
+  );
   // Priority 1: NIT with explicit label and check digit (most reliable)
   const fullMatch = text.match(/\bNIT[:\s]*(\d{9,10})[-–](\d)\b/i);
   if (fullMatch) return buildNITContext(fullMatch[1], fullMatch[2]);

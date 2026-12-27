@@ -23,7 +23,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { createPIIContext, redactPII } from '../pii-filter';
+import { createPIIContext, extractNITContext, redactPII } from '../pii-filter';
 
 describe('redactPII — cifras monetarias sobreviven', () => {
   const CIFRAS = [
@@ -161,5 +161,38 @@ describe('redactPII — formatos de teléfono con indicativo y separadores', () 
     // protege de que el patrón muerda los primeros diez.
     const out = redactPII('El acumulado es 300123456789012');
     expect(out).toContain('300123456789012');
+  });
+});
+
+describe('redactPII — identificadores con puntos de miles', () => {
+  it.each([
+    'Mi NIT 900.123.456-7 vence en abril',
+    'NIT: 900.123.456',
+    'La empresa 900.123.456-7 declara IVA',
+    'CC 1.020.345.678',
+    'C.C. 79.123.456',
+    'Cédula de ciudadanía No. 1.020.345.678',
+  ])('oculta: %s', (texto) => {
+    const out = redactPII(texto);
+    expect(out).toContain('REDACTADO');
+    expect(out).not.toMatch(/\d{3}\.\d{3}/);
+    const ctx = createPIIContext();
+    expect(ctx.rehydrate(ctx.tokenize(texto))).toBe(texto);
+  });
+
+  it.each([
+    'Ventas de $900.123.456',
+    'Ingresos $ 1.900.123.456,78',
+    'Pasó de 100.000.000-200.000.000 en el año',
+    'CC 123.456 centro de costo',
+    '1105 CAJA 900.123.456 220.500.000',
+  ])('conserva la cifra: %s', (texto) => {
+    expect(redactPII(texto)).toBe(texto);
+  });
+
+  it('obtiene el último dígito de un NIT con puntos', () => {
+    expect(extractNITContext('mi NIT es: NIT 900.123.456-7')).toMatchObject({ lastDigit: 6, checkDigit: 7 });
+    expect(extractNITContext('empresa 800.123.459-1')).toMatchObject({ lastDigit: 9, checkDigit: 1 });
+    expect(extractNITContext('ventas 900.123.456')).toBeNull();
   });
 });

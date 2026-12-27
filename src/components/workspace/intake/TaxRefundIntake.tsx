@@ -7,10 +7,10 @@ import { cn } from '@/lib/utils';
 import { StepWizard, FileUploadZone } from '@/design-system';
 import type { WizardStep } from '@/design-system';
 import type { TaxRefundIntake as TaxRefundIntakeType } from '@/types/platform';
-import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { dict } from '@/lib/i18n/dictionaries';
 import { useIntakePersistence } from './useIntakePersistence';
+import { useStartIntakeConsultation } from './useStartIntakeConsultation';
 import { IntakePreview } from './IntakePreview';
 import { SupportDocsNote } from './SupportDocsNote';
 import { useDocumentExtraction, type FieldConfidence } from './useDocumentExtraction';
@@ -54,8 +54,7 @@ function ConfidenceDot({ level, c }: { level?: FieldConfidence; c: IntakeCommon 
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function TaxRefundIntake() {
-  const { startNewConsultation, setIntakeModalOpen, clearIntakeDraft, setActiveMode } =
-    useWorkspace();
+  const startConsultation = useStartIntakeConsultation();
   const { state: extractionState, uploadAndExtract, reset: resetExtraction } = useDocumentExtraction();
   const { language } = useLanguage();
   const c = dict[language].intake.common;
@@ -137,11 +136,8 @@ export function TaxRefundIntake() {
   };
 
   const handleSubmit = useCallback(() => {
-    startNewConsultation('tax-refund');
-    setActiveMode('chat');
-    clearIntakeDraft('tax_refund');
-    setIntakeModalOpen(false);
-  }, [startNewConsultation, setActiveMode, clearIntakeDraft, setIntakeModalOpen]);
+    startConsultation('tax-refund', values, extractionState.chatDocument);
+  }, [startConsultation, values, extractionState.chatDocument]);
 
   // Confidence tracking
   const extractedConfidence: Record<string, FieldConfidence> = {};

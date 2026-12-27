@@ -7,6 +7,7 @@ import {
   type UploadUnitInfo,
 } from '@/lib/upload/ingest-directives';
 import { rememberUploadedPreprocessed } from '@/lib/upload/preprocessed-handoff';
+import type { StoredDocument } from '@/lib/storage/conversation-history';
 import { fiscalPeriodFromPreprocessed, pickNiifRawDataFromUpload } from './niifIntakeValidation';
 
 export type FieldConfidence = 'high' | 'medium' | 'none';
@@ -38,6 +39,8 @@ export interface ExtractionState {
   progress: number;
   fileName: string;
   extracted: ExtractedFields | null;
+  /** Documento leído, con la forma que usa el chat: acompaña a la consulta que se abre. */
+  chatDocument: StoredDocument | null;
   error: string | null;
   /**
    * Reproceso del archivo con la unidad confirmada (P4-a). Mientras
@@ -51,6 +54,7 @@ const INITIAL_STATE: ExtractionState = {
   progress: 0,
   fileName: '',
   extracted: null,
+  chatDocument: null,
   error: null,
   unitConfirmation: { status: 'idle', error: null },
 };
@@ -192,6 +196,23 @@ export function buildExtractedFields(data: UploadDocumentResult): ExtractedField
   return extracted;
 }
 
+/** Mismo registro que crea el chat al subir un archivo; sin texto no hay documento. */
+export function toChatDocument(
+  file: { name: string; size: number },
+  data: Pick<UploadDocumentResult, 'extractedText' | 'chunks'>,
+): StoredDocument | null {
+  const text = data.extractedText;
+  if (!text?.trim()) return null;
+  return {
+    filename: file.name,
+    size: file.size,
+    chunks: data.chunks || 0,
+    uploadedAt: new Date().toISOString(),
+    textPreview: text.slice(0, 2000),
+    extractedText: text,
+  };
+}
+
 export function useDocumentExtraction() {
   const [state, setState] = useState<ExtractionState>(INITIAL_STATE);
   // Último archivo subido: la confirmación de unidad lo reenvía (P4-a).
@@ -204,6 +225,7 @@ export function useDocumentExtraction() {
       progress: 0,
       fileName: file.name,
       extracted: null,
+      chatDocument: null,
       error: null,
       unitConfirmation: { status: 'idle', error: null },
     });
@@ -227,6 +249,7 @@ export function useDocumentExtraction() {
         progress: 100,
         fileName: file.name,
         extracted,
+        chatDocument: toChatDocument(file, data),
         error: null,
         unitConfirmation: { status: 'idle', error: null },
       });
@@ -236,6 +259,7 @@ export function useDocumentExtraction() {
         progress: 0,
         fileName: file.name,
         extracted: null,
+        chatDocument: null,
         error: err instanceof Error ? err.message : 'Error procesando archivo',
         unitConfirmation: { status: 'idle', error: null },
       });

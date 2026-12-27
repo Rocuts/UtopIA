@@ -4,17 +4,18 @@ import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Building2, ChevronRight, Upload, CheckCircle, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { dict } from '@/lib/i18n/dictionaries';
 import { StepWizard } from '@/design-system/components/StepWizard';
 import { FileUploadZone } from '@/design-system/components/FileUploadZone';
 import type { WizardStep } from '@/design-system/components/StepWizard';
-import type { CaseType } from '@/types/platform';
+import type { CompanyMetadata } from '@/types/platform';
+import type { GenericChatCaseType } from './intakeMessage';
+import { useStartIntakeConsultation } from './useStartIntakeConsultation';
 import { useDocumentExtraction, type FieldConfidence } from './useDocumentExtraction';
 
 interface GenericPipelineIntakeProps {
-  caseType: CaseType;
+  caseType: GenericChatCaseType;
   useCase: string;
   title: string;
   subtitle: string;
@@ -42,7 +43,7 @@ function ConfidenceDot({ level, c }: { level?: FieldConfidence; c: IntakeCommon 
 }
 
 export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agents }: GenericPipelineIntakeProps) {
-  const { startNewConsultation, setIntakeModalOpen } = useWorkspace();
+  const startConsultation = useStartIntakeConsultation();
   const { state: extractionState, uploadAndExtract, reset: resetExtraction } = useDocumentExtraction();
   const { language } = useLanguage();
   const c = dict[language].intake.common;
@@ -92,8 +93,16 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
   }, [prefilledFrom]);
 
   const handleSubmit = () => {
-    startNewConsultation(useCase);
-    setIntakeModalOpen(false);
+    startConsultation(
+      useCase,
+      {
+        caseType,
+        company: { ...company, entityType: company.entityType as CompanyMetadata['entityType'] },
+        period,
+        specialInstructions: instructions,
+      },
+      extractionState.chatDocument,
+    );
   };
 
   const confidence = extractionState.extracted?.confidence ?? {};
@@ -326,8 +335,6 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
 
           <div className="flex items-center gap-3 text-2xs text-n-600">
             <span>{t.modelInfo}</span>
-            <span>·</span>
-            <span>{t.estimate}</span>
           </div>
           <p className="text-2xs text-n-600">{t.piiNotice}</p>
         </div>

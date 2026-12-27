@@ -19,10 +19,10 @@ import { cn } from '@/lib/utils';
 import { StepWizard, FileUploadZone } from '@/design-system';
 import type { WizardStep } from '@/design-system';
 import type { FinancialIntelIntake as FinancialIntelIntakeType } from '@/types/platform';
-import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { dict } from '@/lib/i18n/dictionaries';
 import { useIntakePersistence } from './useIntakePersistence';
+import { useStartIntakeConsultation } from './useStartIntakeConsultation';
 import { IntakePreview } from './IntakePreview';
 import { SupportDocsNote } from './SupportDocsNote';
 import { useDocumentExtraction, type FieldConfidence } from './useDocumentExtraction';
@@ -70,8 +70,7 @@ function ConfidenceDot({ level, c }: { level?: FieldConfidence; c: IntakeCommon 
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function FinancialIntelIntake() {
-  const { startNewConsultation, setIntakeModalOpen, clearIntakeDraft, setActiveMode } =
-    useWorkspace();
+  const startConsultation = useStartIntakeConsultation();
   const { state: extractionState, uploadAndExtract, reset: resetExtraction } = useDocumentExtraction();
   const { language } = useLanguage();
   const c = dict[language].intake.common;
@@ -148,11 +147,8 @@ export function FinancialIntelIntake() {
   }, [extractionState.status, extractionState.extracted, updateField, setValues]);
 
   const handleSubmit = useCallback(() => {
-    startNewConsultation('financial-intelligence');
-    setActiveMode('chat');
-    clearIntakeDraft('financial_intel');
-    setIntakeModalOpen(false);
-  }, [startNewConsultation, setActiveMode, clearIntakeDraft, setIntakeModalOpen]);
+    startConsultation('financial-intelligence', values, extractionState.chatDocument);
+  }, [startConsultation, values, extractionState.chatDocument]);
 
   // Confidence tracking
   const extractedConfidence: Record<string, FieldConfidence> = {};
