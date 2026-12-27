@@ -11,8 +11,9 @@
 
 import type { NormativeArticleEntry } from '../types';
 import { MIN_SANCTION } from '@/lib/tools/sanction-calculator';
+import { MEDIDAS_LEY_2646 } from '@/lib/normativa/reformas/ley-2646-2026';
 
-export const ARTICULOS_ET: readonly NormativeArticleEntry[] = [
+const ARTICULOS_ET_2026: readonly NormativeArticleEntry[] = [
   // ─── RENTA — CONCEPTOS GENERALES ──────────────────────────────────────────
   {
     id: 'ART_26_ET',
@@ -1644,3 +1645,29 @@ export const ARTICULOS_ET: readonly NormativeArticleEntry[] = [
     tags: ['renta', 'exentos', 'TTD', 'reforma_2022'],
   },
 ] as const;
+
+/**
+ * El resumen de cada artículo describe la regla de 2026. Si la Ley 2646 de 2026
+ * lo modifica, se añade el aviso con el año desde el que cambia: el detalle no
+ * está cotejado con el Diario Oficial y no se resume aquí.
+ */
+function conAvisoLey2646(articulo: NormativeArticleEntry): NormativeArticleEntry {
+  const medidas = MEDIDAS_LEY_2646.filter((m) => m.articulos.includes(articulo.cita));
+  // El Art. 240 reúne sus parágrafos: su resumen general también cambia.
+  if (articulo.cita === 'Art. 240 E.T.') {
+    medidas.push(...MEDIDAS_LEY_2646.filter((m) => m.articulos.some((a) => a.startsWith('Art. 240 par.'))));
+  }
+  if (medidas.length === 0) return articulo;
+  const desde = Math.min(...medidas.map((m) => m.periodoGravableDesde));
+  const cambio = medidas.map((m) => m.titulo.es).join('; ');
+  return {
+    ...articulo,
+    resumen: `${articulo.resumen} Desde ${desde} cambia por la Ley 2646 de 2026 (${cambio}): cifras pendientes de cotejo con el texto oficial.`,
+    modificaciones: [
+      ...articulo.modificaciones,
+      { norma: 'Ley 2646 de 2026', fecha: '2026-12-24', cambio: `Desde ${desde}: ${cambio}. Pendiente de cotejo.` },
+    ],
+  };
+}
+
+export const ARTICULOS_ET: readonly NormativeArticleEntry[] = ARTICULOS_ET_2026.map(conAvisoLey2646);

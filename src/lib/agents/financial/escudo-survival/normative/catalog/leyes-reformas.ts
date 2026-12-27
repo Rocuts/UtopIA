@@ -9,6 +9,30 @@
 import type { LawReformEntry } from '../types';
 
 export const LEYES_REFORMAS: readonly LawReformEntry[] = [
+  // ─── REFORMA CON EFECTOS DESDE EL AG 2027 ─────────────────────────────────
+  // Síntesis de fuentes secundarias. Las medidas, su vigencia y su grado de
+  // verificación viven en src/lib/normativa/reformas/ley-2646-2026.ts.
+  // MODIFICADO y no NO_VERIFICADO: la ley existe y decirlo es correcto, así que
+  // el validador debe advertir y no bloquear una salida honesta.
+  {
+    id: 'LEY_2646_2026',
+    cita: 'Ley 2646 de 2026',
+    titulo: 'Reforma tributaria y de ajuste fiscal («rescate económico»)',
+    resumen:
+      'Sancionada el 24-dic-2026. No modifica el año gravable 2026 (Arts. 338 y 363 C.P.). Desde el año gravable 2027 cambia, entre otros, la renta de personas naturales (Arts. 241, 206 num. 10, 336 y 592), los dividendos (Arts. 242 y 254-1), la tasa mínima y una nueva sobretasa de sociedades (Art. 240 par. 6 y 8), el Régimen Simple (Arts. 905 y 908), la retención laboral (Art. 383), la exoneración de aportes (Art. 114-1) y listas de IVA; deroga el impuesto al patrimonio de personas naturales y abre alivios temporales de sanciones e intereses. La tarifa general del 35% se mantiene. ESTADO DE LA FUENTE: síntesis de fuentes secundarias pendiente de cotejo con el Diario Oficial; no se deben firmar cifras de esta ley sin verificar el texto oficial.',
+    articulosClave: [
+      'Art. 240 E.T.',
+      'Art. 241 E.T.',
+      'Art. 242 E.T.',
+      'Art. 383 E.T.',
+      'Art. 114-1 E.T.',
+      'Art. 905 E.T.',
+      'Art. 908 E.T.',
+    ],
+    estado: 'MODIFICADO',
+    sentenciaCorte: null,
+    urlOficial: null,
+  },
   // ─── DECRETOS LEGISLATIVOS DE EMERGENCIA 2026 ─────────────────────────────
   // Normas TEMPORALES y de alta volatilidad: nacen de la emergencia económica,
   // social y ecológica del Decreto Legislativo 150 de 2026 y su control de

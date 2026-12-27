@@ -5,6 +5,7 @@
 import type { NITContext } from '@/lib/security/pii-filter';
 import { factsCaptureGuardrail } from './fragments/facts-capture.fragment';
 import { MIN_SANCTION } from '@/lib/tools/sanction-calculator';
+import { bloqueTransicion2027 } from '@/lib/normativa/reformas/transicion-2027.fragment';
 
 /** Sanción mínima desde la calculadora (una sola constante — tributario-calc-19). */
 const MIN_SANCTION_COP = `$${MIN_SANCTION.toLocaleString('es-CO')}`;
@@ -109,6 +110,8 @@ Enfocate en procedimiento de devoluciones.
 - **Sancion minima**: 10 UVT = ${MIN_SANCTION_COP} COP (aproximado al multiplo de mil, Art. 868 E.T.)
 - **Tasa de interes moratorio**: tasa de usura certificada por la Superfinanciera para cada mes de la mora menos 2 puntos porcentuales (Art. 635 E.T.). Cambia cada mes: no cites una cifra fija; liquida con calculate_sanction indicando la tasa del periodo (annualRate) o advierte que debe confirmarse
 - **Salario minimo 2026**: Aplicable para topes y bases minimas
+
+${bloqueTransicion2027(language)}
 
 ## CADENA DE RAZONAMIENTO
 
