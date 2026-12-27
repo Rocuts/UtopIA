@@ -23,11 +23,14 @@ export function pesosToCentavos(pesos: string): string {
   return pesosToCentavosStrict(pesos) ?? '0';
 }
 
-/** Centavos → pesos (parte entera; trunca los 2 dígitos de centavos). */
+/** Centavos → pesos editables: "1234567" o "1234567,89" si hay centavos. */
 export function centavosToPesos(centavos: string): string {
   const digits = centavos.replace(/[^\d]/g, '');
   if (digits === '') return '0';
-  return (BigInt(digits) / BigInt(100)).toString();
+  const cents = BigInt(digits);
+  const frac = cents % BigInt(100);
+  const whole = (cents / BigInt(100)).toString();
+  return frac === BigInt(0) ? whole : `${whole},${frac.toString().padStart(2, '0')}`;
 }
 
 /** Centavos → "$50.000.000,00" (formato COP: punto miles, coma decimales). */

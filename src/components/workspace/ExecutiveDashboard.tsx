@@ -13,17 +13,14 @@ import { groupPending, type PendingGroupKey, type PendingItem } from '@/lib/aler
 import type { ErpConnectionLite } from '@/lib/alerts/types';
 import { formatPesosInteger } from '@/lib/format/cop';
 import { cn } from '@/lib/utils';
+import { loadConnections } from './erp-connections';
 
 function readStoredConnections(): ErpConnectionLite[] {
   try {
-    const raw = window.localStorage.getItem('utopia_erp_connections');
-    if (!raw) return [];
-    const decoded: unknown = JSON.parse(decodeURIComponent(atob(raw)));
-    if (!Array.isArray(decoded)) return [];
-    return (decoded as ErpConnectionLite[]).map((c) => ({
+    return loadConnections(window.localStorage).map((c) => ({
       provider: c.provider,
-      status: c.status ?? 'connected',
-      lastSync: c.lastSync,
+      status: 'connected',
+      lastSync: c.lastSync ?? undefined,
       companyName: c.companyName,
     }));
   } catch {

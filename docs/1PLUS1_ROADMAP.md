@@ -59,7 +59,7 @@ Cada stream:
 - `src/lib/agents/pyme/promote/account-mapper.ts` (categoría/pucHint → accountId).
 - `src/lib/agents/pyme/promote/types.ts`.
 - `src/app/api/pyme/promote/route.ts` (POST con array de pymeEntryIds).
-- `src/components/workspace/pyme/PromoteEntries.tsx`.
+- Pantalla: pendiente (la que existía no estaba conectada y se retiró en el rediseño de 2026-12).
 
 **Deliverables MVP**:
 - Botón "Promover a Libro Mayor" en el listado de `pyme_entries` confirmados.

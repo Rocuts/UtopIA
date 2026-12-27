@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAncoraView } from '@/hooks/useAncoraView';
-import { formatPesosInteger } from '@/lib/format/cop';
+import { formatCop } from '@/lib/charts/format';
+import type { Language } from '@/lib/i18n/dictionaries';
 import { cn } from '@/lib/utils';
 
 /** Diferencia de la ecuación en pesos; `null` si falta alguno de los tres. */
@@ -19,11 +20,21 @@ export function equationGap(
   return (cents(assets) - cents(liabilities) - cents(equity)) / 100;
 }
 
-function Term({ label, value }: { label: string; value: number | null }) {
+/** Con centavos sólo si los hay: un descuadre de $0,40 no puede leerse como $0. */
+function formatGap(gap: number, language: Language): string {
+  if (Number.isInteger(gap)) return formatCop(gap, language);
+  const amount = Math.abs(gap).toLocaleString(language === 'es' ? 'es-CO' : 'en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return gap < 0 ? `($${amount})` : `$${amount}`;
+}
+
+function Term({ label, value, language }: { label: string; value: number | null; language: Language }) {
   return (
     <span className="whitespace-nowrap">
       <span className="text-bar-muted">{label}</span>{' '}
-      <span className="font-semibold text-md">{value === null ? 'N/D' : formatPesosInteger(value)}</span>
+      <span className="font-semibold text-md">{value === null ? 'N/D' : formatCop(value, language)}</span>
     </span>
   );
 }
@@ -67,7 +78,7 @@ export function EquationBar() {
       ? es ? 'Faltan datos para comprobar' : 'Not enough data to check'
       : gap === 0
         ? es ? 'Cuadra, diferencia 0' : 'Balances, difference 0'
-        : `${es ? 'No cuadra, diferencia' : 'Out of balance by'} ${formatPesosInteger(gap)}`;
+        : `${es ? 'No cuadra, diferencia' : 'Out of balance by'} ${formatGap(gap, language)}`;
 
   return (
     <div
@@ -76,11 +87,11 @@ export function EquationBar() {
       className="flex min-w-0 flex-1 items-center gap-4 text-sm tabular-nums"
     >
       <span className="hidden xl:flex items-center gap-4">
-        <Term label={es ? 'Activo' : 'Assets'} value={activos} />
+        <Term label={es ? 'Activo' : 'Assets'} value={activos} language={language} />
         <Operator>=</Operator>
-        <Term label={es ? 'Pasivo' : 'Liabilities'} value={pasivos} />
+        <Term label={es ? 'Pasivo' : 'Liabilities'} value={pasivos} language={language} />
         <Operator>+</Operator>
-        <Term label={es ? 'Patrimonio' : 'Equity'} value={patrimonio} />
+        <Term label={es ? 'Patrimonio' : 'Equity'} value={patrimonio} language={language} />
       </span>
       <span
         className={cn(

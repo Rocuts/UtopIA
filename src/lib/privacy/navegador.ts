@@ -15,10 +15,10 @@ const OTRAS_CLAVES = new Set<string>([
   'pyme_notif_perm',
 ]);
 
-/** Tema, densidad e idioma (`utopia-*`, `language`) son de interfaz y se dejan. */
+/** Tema e idioma (`utopia-*`, `language`) son de interfaz y se dejan. */
 const esDatoDelTitular = (clave: string) => /^utopia[_.:]/.test(clave) || OTRAS_CLAVES.has(clave);
 
-/** Conversaciones y demás. Las conexiones de ERP nunca: guardan credenciales. */
+/** Conversaciones y demás. La lista de ERP conectados no se exporta: es de este equipo. */
 export function leerDatosNavegador(almacen: Pick<Storage, 'getItem'>): Record<string, unknown> {
   const datos: Record<string, unknown> = {};
   for (const [nombre, clave] of Object.entries(EXPORTABLES)) {

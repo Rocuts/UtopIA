@@ -22,9 +22,6 @@ import nextTs from "eslint-config-next/typescript";
  * Hay un guard equivalente en vitest
  * (src/components/workspace/__tests__/ui-token-polarity-guard.test.ts) que
  * además cubre la tinta prohibida n-100..n-400 y los peldaños inexistentes.
- *
- * src/modules/** queda fuera por el globalIgnores de abajo: usa su propia
- * paleta inline en hex, no la escala adaptativa.
  */
 // `ring-offset` va ANTES de `ring` sólo por legibilidad: la alternancia
 // retrocede igual, pero sin el prefijo largo listado la regla no veria
@@ -55,29 +52,6 @@ const REGLA_POLARIDAD = {
   ],
 };
 
-/*
- * CUARENTENA, no excepcion permanente. Son los archivos que ya arrastraban la
- * doble inversion cuando se conecto esta regla y que pertenecen a otra frontera
- * de trabajo. La lista sólo puede ENCOGER: el guard de vitest verifica que sea
- * exacta, así que limpiar un archivo obliga a borrarlo de aquí y ensuciar uno
- * nuevo rompe CI aunque no este listado.
- */
-const CUARENTENA_DOBLE_INVERSION = [
-  "src/app/workspace/contabilidad/cuentas/page.tsx",
-  "src/app/workspace/verdad/dictamenes/page.tsx",
-  "src/components/workspace/AreaCard.tsx",
-  "src/components/workspace/areas/SurvivalModePanel.tsx",
-  "src/components/workspace/cards/AntiDianCard.tsx",
-  "src/components/workspace/cards/ContingencyReserveCard.tsx",
-  "src/components/workspace/cards/DividendOptimizerCard.tsx",
-  "src/components/workspace/cards/FiscalAnchorCard.tsx",
-  "src/components/workspace/cards/RetentionShieldCard.tsx",
-  "src/components/workspace/cards/SurvivalCard.tsx",
-  "src/components/workspace/cards/SynthesisHeaderCard.tsx",
-  "src/components/workspace/cards/TetCard.tsx",
-  "src/components/workspace/repair/RepairChat.tsx",
-];
-
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -93,9 +67,6 @@ const eslintConfig = defineConfig([
     // Agent git worktrees (git-ignored, multi-GB) — not source; linting them
     // floods the report with thousands of stale-checkout findings.
     ".claude/worktrees/**",
-    // Self-contained mobile module with its own inline-hex palette and
-    // module-scoped fonts (NOT the n-* token system) — out of lint scope.
-    "src/modules/**",
   ]),
   {
     files: ["src/**/*.{ts,tsx}"],
@@ -105,10 +76,6 @@ const eslintConfig = defineConfig([
     // El guard lleva ejemplos del bug como literales de prueba: si la regla los
     // marcara, no se podria probar que el detector detecta.
     files: ["src/components/workspace/__tests__/ui-token-polarity-guard.test.ts"],
-    rules: { "no-restricted-syntax": "off" },
-  },
-  {
-    files: CUARENTENA_DOBLE_INVERSION,
     rules: { "no-restricted-syntax": "off" },
   },
 ]);

@@ -466,6 +466,8 @@ export function useRepairChat(
             const args = ev.args ?? {};
             // Cachear args para emparejar con el tool_result subsiguiente.
             toolCallArgsRef.current.set(ev.id, args);
+            // El resultado puede llegar en la misma lectura, antes de cualquier efecto.
+            toolCallNamesRef.current.set(ev.id, ev.name);
             setToolCalls((prev) => [
               ...prev,
               { id: ev.id, name: ev.name, args },
@@ -620,15 +622,6 @@ export function useRepairChat(
   // `tool_result` pueda discriminar por nombre sin depender del `toolCalls`
   // state (que se actualiza en el mismo tick y produce closure stale).
   const toolCallNamesRef = useRef<Map<string, RepairToolName>>(new Map());
-  useEffect(() => {
-    // Sincronización mínima: solo agregamos los ids nuevos. Las entradas
-    // viejas se conservan por el resto de la vida del hook.
-    for (const tc of toolCalls) {
-      if (!toolCallNamesRef.current.has(tc.id)) {
-        toolCallNamesRef.current.set(tc.id, tc.name);
-      }
-    }
-  }, [toolCalls]);
 
   return {
     // Phase 1

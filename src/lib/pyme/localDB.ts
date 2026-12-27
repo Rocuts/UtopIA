@@ -113,6 +113,13 @@ export async function ensureEntryId(localId: number): Promise<string> {
   return entry.id;
 }
 
+/** Borra del equipo una anotación. Sólo cuando la persona lo pide. */
+export async function discardEntry(localId: number): Promise<void> {
+  const db = await getDB();
+  await db.delete('pending', localId);
+  notify();
+}
+
 export async function markSynced(localId: number): Promise<void> {
   await patchEntry(localId, () => ({ synced: true, rejected: false }));
   notify();

@@ -1,3 +1,4 @@
+CREATE EXTENSION IF NOT EXISTS vector;--> statement-breakpoint
 -- Ola 1.A — Núcleo contable (chart_of_accounts, accounting_periods,
 -- third_parties, cost_centers, journal_entries, journal_lines).
 --

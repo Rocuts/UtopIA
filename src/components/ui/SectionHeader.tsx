@@ -24,7 +24,7 @@ export function SectionHeader({
 }: SectionHeaderProps) {
   return (
     <header
-      className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}
+      className={cn('flex flex-wrap items-start justify-between gap-x-6 gap-y-3', className)}
       {...rest}
     >
       <div className="min-w-0">

@@ -164,7 +164,7 @@ function AdjustmentCardImpl({
           <button
             type="button"
             onClick={toggleExpand}
-            className="ml-1 font-medium text-n-1000 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-gold-500"
+            className="ml-1 font-medium text-n-1000 underline underline-offset-2"
             aria-expanded={expanded}
           >
             {expanded ? copy.collapse : copy.expand}

@@ -322,7 +322,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                 setSelectedIndex(0);
               }}
               placeholder={t.placeholder}
-              className="h-12 min-w-0 flex-1 bg-transparent text-md text-n-1000 outline-none placeholder:text-n-600"
+              className="h-12 min-w-0 flex-1 bg-transparent text-md text-n-1000 outline-none! placeholder:text-n-600"
               aria-label={t.placeholder}
               aria-activedescendant={flatItems[activeIndex] ? `cmd-item-${flatItems[activeIndex].id}` : undefined}
               role="combobox"
@@ -333,7 +333,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
             <button
               type="button"
               onClick={onClose}
-              className="h-10 rounded-md px-3 text-sm text-n-700 hover:bg-n-100 hover:text-n-1000 focus-visible:outline-2 focus-visible:outline-gold-500"
+              className="h-10 rounded-md px-3 text-sm text-n-700 hover:bg-n-100 hover:text-n-1000"
             >
               {t.close}
             </button>
@@ -376,7 +376,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                         onClick={() => handleSelect(item)}
                         onMouseMove={() => setSelectedIndex(currentIndex)}
                         className={cn(
-                          'flex min-h-10 w-full items-center justify-between gap-4 px-4 py-1.5 text-left text-sm outline-none md:min-h-9',
+                          'flex min-h-10 w-full items-center justify-between gap-4 px-4 py-1.5 text-left text-sm outline-none! md:min-h-9',
                           isSelected && 'bg-selected',
                         )}
                       >

@@ -340,7 +340,7 @@ async function runSSEPhase<T>(
       // Contextualizamos el error con el nombre de la sub-fase. El backend ya
       // tradujo el error técnico (`toFriendlyError`); aquí solo prepondemos
       // qué fase fue la que falló para que la UI sepa qué reintentar.
-      throw new Error(`${phaseLabel} falló: ${detail || 'error desconocido del backend'}`);
+      throw new Error(`${phaseLabel} falló: ${detail || 'el servidor no dio el motivo'}`);
     },
   });
 
@@ -2198,7 +2198,7 @@ function ReportViewer({
                       aria-current={activeSection === s.id ? 'location' : undefined}
                       className={cn(
                         'w-full rounded-xs px-2 py-1.5 text-left leading-snug transition-colors duration-150 max-lg:min-h-10',
-                        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500',
+                        'focus-visible:-outline-offset-2!',
                         activeSection === s.id
                           ? 'bg-selected text-n-1000'
                           : 'text-n-700 hover:bg-n-50 hover:text-n-1000',

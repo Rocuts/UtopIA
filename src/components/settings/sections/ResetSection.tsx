@@ -6,7 +6,6 @@
  */
 
 import { useState } from 'react';
-import { DENSITY_STORAGE_KEY } from '@/components/providers/DensityProvider';
 import { THEME_STORAGE_KEY } from '@/components/providers/ThemeProvider';
 import { Button } from '@/components/ui/Button';
 import { ERP_CONNECTIONS_KEY } from '@/components/workspace/erp-connections';
@@ -14,7 +13,7 @@ import { Notice } from '@/components/workspace/accounting/ui';
 import { useLanguage } from '@/context/LanguageContext';
 import { Section } from '../Section';
 
-const UI_KEYS = [THEME_STORAGE_KEY, DENSITY_STORAGE_KEY, 'language'];
+const UI_KEYS = [THEME_STORAGE_KEY, 'language'];
 const SCOPES = {
   ui: UI_KEYS,
   all: [...UI_KEYS, ERP_CONNECTIONS_KEY, 'utopia_conversations', 'utopia_conversation_docs'],

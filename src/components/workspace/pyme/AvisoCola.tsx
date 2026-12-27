@@ -4,6 +4,7 @@
 import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/context/LanguageContext';
 import type { SyncStatus } from '@/hooks/pyme/useSyncStatus';
+import { discardEntry } from '@/lib/pyme/localDB';
 import { Aviso, cop, fechaCivil, type Idioma } from './ui';
 
 /** Estado de la cola en palabras; `null` si no hay nada que decir. */
@@ -62,7 +63,22 @@ export function AvisoCola(cola: SyncStatus) {
           <ul className="mt-2 space-y-1">
             {rejected.map((e) => (
               <li key={e.localId}>
-                {fechaCivil(e.entryDate, language)}, {e.description}: {cop(e.amount, language)}
+                {fechaCivil(e.entryDate, language)}, {e.description}: {cop(e.amount, language)}{' '}
+                <button
+                  type="button"
+                  className="ml-2 rounded-xs underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
+                  aria-label={`${es ? 'Descartar' : 'Discard'} ${e.description}`}
+                  onClick={() => {
+                    const seguro = window.confirm(
+                      es
+                        ? 'Esta anotación se borra de este equipo y no quedará en su libro. ¿Descartarla?'
+                        : 'This entry will be deleted from this device and will not be in your book. Discard it?',
+                    );
+                    if (seguro && e.localId !== undefined) void discardEntry(e.localId);
+                  }}
+                >
+                  {es ? 'Descartar' : 'Discard'}
+                </button>
               </li>
             ))}
           </ul>

@@ -36,7 +36,7 @@ export function CodeBlockPre({ children }: { children?: ReactNode }) {
       <button
         type="button"
         onClick={handleCopy}
-        className="absolute right-1 top-1 inline-flex size-8 items-center justify-center rounded-xs text-n-700 hover:bg-n-200 hover:text-n-1000 focus-visible:outline-2 focus-visible:outline-gold-500"
+        className="absolute right-1 top-1 inline-flex size-8 items-center justify-center rounded-xs text-n-700 hover:bg-n-200 hover:text-n-1000"
         aria-label={label}
         title={label}
       >

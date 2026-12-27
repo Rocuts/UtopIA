@@ -47,9 +47,10 @@ describe('dinero MoneyCop', () => {
     });
     expect(input.structured).toMatchObject({ montoCentavos: '150000000' });
   });
-  it('centavos → pesos (parte entera)', () => {
+  it('centavos → pesos editables, sin perder los centavos', () => {
     expect(centavosToPesos('5000000000')).toBe('50000000');
-    expect(centavosToPesos('5000000050')).toBe('50000000'); // trunca centavos residuales
+    expect(centavosToPesos('5000000050')).toBe('50000000,50');
+    expect(pesosToCentavos(centavosToPesos('5000000005'))).toBe('5000000005');
   });
   it('centavos → display COP con separador de miles y decimales', () => {
     expect(centavosToDisplay('5000000000')).toBe('$50.000.000,00');

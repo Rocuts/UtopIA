@@ -130,7 +130,7 @@ export function IntakeModal() {
             type="button"
             onClick={handleClose}
             aria-label={t.modal.close}
-            className="flex h-10 w-10 items-center justify-center rounded-md text-n-700 hover:bg-n-100 hover:text-n-1000 focus-visible:outline-2 focus-visible:outline-gold-500"
+            className="flex h-10 w-10 items-center justify-center rounded-md text-n-700 hover:bg-n-100 hover:text-n-1000"
           >
             <XIcon size={20} aria-hidden="true" />
           </button>

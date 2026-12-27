@@ -70,8 +70,9 @@ export function StepWizard({
       </nav>
 
       {/* data-lenis-prevent: el asistente vive en un diálogo fijo; sin este
-          atributo Lenis se queda con la rueda del mouse. */}
+          atributo Lenis se queda con la rueda del mouse. La llave abre cada paso desde arriba. */}
       <div
+        key={current.id}
         data-lenis-prevent
         className="styled-scrollbar min-h-0 flex-1 overflow-y-auto px-5 py-6 md:px-8"
       >

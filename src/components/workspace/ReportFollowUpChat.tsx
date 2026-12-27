@@ -377,7 +377,7 @@ export function ReportFollowUpChat({
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
         aria-controls={panelId}
-        className="flex min-h-12 w-full items-center justify-between gap-4 text-left text-n-1000 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
+        className="flex min-h-12 w-full items-center justify-between gap-4 text-left text-n-1000"
       >
         <span className="font-heading text-lg">{copy.title}</span>
         {expanded ? <CaretUpIcon size={18} /> : <CaretDownIcon size={18} />}
@@ -400,7 +400,7 @@ export function ReportFollowUpChat({
                       <button
                         type="button"
                         onClick={() => handleChipClick(example)}
-                        className="min-h-10 w-full py-2 text-left text-sm text-n-800 hover:bg-n-50 hover:text-n-1000 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500"
+                        className="min-h-10 w-full py-2 text-left text-sm text-n-800 hover:bg-n-50 hover:text-n-1000 focus-visible:-outline-offset-2!"
                       >
                         {example}
                       </button>

@@ -168,7 +168,7 @@ export function GlassModal({
             aria-describedby={describedBy}
             tabIndex={-1}
             className={cn(
-              'relative w-full outline-none',
+              'relative w-full outline-none!',
               'rounded-lg border border-n-200 bg-n-0 text-n-1000 shadow-e3',
               SIZE_CLASSES[size],
               'max-h-[90vh] flex flex-col',
@@ -200,7 +200,7 @@ export function GlassModal({
                     type="button"
                     onClick={onClose}
                     aria-label={language === 'es' ? 'Cerrar' : 'Close'}
-                    className="-mr-2 -mt-1.5 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-n-700 transition-colors duration-150 hover:bg-n-100 hover:text-n-1000 focus-visible:outline-2 focus-visible:outline-gold-500"
+                    className="-mr-2 -mt-1.5 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-n-700 transition-colors duration-150 hover:bg-n-100 hover:text-n-1000"
                   >
                     <XIcon size={18} aria-hidden="true" />
                   </button>

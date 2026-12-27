@@ -17,6 +17,12 @@ const COPY = {
     readyText: 'Ninguna comprobación bloquea la descarga.',
     readyReconciledText: 'Las cifras del informe coinciden con el balance de prueba.',
     blocked: 'No se puede descargar todavía',
+    reasons: {
+      qualifications:
+        'Las cifras del informe no coinciden con el balance de prueba. No es firmable tal como está.',
+      'not-emittable': 'El informe incumple las reglas de emisión.',
+      'validation-failed': 'La validación contable del informe encontró errores.',
+    } as Record<string, string>,
     incomplete: 'Informe incompleto, no apto para firma',
     missing: 'Faltan por generar: {parts}. El contenido de esas secciones aparece vacío.',
     parts: {
@@ -60,6 +66,12 @@ const COPY = {
     readyText: 'No check blocks the download.',
     readyReconciledText: 'The report figures match the trial balance.',
     blocked: 'It cannot be downloaded yet',
+    reasons: {
+      qualifications:
+        'The report figures do not match the trial balance. It is not signable as issued.',
+      'not-emittable': 'The report breaks the issuing rules.',
+      'validation-failed': 'The accounting validation of the report found errors.',
+    } as Record<string, string>,
     incomplete: 'Incomplete report, not fit for signature',
     missing: 'Still missing: {parts}. Those sections are empty.',
     parts: {
@@ -137,11 +149,12 @@ export function ReportChecks({
 
   // Los motivos van en lista aparte, completos; aquí sólo la explicación.
   const reason = block
-    ? reportExportBlockCopy(
+    ? (t.reasons[block.reason] ??
+      reportExportBlockCopy(
         'details' in block ? { ...block, details: [] } : block,
         language,
         'download',
-      ).title
+      ).title)
     : null;
   const reconciliation = report?.niifAnalysis?.reconciliation;
   const blockDetails =
@@ -150,7 +163,12 @@ export function ReportChecks({
       : block?.reason === 'qualifications' && reconciliation?.deviations && reconciliation.lineGaps
         ? describeQualifications(reconciliation)
         : [];
-  const details = mergeWarnings(blockDetails, warnings);
+  // El bloqueo se decide por el primer motivo; aquí se listan todos.
+  const details = mergeWarnings(blockDetails, [
+    ...(validation?.errors ?? []),
+    ...(emittability?.blockers ?? []).map((b) => b.message),
+    ...warnings,
+  ]);
 
   const rows: Array<{
     key: keyof typeof t.rows;
@@ -187,7 +205,7 @@ export function ReportChecks({
         ? t.unknown
         : emittability.kind === 'emittable'
           ? t.noBlocks
-          : t.blocks(emittability.blockers.length),
+          : t.blocks(emittability.blockers?.length ?? 0),
     },
     {
       key: 'audit',

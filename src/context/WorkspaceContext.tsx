@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useSyncExternalStore } from 'react';
 import {
   generateConversationId,
   inferTitle,
@@ -216,7 +216,18 @@ const DEFAULT_INTELLIGENCE_DATA: IntelligencePanelData = {
 
 const WorkspaceContext = createContext<WorkspaceState | undefined>(undefined);
 
+/**
+ * `false` en el servidor y mientras React hidrata; `true` después. Lo que sale
+ * de `localStorage` se muestra sólo entonces: el HTML del servidor no lo trae.
+ */
+const noSubscription = () => () => {};
+function useHydrated(): boolean {
+  return useSyncExternalStore(noSubscription, () => true, () => false);
+}
+
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+  const hydrated = useHydrated();
+
   // Existing state
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [analysisPanelOpen, setAnalysisPanelOpen] = useState(false);
@@ -568,10 +579,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         intakeDrafts,
         intakeModalOpen,
         pipelineInput,
-        pendingRun,
+        pendingRun: hydrated ? pendingRun : null,
         resumePendingRun,
         clearPendingRun,
-        lastCompletedReport,
+        lastCompletedReport: hydrated ? lastCompletedReport : null,
         setActiveCaseType,
         setActiveMode,
         setPipelineState,

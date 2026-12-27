@@ -26,7 +26,6 @@ export function IconButton({
       className={cn(
         'inline-flex size-10 shrink-0 items-center justify-center rounded-md text-n-700 transition-colors duration-150',
         'hover:bg-n-100 hover:text-n-1000 disabled:cursor-not-allowed disabled:opacity-50',
-        'focus-visible:outline-2 focus-visible:outline-gold-500',
         className,
       )}
       {...props}
@@ -182,7 +181,7 @@ export function Composer({
     <form
       onSubmit={submit}
       className={cn(
-        'rounded-md border border-n-500 bg-n-0 focus-within:border-gold-500 focus-within:outline-1 focus-within:outline-gold-500',
+        'rounded-md border border-n-500 bg-n-0 focus-within:border-gold-500 focus-within:outline-2 focus-within:outline-gold-500',
         className,
       )}
     >
@@ -191,7 +190,7 @@ export function Composer({
         value={value}
         onChange={(e) => onValueChange(e.target.value)}
         disabled={disabled ?? busy}
-        className="styled-scrollbar block w-full resize-none bg-transparent px-3 pt-3 text-md leading-snug text-n-1000 outline-none placeholder:text-n-600 disabled:text-n-600"
+        className="styled-scrollbar block w-full resize-none bg-transparent px-3 pt-3 text-md leading-snug text-n-1000 outline-none! placeholder:text-n-600 disabled:text-n-600"
         {...textarea}
       />
       <div className="flex items-center gap-1 p-1">

@@ -81,9 +81,7 @@ const AUDITADOS_CONTRASTE = [
  * Deuda conocida FUERA de la frontera para `ring-offset` con peldaño de TINTA.
  * Misma disciplina que la cuarentena de arriba: sólo puede encoger.
  */
-const CUARENTENA_RING_OFFSET_TINTA = [
-  'src/components/ui/PremiumKpiCard.tsx',
-];
+const CUARENTENA_RING_OFFSET_TINTA: string[] = [];
 
 /** Variante dark: aplicada a un token adaptativo n-<n>. */
 const DARK_SOBRE_TOKEN_N =

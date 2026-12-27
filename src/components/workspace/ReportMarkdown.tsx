@@ -69,7 +69,7 @@ const COMPONENTS: Components = {
   h4: ({ children }) => <h4 className="mb-2 mt-5 font-semibold text-n-1000">{children}</h4>,
   table: ({ children }) => (
     <div className="styled-scrollbar my-5 overflow-x-auto">
-      <table className="tabla">{children}</table>
+      <table className="tabla border-separate!">{children}</table>
     </div>
   ),
   blockquote: ({ children }) => (
@@ -107,7 +107,12 @@ export function ReportMarkdown({
   className?: string;
 }): ReactNode {
   return (
-    <div className={cn('prose max-w-none break-words text-md leading-body text-n-800', className)}>
+    <div
+      className={cn(
+        'prose max-w-none break-words text-md leading-body text-n-800! [&>:last-child]:mb-0!',
+        className,
+      )}
+    >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA], rehypeFigureTables]}

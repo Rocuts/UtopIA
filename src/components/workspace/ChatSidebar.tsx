@@ -187,7 +187,7 @@ function HistoryPanel({
           type="search"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="mt-1 h-10 w-full rounded-md border border-n-500 bg-n-0 px-3 text-sm text-n-1000 focus-visible:border-gold-500 focus-visible:outline-1 focus-visible:outline-gold-500"
+          className="mt-1 h-10 w-full rounded-md border border-n-500 bg-n-0 px-3 text-sm text-n-1000"
         />
       </div>
       <div data-lenis-prevent className="styled-scrollbar min-h-0 flex-1 overflow-y-auto pb-4">
@@ -209,7 +209,7 @@ function HistoryPanel({
                       onClick={() => onSelect(c.id)}
                       aria-current={activeId === c.id ? 'true' : undefined}
                       className={cn(
-                        'w-full px-4 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500',
+                        'w-full px-4 py-2.5 text-left focus-visible:-outline-offset-2!',
                         activeId === c.id ? 'bg-selected' : 'hover:bg-n-50',
                       )}
                     >
@@ -749,7 +749,7 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
               aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={cn(
-                '-mb-px h-10 border-b-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500',
+                '-mb-px h-10 border-b-2 text-sm transition-colors duration-150 focus-visible:-outline-offset-2!',
                 tab === id
                   ? 'border-gold-500 font-medium text-n-1000'
                   : 'border-transparent text-n-700 hover:text-n-1000',

@@ -176,7 +176,6 @@ export function ChatWorkspace({
 
   // Refs
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   /** Abort controller for the in-flight fetch — null when idle */
@@ -724,7 +723,6 @@ export function ChatWorkspace({
                 detail={reportRun?.status === 'running' ? reportRun.progress ?? (es ? 'Preparando el informe...' : 'Preparing the report...') : null}
               />
             )}
-            <div ref={messagesEndRef} />
           </div>
         </div>
       </div>

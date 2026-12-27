@@ -52,7 +52,7 @@ export function RegimenTributarioSelector({
               data-regimen={opt.value ?? 'none'}
               onClick={() => onChange(opt.value)}
               className={cn(
-                'h-10 rounded-sm border px-3.5 text-sm text-n-1000 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500',
+                'h-10 rounded-sm border px-3.5 text-sm text-n-1000',
                 active
                   ? 'border-n-1000 bg-selected font-medium'
                   : 'border-n-400 bg-n-0 hover:border-n-700',

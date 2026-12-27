@@ -175,7 +175,7 @@ export const dict = {
         themeDark: 'Oscuro',
         themeSystem: 'El del equipo',
         languageTitle: 'Idioma',
-        languageDesc: 'Cambia la interfaz. Los pesos conservan el formato colombiano, $1.234.567,89, en los dos idiomas.',
+        languageDesc: 'Cambia los textos de la aplicación.',
         languageLegend: 'Idioma de la interfaz',
         figuresTitle: 'Cifras legales del año',
         figuresDesc: 'Las que usan los cálculos, con su norma. No se editan aquí.',
@@ -282,7 +282,6 @@ export const dict = {
       // literal se presenta como dato del cliente.
       dataStatus: {
         notAvailable: 'N/D',
-        reason: 'Motivo',
         moduleInPreparation: 'Módulo en preparación',
         moduleInPreparationNotice: 'Módulo en preparación — sin datos de su empresa',
         moduleInPreparationBody:
@@ -1097,8 +1096,6 @@ export const dict = {
       bankReconciliationDesc: 'Saldo en libros frente al saldo del extracto, cuenta por cuenta.',
       periods: {
         title: 'Periodos',
-        month13: 'Cierre anual',
-        month13Option: 'Cierre anual (13) — 31 de diciembre',
         annualCloseHint:
           'El cierre anual se ejecuta sobre el período 13 del año (31 de diciembre): ábralo con «Abrir nuevo periodo» → mes 13 y use «Cierre anual». Los cierres mensuales no trasladan resultados a patrimonio.',
         annualCloseAction: 'Cierre anual',
@@ -1742,10 +1739,10 @@ export const dict = {
       adjNew: 'Saldo nuevo',
       adjRationale: 'Razón',
       uiUnverified:
-        'Procedencia no verificada: este informe no tiene una versión persistida en el servidor; las descargas lo indicarán.',
-      uiVerified: 'Versión persistida {reportId}',
+        'Procedencia no verificada: este informe no tiene una versión guardada en el servidor; las descargas lo indicarán.',
+      uiVerified: 'Versión guardada en el servidor: {reportId}',
       htmlMissingSource:
-        'No se puede generar el HTML: esta sesión ya no tiene el balance preprocesado de la corrida (se pierde al recargar la página) y el informe no tiene una versión persistida en el servidor. Vuelva a generar el informe para habilitar el HTML.',
+        'No se puede generar el HTML: esta sesión ya no tiene el balance procesado (se pierde al recargar la página) y el informe no tiene una versión guardada en el servidor. Vuelva a generar el informe para habilitar el HTML.',
       auditResultLine:
         'Parte IV (dictámenes generados por IA): resultado persistido {resultId} ({createdAt}), producido sobre esta misma versión del informe · huella SHA-256 {hash}. El sello acredita su procedencia, no su contenido.',
       qualityResultLine:
@@ -1754,7 +1751,7 @@ export const dict = {
         'Parte V (meta-auditoría generada por IA): resultado persistido {resultId} ({createdAt}), producido sobre esta misma versión del informe sin una Parte IV · huella SHA-256 {hash}. El sello acredita su procedencia, no su contenido.',
       auditContentDroppedLine:
         'Los dictámenes o la meta-auditoría enviados con la solicitud no se incluyen: este documento sólo publica resultados de las Partes IV y V persistidos y producidos sobre esta versión del informe.',
-      uiAuditIncluded: 'El PDF y el Excel incluyen {parts}, persistidos y producidos sobre esta versión del informe (el HTML no los incluye).',
+      uiAuditIncluded: 'El PDF y el Excel incluyen {parts}, guardados y hechos sobre esta versión del informe (el HTML no los incluye).',
       uiAuditPartIv: 'los dictámenes (Parte IV)',
       uiAuditPartV: 'la meta-auditoría (Parte V)',
       uiAuditExcluded:
@@ -1937,7 +1934,7 @@ export const dict = {
         themeDark: 'Dark',
         themeSystem: 'Same as device',
         languageTitle: 'Language',
-        languageDesc: 'Changes the interface. Pesos keep the Colombian format, $1.234.567,89, in both languages.',
+        languageDesc: 'Changes the text of the app.',
         languageLegend: 'Interface language',
         figuresTitle: 'Legal figures of the year',
         figuresDesc: 'The ones calculations use, with their source rule. They are not edited here.',
@@ -2044,7 +2041,6 @@ export const dict = {
       // as client data.
       dataStatus: {
         notAvailable: 'N/A',
-        reason: 'Reason',
         moduleInPreparation: 'Module in preparation',
         moduleInPreparationNotice: 'Module in preparation — no data from your company',
         moduleInPreparationBody:
@@ -2858,8 +2854,6 @@ export const dict = {
       bankReconciliationDesc: 'Book balance against statement balance, account by account.',
       periods: {
         title: 'Periods',
-        month13: 'Year-end close',
-        month13Option: 'Year-end close (13) — December 31',
         annualCloseHint:
           'The year-end close runs on period 13 of the year (December 31): open it with "Open new period" → month 13 and use "Year-end close". Monthly closes do not transfer results to equity.',
         annualCloseAction: 'Year-end close',
@@ -3459,10 +3453,10 @@ export const dict = {
       adjNew: 'New balance',
       adjRationale: 'Rationale',
       uiUnverified:
-        'Unverified provenance: this report has no persisted version on the server; downloads will say so.',
-      uiVerified: 'Persisted version {reportId}',
+        'Unverified provenance: this report has no version saved on the server; downloads will say so.',
+      uiVerified: 'Version saved on the server: {reportId}',
       htmlMissingSource:
-        'The HTML cannot be generated: this session no longer holds the run\'s preprocessed trial balance (it is lost on page reload) and the report has no persisted version on the server. Regenerate the report to enable the HTML.',
+        'The HTML cannot be generated: this session no longer holds the processed trial balance (it is lost on page reload) and the report has no version saved on the server. Regenerate the report to enable the HTML.',
       auditResultLine:
         'Part IV (AI-generated opinions): persisted result {resultId} ({createdAt}), produced on this same report version · SHA-256 fingerprint {hash}. The seal attests to its provenance, not its content.',
       qualityResultLine:

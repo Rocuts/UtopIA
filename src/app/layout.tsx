@@ -8,7 +8,6 @@ import './globals.css';
 import SmoothScroll from '@/components/layout/SmoothScroll';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { ThemeProvider, THEME_INIT_SCRIPT } from '@/components/providers/ThemeProvider';
-import { DensityProvider, DENSITY_INIT_SCRIPT } from '@/components/providers/DensityProvider';
 
 const zalando = Zalando_Sans({
   subsets: ['latin', 'latin-ext'],
@@ -177,7 +176,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-screen font-sans">
-        {/* Pre-hydration theme/density resolvers via next/script with
+        {/* Pre-hydration theme resolver via next/script with
             `beforeInteractive` strategy: Next 16 + React 19 prohíben <script>
             inline en componentes (no ejecutan en client). `Script` con esa
             estrategia se inyecta antes del bundle cliente y previene FOUC. */}
@@ -187,23 +186,15 @@ export default async function RootLayout({
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
         />
-        <Script
-          id="density-init"
-          strategy="beforeInteractive"
-          nonce={nonce}
-          dangerouslySetInnerHTML={{ __html: DENSITY_INIT_SCRIPT }}
-        />
         <script
           nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
         <ThemeProvider>
-          <DensityProvider>
-            <LanguageProvider>
-              <SmoothScroll>{children}</SmoothScroll>
-            </LanguageProvider>
-          </DensityProvider>
+          <LanguageProvider>
+            <SmoothScroll>{children}</SmoothScroll>
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>

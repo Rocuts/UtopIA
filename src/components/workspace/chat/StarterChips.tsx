@@ -24,7 +24,7 @@ export function StarterChips({
             <button
               type="button"
               onClick={() => onPick(prompt)}
-              className="min-h-10 w-full py-2.5 text-left text-md text-n-800 hover:bg-n-50 hover:text-n-1000 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500"
+              className="min-h-10 w-full py-2.5 text-left text-md text-n-800 hover:bg-n-50 hover:text-n-1000 focus-visible:-outline-offset-2!"
             >
               {prompt}
             </button>

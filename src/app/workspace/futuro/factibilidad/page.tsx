@@ -55,7 +55,7 @@ export default function FactibilidadPage() {
   const es = language === 'es';
   const nd = t.elite.dataStatus.notAvailable;
   const copy = t.elite.areas.futuro.submodules.factibilidad;
-  const { setActiveCaseType } = useWorkspace();
+  const { openIntakeForType } = useWorkspace();
   const saved = useSavedProjects();
   const id = useId();
 
@@ -356,7 +356,7 @@ export default function FactibilidadPage() {
             ? 'Siete análisis con metodología DNP: mercado, técnico, legal, financiero, ambiental, organizacional y riesgos. Tiene en cuenta la Ley 2069 de 2020 y los incentivos ZOMAC y de zona franca. Necesita el sector y la descripción del proyecto, o un documento.'
             : 'Seven analyses under the DNP methodology: market, technical, legal, financial, environmental, organizational and risk. It considers Law 2069 of 2020 and the ZOMAC and free-zone incentives. It needs the sector and a project description, or a document.'}
         </p>
-        <Button type="button" className="mt-4" onClick={() => setActiveCaseType('feasibility_study')}>
+        <Button type="button" className="mt-4" onClick={() => openIntakeForType('feasibility_study')}>
           {es ? 'Preparar estudio' : 'Prepare study'}
         </Button>
       </section>

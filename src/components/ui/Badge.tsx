@@ -27,8 +27,8 @@ const STATUS_TOKENS: Record<StatusLevel, { bg: string; text: string; dot: string
   warning: { bg: 'bg-warning/10',  text: 'text-n-800',  dot: 'bg-warning' },
   danger:  { bg: 'bg-danger/10',   text: 'text-n-800',   dot: 'bg-danger'  },
   info:    { bg: 'bg-info/10',     text: 'text-n-800',     dot: 'bg-info'    },
-  gold:    { bg: 'bg-gold-500/10', text: 'text-gold-700', dot: 'bg-gold-500'},
-  neutral: { bg: 'bg-n-200/60',    text: 'text-n-600',    dot: 'bg-n-400'   },
+  gold:    { bg: 'bg-gold-500/10', text: 'text-n-800', dot: 'bg-gold-500'},
+  neutral: { bg: 'bg-n-200/60',    text: 'text-n-800',    dot: 'bg-n-500'   },
 };
 
 const Badge = forwardRef<HTMLSpanElement, BadgeProps>(

@@ -13,14 +13,6 @@ export {
   type EliteCardPadding,
 } from './EliteCard';
 export { GlassModal, type GlassModalProps, type GlassModalSize } from './GlassModal';
-export {
-  PremiumKpiCard,
-  type PremiumKpiCardProps,
-  type KpiSeverity,
-  type KpiAccent,
-  type KpiTrend,
-  type KpiTrendDirection,
-} from './PremiumKpiCard';
 export { Skeleton, type SkeletonProps } from './Skeleton';
 export { SkeletonText, type SkeletonTextProps } from './SkeletonText';
 export { SkeletonCard, type SkeletonCardProps } from './SkeletonCard';

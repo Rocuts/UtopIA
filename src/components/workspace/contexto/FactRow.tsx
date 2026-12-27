@@ -108,7 +108,7 @@ export function FactRow({
       {open === 'revoke' && (
         <tr>
           <td colSpan={7}>
-            <div role="group" aria-label={t('Confirmar la revocación', 'Confirm revocation')} className="flex flex-wrap items-center gap-3">
+            <div role="group" aria-label={t('Confirmar la revocación', 'Confirm revocation')} className="sticky left-0 flex max-w-[calc(100vw-2.5rem)] flex-wrap items-center gap-3">
               <p>
                 {t(
                   `¿Revocar «${fact.title}»? Deja de usarse en los informes y queda en el historial.`,

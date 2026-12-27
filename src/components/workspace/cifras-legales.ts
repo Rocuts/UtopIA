@@ -3,6 +3,7 @@
  * norma y su estado. Todo sale del registro de parámetros anuales.
  */
 import { anioBogota } from '@/data/calendars/vigencia';
+import { formatCop } from '@/lib/charts/format';
 import {
   parametroAnual,
   type ClaveParametroAnual,
@@ -54,8 +55,8 @@ export function cifrasLegales(idioma: Idioma, anio: number = anioBogota()): Cifr
     return {
       clave,
       nombre: conAnio(c[clave]),
-      detalle: p ? `${p.norma} · ${estado}` : conAnio(c.sinDato),
-      valor: p ? `$ ${p.valorCop.toLocaleString('es-CO')}` : null,
+      detalle: p ? `${p.norma}. ${estado}.` : conAnio(c.sinDato),
+      valor: p ? formatCop(p.valorCop, idioma) : null,
     };
   });
 }

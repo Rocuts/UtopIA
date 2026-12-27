@@ -204,7 +204,7 @@ export function ReportDiff({
               tabIndex={selected ? 0 : -1}
               onClick={() => setActiveTab(id)}
               className={cn(
-                '-mb-px h-10 border-b-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500',
+                '-mb-px h-10 border-b-2 text-sm transition-colors duration-150 focus-visible:-outline-offset-2!',
                 selected
                   ? 'border-gold-500 font-medium text-n-1000'
                   : 'border-transparent text-n-700 hover:text-n-1000',
@@ -225,7 +225,7 @@ export function ReportDiff({
           hidden={activeTab !== id}
           tabIndex={0}
           data-lenis-prevent
-          className="styled-scrollbar max-h-[600px] overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500"
+          className="styled-scrollbar max-h-[600px] overflow-y-auto focus-visible:-outline-offset-2!"
         >
           {panels[id]}
         </div>

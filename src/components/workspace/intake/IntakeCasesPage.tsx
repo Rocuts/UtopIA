@@ -242,7 +242,7 @@ export function IntakeCasesPage() {
                       <button
                         type="button"
                         onClick={() => openIntakeForType(row.caseType)}
-                        className="min-h-10 rounded-xs text-left text-md font-semibold text-n-1000 underline decoration-n-400 underline-offset-4 hover:decoration-n-1000 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 md:min-h-0"
+                        className="min-h-10 rounded-xs text-left text-md font-semibold text-n-1000 underline decoration-n-400 underline-offset-4 hover:decoration-n-1000 md:min-h-0"
                       >
                         {copy.name}
                       </button>
