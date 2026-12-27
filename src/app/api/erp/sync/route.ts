@@ -10,6 +10,7 @@ import { getDb } from '@/lib/db/client';
 import { erpCredentials as erpCredentialsTable } from '@/lib/db/schema';
 import { loadCredentials } from '@/lib/erp/credentials';
 import { assertSafeBaseUrl } from '@/lib/erp/validate-base-url';
+import { assertResolvesToPublic } from '@/lib/security/ssrf-fetch';
 import { resolveERPPeriod, ERPPeriodError, type ResolvedERPPeriod } from '@/lib/erp/period';
 import { requireAuthSession } from '@/lib/auth/require-session';
 
@@ -120,6 +121,7 @@ export async function POST(req: Request) {
     if (creds.baseUrl) {
       try {
         assertSafeBaseUrl(creds.baseUrl);
+        await assertResolvesToPublic(creds.baseUrl);
       } catch (err) {
         return NextResponse.json(
           { error: err instanceof Error ? err.message : 'baseUrl inválida.' },

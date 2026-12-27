@@ -13,6 +13,7 @@ import {
 } from '@/lib/db/schema';
 import { typeIdFrom, ID_PREFIXES } from '@/lib/api/ids';
 import { signWebhookPayload, validateWebhookUrl } from '@/lib/api/webhooks';
+import { postWithoutRedirects } from '@/lib/security/ssrf-fetch';
 import { decryptSecret } from '@/lib/security/vault';
 
 import { DELIVERY_TIMEOUT_MS, isDeliverySuccess } from '../policy';
@@ -76,9 +77,9 @@ export async function attemptDelivery(input: {
   let errorText: string | null = null;
 
   try {
-    const res = await fetch(endpoint.url, {
-      method: 'POST',
-      redirect: 'error',
+    // La IP resuelta se comprueba en la propia conexión y no se siguen
+    // redirecciones; la respuesta es opaca y se descarta (API10).
+    const res = await postWithoutRedirects(endpoint.url, {
       signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
       headers: {
         'content-type': 'application/json',
@@ -89,8 +90,6 @@ export async function attemptDelivery(input: {
       body,
     });
     responseStatus = res.status;
-    // Consumir/cerrar el body sin usarlo (API10: la respuesta es opaca).
-    res.body?.cancel().catch(() => undefined);
   } catch (err) {
     errorText = err instanceof Error ? err.message.slice(0, 500) : 'fetch failed';
   }
