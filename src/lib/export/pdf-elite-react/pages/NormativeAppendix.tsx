@@ -1,6 +1,6 @@
 // pages/NormativeAppendix.tsx — normative annex, landscape A4.
 //
-// Structure (four sections, all wrappable):
+// Structure (all wrappable):
 //   1. Totales Vinculantes — two-column table from appendix.bindingTotalsBlock
 //      with sage-tinted subtotal rows (parsed line-by-line from the preformatted
 //      string, so the raw mono block is never dumped as-is).
@@ -8,13 +8,15 @@
 //      an AuthorityChip(norma) and a description+amount line.
 //   3. Advertencias       — from appendix.validationWarnings, each in a wine-
 //      bordered callout pill.
+//   3b. Firma de integridad — from appendix.integritySeal (added by the export
+//      route): code, key id and legal nature, or the explicit "sin firma".
 //   4. Marco Normativo    — AuthorityChip cluster (references aggregated from
 //      all adjustmentsTable.norma entries, deduplicated).
 //
 // BLOQUEADO branch: this page is the ONLY content between CoverPage and
 // ClosingPage. It is therefore designed to be fully self-explanatory:
 //   - A prominent wine-colored warning box at the top explains the block.
-//   - All four sections remain; if data is sparse, placeholder text is shown.
+//   - All sections remain; if data is sparse, placeholder text is shown.
 //
 // Wrap strategy: each section carries `wrap` at the container level so
 // React-PDF can push overflow to new pages. Section headers carry `wrap={false}`
@@ -445,6 +447,29 @@ function WarningsSection({ warnings }: { warnings: string[] }) {
   );
 }
 
+// ─── Firma de integridad ────────────────────────────────────────────────────
+function IntegritySealSection({ seal }: { seal: { title: string; lines: string[] } }) {
+  return (
+    <View style={{ marginBottom: S5 }} wrap={false}>
+      <SectionBar title={seal.title} accent={AREA_VERDAD} />
+      {seal.lines.map((line, i) => (
+        <Text
+          key={`seal-${i}`}
+          style={{
+            fontFamily: FONT_SANS,
+            fontSize: TYPE_BODY,
+            color: N800,
+            lineHeight: 1.45,
+            marginBottom: S1,
+          }}
+        >
+          {line}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 // ─── Section 4: Marco Normativo Aplicado ────────────────────────────────────
 function NormativeFrameworkSection({ refs }: { refs: string[] }) {
   if (refs.length === 0) return null;
@@ -659,6 +684,9 @@ export function NormativeAppendix({ doc }: Props) {
       {warnings.length > 0 && (
         <WarningsSection warnings={warnings} />
       )}
+
+      {/* Firma de integridad de la versión (o "sin firma") */}
+      {apx.integritySeal && <IntegritySealSection seal={apx.integritySeal} />}
 
       {/* Section 4: Marco Normativo */}
       {normRefs.length > 0 && (

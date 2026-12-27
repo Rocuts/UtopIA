@@ -100,6 +100,11 @@ export interface FinancialReportVersionData {
   adjustments?: AdjustmentsTrail | null;
   /** Idioma del informe (`v2`; en `v1` se deriva del consolidado). */
   language?: 'es' | 'en';
+  /**
+   * Declaración firmada de esta versión (report-signature.ts), si la hay. Queda
+   * FUERA de `reportHash`: firma esa huella, no forma parte de ella.
+   */
+  signature?: unknown;
 }
 
 /** Huella del informe (JSON canónico). */
@@ -112,7 +117,7 @@ export function hashFinancialReport(report: FinancialReport): string {
  * propia huella. El balance entra por su `sourceHash` (que la verificación
  * comprueba contra el balance guardado).
  */
-export function hashVersionEnvelope(data: Omit<FinancialReportVersionData, 'reportHash' | 'preprocessed'>): string {
+export function hashVersionEnvelope(data: Omit<FinancialReportVersionData, 'reportHash' | 'preprocessed' | 'signature'>): string {
   return canonicalHash({
     format: data.format,
     contractVersion: data.contractVersion,
