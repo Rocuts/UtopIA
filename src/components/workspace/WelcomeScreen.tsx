@@ -8,7 +8,8 @@
  * relic while sitting inside the Elite shell. The category grid is now the
  * same compact-AreaCard visual language — one consistent design, not two.
  */
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   Shield,
   TrendingUp,
@@ -110,7 +111,7 @@ const ACCENT_CLASSES: Record<ServiceCategory['accent'], {
   },
   valor: {
     tint: 'bg-gold-500/10',
-    text: 'text-gold-500',
+    text: 'text-gold-700',
     border: 'border-gold-500/30',
   },
   verdad: {
@@ -212,7 +213,7 @@ export function WelcomeScreen() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm font-semibold text-n-900">Reporte NIIF Elite</span>
-                  <span className="font-mono text-2xs font-bold px-1.5 py-0.5 rounded-xs bg-gold-500/15 text-gold-600 uppercase tracking-eyebrow">ELITE</span>
+                  <span className="font-mono text-2xs font-bold px-1.5 py-0.5 rounded-xs bg-gold-500/15 text-gold-700 uppercase tracking-eyebrow">ELITE</span>
                 </div>
                 <p className="font-mono text-xs-mono text-gold-700 mt-0.5">
                   3 agentes + 4 auditores + meta-auditor

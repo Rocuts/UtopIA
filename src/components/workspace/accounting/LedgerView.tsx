@@ -300,7 +300,7 @@ export function LedgerView() {
         <div
           role="status"
           aria-busy="true"
-          className="flex items-center gap-2 px-4 py-12 text-n-500 justify-center"
+          className="flex items-center gap-2 px-4 py-12 text-n-600 justify-center"
         >
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           <span className="text-sm">{ac.loading}</span>
@@ -320,7 +320,7 @@ export function LedgerView() {
         <div
           className={cn(
             'rounded-xl border border-dashed border-gold-500/30 bg-n-0',
-            'p-10 text-center text-sm text-n-500',
+            'p-10 text-center text-sm text-n-600',
           )}
         >
           <Calendar
@@ -439,7 +439,7 @@ export function LedgerView() {
                     <td
                       className={cn(
                         'px-3 py-2 text-right tabular-nums font-mono',
-                        Number(l.debit) > 0 ? 'text-n-1000' : 'text-n-500',
+                        Number(l.debit) > 0 ? 'text-n-1000' : 'text-n-600',
                       )}
                     >
                       {formatPesos(l.debit)}
@@ -447,7 +447,7 @@ export function LedgerView() {
                     <td
                       className={cn(
                         'px-3 py-2 text-right tabular-nums font-mono',
-                        Number(l.credit) > 0 ? 'text-n-1000' : 'text-n-500',
+                        Number(l.credit) > 0 ? 'text-n-1000' : 'text-n-600',
                       )}
                     >
                       {formatPesos(l.credit)}

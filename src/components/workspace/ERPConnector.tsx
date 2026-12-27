@@ -404,7 +404,7 @@ function ConnectForm({ provider, onClose, onConnected }: ConnectFormProps) {
                 'px-5 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5',
                 status === 'connecting'
                   ? 'bg-gold-500/50 text-n-0 cursor-wait'
-                  : 'bg-gold-500 hover:bg-gold-600 text-n-0 disabled:bg-n-200 disabled:text-n-600 disabled:cursor-not-allowed',
+                  : 'bg-gold-500 hover:bg-gold-600 text-black disabled:bg-n-200 disabled:text-n-600 disabled:cursor-not-allowed',
               )}
             >
               {status === 'connecting' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -686,7 +686,7 @@ function SyncModal({ provider, onClose, onSyncComplete }: SyncModalProps) {
                 'px-5 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5',
                 syncing
                   ? 'bg-gold-500/50 text-n-0 cursor-wait'
-                  : 'bg-gold-500 hover:bg-gold-600 text-n-0 disabled:bg-n-200 disabled:text-n-600 disabled:cursor-not-allowed',
+                  : 'bg-gold-500 hover:bg-gold-600 text-black disabled:bg-n-200 disabled:text-n-600 disabled:cursor-not-allowed',
               )}
             >
               {syncing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -788,7 +788,7 @@ function ProviderCardView({ provider, connection, onConnect, onSync, onDisconnec
             <button
               type="button"
               onClick={onSync}
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-gold-500 hover:bg-gold-600 text-n-0 transition-colors"
+              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-gold-500 hover:bg-gold-600 text-black transition-colors"
             >
               <RefreshCw className="w-3 h-3" />
               Sincronizar

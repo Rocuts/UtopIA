@@ -81,7 +81,7 @@ export function VerdadMicroDashboard({ metrics, gapAttribution, density, verdadT
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card variant="glass" padding={density === 'compact' ? 'sm' : 'md'} className="text-center">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500 font-medium">
+          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium">
             {isEs ? 'ADN Contable' : 'Accounting DNA'}
           </span>
           <div className="mt-2 flex items-end justify-center gap-1 font-mono">
@@ -93,7 +93,7 @@ export function VerdadMicroDashboard({ metrics, gapAttribution, density, verdadT
             >
               {integridadValue !== null ? Math.round(integridadValue) : '—'}
             </span>
-            <span className="text-base text-n-500 mb-2">/100</span>
+            <span className="text-base text-n-600 mb-2">/100</span>
           </div>
           <p className="text-xs text-n-700 mt-2">
             {isEs

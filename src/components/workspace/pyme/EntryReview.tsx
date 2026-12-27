@@ -18,10 +18,10 @@
 
 import {
   useCallback,
-  useEffect,
   useMemo,
   useState,
 } from 'react';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import {
   AlertCircle,
   CheckCircle2,
@@ -62,48 +62,56 @@ function entryToEdit(e: PymeEntry): DraftEdit {
   };
 }
 
+const NO_EDITS: Record<string, DraftEdit> = {};
+
+/** Borradores con su copia editable: van juntos para que nunca se desfasen. */
+interface DraftsPayload {
+  drafts: PymeEntry[];
+  edits: Record<string, DraftEdit>;
+}
+
+async function fetchDrafts(
+  bookId: string,
+  signal: AbortSignal,
+): Promise<DraftsPayload> {
+  const url = `/api/pyme/entries?bookId=${encodeURIComponent(bookId)}&status=draft&limit=200`;
+  const res = await fetch(url, { signal });
+  const json = (await res.json()) as { ok: boolean; entries?: PymeEntry[] };
+  if (!res.ok || !json.ok || !json.entries) throw new Error('load_failed');
+  return {
+    drafts: json.entries,
+    edits: Object.fromEntries(json.entries.map((e) => [e.id, entryToEdit(e)])),
+  };
+}
+
 export function EntryReview({ bookId, refreshKey }: EntryReviewProps) {
   const { t, language } = useLanguage();
   const tt = t.pyme.review;
 
-  const [drafts, setDrafts] = useState<PymeEntry[] | null>(null);
-  const [edits, setEdits] = useState<Record<string, DraftEdit>>({});
-  const [loading, setLoading] = useState(true);
-  const [errored, setErrored] = useState(false);
   const [bulkPending, setBulkPending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setErrored(false);
-    try {
-      const url = `/api/pyme/entries?bookId=${encodeURIComponent(bookId)}&status=draft&limit=200`;
-      const res = await fetch(url);
-      const json = (await res.json()) as { ok: boolean; entries?: PymeEntry[] };
-      if (!res.ok || !json.ok || !json.entries) throw new Error('load_failed');
-      setDrafts(json.entries);
-      const m: Record<string, DraftEdit> = {};
-      json.entries.forEach((e) => {
-        m[e.id] = entryToEdit(e);
-      });
-      setEdits(m);
-    } catch {
-      setErrored(true);
-      setDrafts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [bookId]);
-
-  useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+  // `refreshKey` no se usa en la petición: cambia la identidad del loader para
+  // que el padre pueda pedir una recarga.
+  const load = useMemo(
+    () => {
+      void refreshKey;
+      return (signal: AbortSignal) => fetchDrafts(bookId, signal);
+    },
+    [bookId, refreshKey],
+  );
+  const { data, loading, error, reload, setData } = useAsyncResource(load);
+  const errored = error !== null;
+  const drafts = data?.drafts ?? null;
+  const edits = data?.edits ?? NO_EDITS;
 
   const updateEdit = useCallback(
     (id: string, patch: Partial<DraftEdit>) => {
-      setEdits((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+      setData((prev) =>
+        prev && { ...prev, edits: { ...prev.edits, [id]: { ...prev.edits[id], ...patch } } },
+      );
     },
-    [],
+    [setData],
   );
 
   const handleDelete = useCallback(
@@ -113,18 +121,18 @@ export function EntryReview({ bookId, refreshKey }: EntryReviewProps) {
           method: 'DELETE',
         });
         if (!res.ok) throw new Error('delete_failed');
-        setDrafts((prev) => (prev ? prev.filter((e) => e.id !== id) : prev));
-        setEdits((prev) => {
-          const next = { ...prev };
-          delete next[id];
-          return next;
+        setData((prev) => {
+          if (!prev) return prev;
+          const nextEdits = { ...prev.edits };
+          delete nextEdits[id];
+          return { drafts: prev.drafts.filter((e) => e.id !== id), edits: nextEdits };
         });
         setFeedback(tt.deleted);
       } catch {
         setFeedback(language === 'es' ? 'No se pudo eliminar.' : 'Could not delete.');
       }
     },
-    [tt.deleted, language],
+    [tt.deleted, language, setData],
   );
 
   const handleConfirmAll = useCallback(async () => {
@@ -157,13 +165,13 @@ export function EntryReview({ bookId, refreshKey }: EntryReviewProps) {
       const okCount = results.filter(Boolean).length;
       setFeedback(tt.confirmed_count.replace('{n}', String(okCount)));
       // Drop confirmed ones from local state (they no longer have status=draft).
-      await load();
+      await reload();
     } catch {
       setFeedback(language === 'es' ? 'Error al guardar.' : 'Save failed.');
     } finally {
       setBulkPending(false);
     }
-  }, [drafts, edits, bulkPending, tt.confirmed_count, language, load]);
+  }, [drafts, edits, bulkPending, tt.confirmed_count, language, reload]);
 
   const sortedDrafts = useMemo(() => {
     if (!drafts) return [];
@@ -197,7 +205,7 @@ export function EntryReview({ bookId, refreshKey }: EntryReviewProps) {
           </p>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => void reload()}
             className="mt-2 text-sm font-medium text-area-escudo hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-sm"
           >
             {language === 'es' ? 'Reintentar' : 'Retry'}
@@ -214,7 +222,7 @@ export function EntryReview({ bookId, refreshKey }: EntryReviewProps) {
           <AlertCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </div>
         <p className="text-base text-n-800 max-w-md mx-auto mb-1">{tt.no_entries}</p>
-        <p className="text-sm text-n-500">{tt.empty_hint}</p>
+        <p className="text-sm text-n-600">{tt.empty_hint}</p>
       </div>
     );
   }

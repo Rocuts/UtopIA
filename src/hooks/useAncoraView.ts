@@ -16,9 +16,10 @@
 // igual que hacía `escudo/page.tsx` en su segundo effect.
 // ---------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { deriveAncoraView } from '@/lib/ancora/derive-ancora-view';
 import type { AncoraView } from '@/lib/ancora/ancora-view';
 import type { NiifAncora } from '@/lib/agents/financial/ancora/types';
@@ -47,76 +48,57 @@ export function useAncoraView(): AncoraViewBundle {
 
   const localAncora: NiifAncora | null = report?.ancora ?? null;
   const localSnapshot: FiscalSnapshot | null = report?.fiscalSnapshot ?? null;
-  const company = report?.company
-    ? { name: report.company.name, nit: report.company.nit }
-    : undefined;
+  const name = report?.company?.name;
+  const nit = report?.company?.nit;
 
-  const [view, setView] = useState<AncoraView>(() =>
-    deriveAncoraView(localAncora, localSnapshot, company),
+  const local = useMemo(
+    () => deriveAncoraView(localAncora, localSnapshot, toCompany(name, nit)),
+    [localAncora, localSnapshot, name, nit],
   );
-  const [loading, setLoading] = useState(false);
-  const [fiscalAnchor, setFiscalAnchor] = useState<FiscalAnchorBlock | undefined>(
-    () => localSnapshot?.anchor ?? undefined,
-  );
-  const [riskScore, setRiskScore] = useState<FiscalRiskScore | undefined>(
-    () => localSnapshot?.riskScore ?? undefined,
-  );
-  const [alertas, setAlertas] = useState<AlertView[]>([]);
+  const haveLocalData = local.hasData || Boolean(localSnapshot);
 
-  const localNit = report?.company?.nit ?? null;
+  // SIEMPRE intentamos el GET workspace-aware, y se repite con cada reporte:
+  //  - si NO hay datos locales: para hidratar view/anchor/riskScore/alertas.
+  //  - si SÍ hay datos locales: solo para enriquecer `alertas` con ids DB
+  //    (las alertas del snapshot local no tienen id gestionado por DB).
+  const load = useMemo(() => {
+    void localAncora;
+    void localSnapshot;
+    void nit;
+    return (signal: AbortSignal) => fetchFiscalAnchor(signal);
+  }, [localAncora, localSnapshot, nit]);
+  const { data: remote, loading } = useAsyncResource(load);
 
-  useEffect(() => {
-    // Recompute desde el reporte local en cada cambio.
-    const local = deriveAncoraView(localAncora, localSnapshot, company);
-    setView(local);
-    setFiscalAnchor(localSnapshot?.anchor ?? undefined);
-    setRiskScore(localSnapshot?.riskScore ?? undefined);
+  // Lo local manda; lo remoto sólo rellena cuando no hay reporte en la sesión.
+  const remoteView = useMemo(() => {
+    if (haveLocalData || !remote) return null;
+    const view = deriveAncoraView(
+      remote.ancora ?? null,
+      remote.fiscalSnapshot ?? null,
+      toCompany(name, nit),
+    );
+    return view.hasData ? view : null;
+  }, [haveLocalData, remote, name, nit]);
+  const snapshot = haveLocalData ? localSnapshot : (remote?.fiscalSnapshot ?? null);
 
-    const haveLocalData = local.hasData || Boolean(localSnapshot);
+  return {
+    view: remoteView ?? local,
+    loading: loading && !haveLocalData,
+    fiscalAnchor: snapshot?.anchor ?? undefined,
+    riskScore: snapshot?.riskScore ?? undefined,
+    alertas: remote?.alertas ?? NO_ALERTAS,
+  };
+}
 
-    // SIEMPRE intentamos el GET workspace-aware:
-    //  - si NO hay datos locales: para hidratar view/anchor/riskScore/alertas.
-    //  - si SÍ hay datos locales: solo para enriquecer `alertas` con ids DB
-    //    (las alertas del snapshot local no tienen id gestionado por DB).
-    let cancelled = false;
-    if (!haveLocalData) setLoading(true);
-    (async () => {
-      try {
-        const res = await fetch('/api/escudo/fiscal-anchor', { method: 'GET' });
-        if (!res.ok) return;
-        const data = (await res.json()) as FiscalAnchorGetResponse;
-        if (cancelled) return;
+const NO_ALERTAS: AlertView[] = [];
 
-        if (Array.isArray(data.alertas) && data.alertas.length > 0) {
-          setAlertas(data.alertas);
-        }
+function toCompany(name: string | undefined, nit: string | undefined) {
+  return name === undefined || nit === undefined ? undefined : { name, nit };
+}
 
-        if (!haveLocalData) {
-          const remote = deriveAncoraView(
-            data.ancora ?? null,
-            data.fiscalSnapshot ?? null,
-            company,
-          );
-          if (remote.hasData) setView(remote);
-          if (data.fiscalSnapshot?.anchor) {
-            setFiscalAnchor(data.fiscalSnapshot.anchor);
-          }
-          if (data.fiscalSnapshot?.riskScore) {
-            setRiskScore(data.fiscalSnapshot.riskScore);
-          }
-        }
-      } catch {
-        // best-effort: mantenemos lo que tengamos (estado demo si no hay nada).
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localAncora, localSnapshot, localNit]);
-
-  return { view, loading, fiscalAnchor, riskScore, alertas };
+/** Best-effort: un fallo deja `data` como estaba (estado demo si no hay nada). */
+async function fetchFiscalAnchor(signal: AbortSignal): Promise<FiscalAnchorGetResponse> {
+  const res = await fetch('/api/escudo/fiscal-anchor', { method: 'GET', signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as FiscalAnchorGetResponse;
 }

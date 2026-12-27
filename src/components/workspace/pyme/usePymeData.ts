@@ -14,8 +14,10 @@
  * entries o sin calendario → la vista muestra estado vacío/honesto.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+
 import { cargarVencimientos } from '@/data/calendars/vigencia';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -110,50 +112,40 @@ export function usePymeSummary(
   year: number,
   month: number,
 ): { summary: PymeSummaryData | null; loading: boolean } {
-  const [summary, setSummary] = useState<PymeSummaryData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const load = useMemo(
+    () =>
+      bookId ? (signal: AbortSignal) => fetchSummary(bookId, year, month, signal) : null,
+    [bookId, year, month],
+  );
+  const { data, loading } = useAsyncResource(load);
+  return { summary: (bookId ? data : null) ?? null, loading };
+}
 
-  useEffect(() => {
-    if (!bookId) {
-      setSummary(null);
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    (async () => {
-      try {
-        const res = await fetch(
-          `/api/pyme/summary?bookId=${bookId}&year=${year}&month=${month}`,
-        );
-        const json = (await res.json()) as {
-          ok: boolean;
-          summary?: {
-            totals: PymeMonthTotals;
-            previous: PymeSummaryData['previous'];
-            entryCount: number;
-          };
-          yearIngresos?: number;
-        };
-        if (!cancelled) {
-          setSummary(
-            json.ok && json.summary
-              ? { ...json.summary, yearIngresos: json.yearIngresos ?? 0 }
-              : null,
-          );
-        }
-      } catch {
-        if (!cancelled) setSummary(null);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
+async function fetchSummary(
+  bookId: string,
+  year: number,
+  month: number,
+  signal: AbortSignal,
+): Promise<PymeSummaryData | null> {
+  try {
+    const res = await fetch(`/api/pyme/summary?bookId=${bookId}&year=${year}&month=${month}`, {
+      signal,
+    });
+    const json = (await res.json()) as {
+      ok: boolean;
+      summary?: {
+        totals: PymeMonthTotals;
+        previous: PymeSummaryData['previous'];
+        entryCount: number;
+      };
+      yearIngresos?: number;
     };
-  }, [bookId, year, month]);
-
-  return { summary, loading };
+    return json.ok && json.summary
+      ? { ...json.summary, yearIngresos: json.yearIngresos ?? 0 }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 // ─── usePymeEntries ──────────────────────────────────────────────────────────
@@ -162,39 +154,28 @@ export function usePymeEntries(
   bookId: string | null,
   limit = 100,
 ): { entries: PymeEntryLite[]; loading: boolean } {
-  const [entries, setEntries] = useState<PymeEntryLite[]>([]);
-  const [loading, setLoading] = useState(true);
+  const load = useMemo(
+    () => (bookId ? (signal: AbortSignal) => fetchEntries(bookId, limit, signal) : null),
+    [bookId, limit],
+  );
+  const { data, loading } = useAsyncResource(load);
+  return { entries: (bookId ? data : undefined) ?? NO_ENTRIES, loading };
+}
 
-  useEffect(() => {
-    if (!bookId) {
-      setEntries([]);
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    (async () => {
-      try {
-        const res = await fetch(
-          `/api/pyme/entries?bookId=${bookId}&limit=${limit}`,
-        );
-        const json = (await res.json()) as {
-          ok: boolean;
-          entries?: PymeEntryLite[];
-        };
-        if (!cancelled) setEntries(json.ok && json.entries ? json.entries : []);
-      } catch {
-        if (!cancelled) setEntries([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [bookId, limit]);
+const NO_ENTRIES: PymeEntryLite[] = [];
 
-  return { entries, loading };
+async function fetchEntries(
+  bookId: string,
+  limit: number,
+  signal: AbortSignal,
+): Promise<PymeEntryLite[]> {
+  try {
+    const res = await fetch(`/api/pyme/entries?bookId=${bookId}&limit=${limit}`, { signal });
+    const json = (await res.json()) as { ok: boolean; entries?: PymeEntryLite[] };
+    return json.ok && json.entries ? json.entries : [];
+  } catch {
+    return [];
+  }
 }
 
 // ─── usePymeDeadlines ────────────────────────────────────────────────────────

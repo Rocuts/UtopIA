@@ -228,7 +228,7 @@ function AlertsStrip({
           <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
           {chip.text}
         </span>
-        <span className="text-xs text-n-500 font-mono tabular-nums">
+        <span className="text-xs text-n-600 font-mono tabular-nums">
           {isEs ? 'de' : 'of'} {summary.total}
         </span>
       </div>
@@ -299,16 +299,14 @@ export function ExecutiveDashboard() {
   const [kpis, setKpis] = useState<DashboardKPIs | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(true);
-  const [connections, setConnections] = useState<ErpConnectionLite[]>([]);
-
-  useEffect(() => {
-    setConnections(readStoredConnections());
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
+        // localStorage se lee en el efecto (sólo cliente): el HTML del servidor
+        // y la primera pintura coinciden, y los KPIs se piden una sola vez.
+        const connections = readStoredConnections();
         const [kpisResult, alertsResult] = await Promise.allSettled([
           getDashboardKpis(connections),
           getAlerts({ erpConnections: connections }),
@@ -324,7 +322,7 @@ export function ExecutiveDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [connections]);
+  }, []);
 
   return (
     <div className="h-full w-full overflow-y-auto styled-scrollbar">
@@ -340,7 +338,7 @@ export function ExecutiveDashboard() {
       >
         <header className="flex flex-wrap items-start justify-between gap-6">
           <div className="flex flex-col gap-2 min-w-0">
-            <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500 font-medium">
+            <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium">
               {heroEyebrow}
             </span>
             <h1 className="text-4xl font-serif-elite font-normal tracking-tight text-n-1000" style={{ lineHeight: 1.05 }}>
@@ -416,7 +414,7 @@ export function ExecutiveDashboard() {
           aria-label={isEs ? 'Módulos auxiliares' : 'Auxiliary modules'}
           className="flex flex-col gap-3"
         >
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500 font-medium">
+          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium">
             {isEs ? 'Módulos' : 'Modules'}
           </span>
           <Link

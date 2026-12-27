@@ -99,7 +99,7 @@ export function ConciliacionCard({ data, loading, error, t, language = 'es' }: C
             <h3 id="conciliacion-title" className="font-serif-elite text-lg leading-tight font-medium tracking-tight text-n-1000 truncate">
               {t.title}
             </h3>
-            <p className="text-xs text-n-500 mt-0.5">{t.subtitle}</p>
+            <p className="text-xs text-n-600 mt-0.5">{t.subtitle}</p>
           </div>
         </div>
         {/* Draft badge */}
@@ -138,9 +138,9 @@ export function ConciliacionCard({ data, loading, error, t, language = 'es' }: C
             <table className="w-full text-sm border-collapse" aria-label={t.tableLabel}>
               <thead>
                 <tr className="border-b border-n-200/40">
-                  <th className="text-left py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-500 font-medium">{t.colConcepto}</th>
-                  <th className="text-right py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-500 font-medium tabular-nums">{t.colMonto}</th>
-                  <th className="text-left py-1.5 text-xs uppercase tracking-eyebrow text-n-500 font-medium hidden sm:table-cell">{t.colNorma}</th>
+                  <th className="text-left py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-600 font-medium">{t.colConcepto}</th>
+                  <th className="text-right py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-600 font-medium tabular-nums">{t.colMonto}</th>
+                  <th className="text-left py-1.5 text-xs uppercase tracking-eyebrow text-n-600 font-medium hidden sm:table-cell">{t.colNorma}</th>
                 </tr>
               </thead>
               <tbody>
@@ -205,7 +205,7 @@ export function ConciliacionCard({ data, loading, error, t, language = 'es' }: C
                     )}
                   >
                     {fmtCop(data.data.saldoFinal)}
-                    <span className="ml-1 text-xs font-normal text-n-500">
+                    <span className="ml-1 text-xs font-normal text-n-600">
                       {BigInt(data.data.saldoFinal) < BigInt(0)
                         ? (language === 'es' ? '← a favor' : '← credit')
                         : (language === 'es' ? '← a pagar' : '← payable')}

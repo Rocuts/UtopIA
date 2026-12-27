@@ -121,7 +121,7 @@ function ValidationStatusStripImpl({
           </div>
           {/* Diff inline (siempre visible) */}
           <div className="mt-0.5 text-2xs text-n-700">
-            <span className="text-n-500">{copy.rowEcuacionDiff}:</span>{' '}
+            <span className="text-n-600">{copy.rowEcuacionDiff}:</span>{' '}
             <span className="font-mono tabular-nums">
               {formatPeso(totals.ecuacionDiff, language)} (
               {formatPct(totals.ecuacionPct, language)})
@@ -138,7 +138,7 @@ function ValidationStatusStripImpl({
                 </li>
               ))}
               {status.errors.length > 5 && (
-                <li className="text-n-500">
+                <li className="text-n-600">
                   +{status.errors.length - 5}…
                 </li>
               )}
@@ -183,7 +183,7 @@ function Row({
 }) {
   return (
     <div className="flex items-center justify-between gap-2 min-w-0">
-      <span className="text-n-500 truncate">{label}</span>
+      <span className="text-n-600 truncate">{label}</span>
       <span
         className={cn(
           'text-n-900 tabular-nums truncate',

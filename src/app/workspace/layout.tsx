@@ -53,6 +53,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { MotionConfig } from 'motion/react';
 import { useLanguage } from '@/context/LanguageContext';
 import {
   WorkspaceProvider,
@@ -221,9 +222,13 @@ export default function WorkspaceLayoutRoot({
           espeja el âncora REAL en `ancora_completo_2025`. DEBE vivir dentro de
           <WorkspaceProvider> (consume useWorkspace + useAncoraView). */}
       <WindowBridge />
-      <ToastProvider>
-        <WorkspaceShell>{children}</WorkspaceShell>
-      </ToastProvider>
+      {/* Con prefers-reduced-motion, motion omite transformaciones y layout en
+          todo el workspace, también donde el componente no lo consulta. */}
+      <MotionConfig reducedMotion="user">
+        <ToastProvider>
+          <WorkspaceShell>{children}</WorkspaceShell>
+        </ToastProvider>
+      </MotionConfig>
     </WorkspaceProvider>
   );
 }

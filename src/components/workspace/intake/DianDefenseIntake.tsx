@@ -214,16 +214,16 @@ export function DianDefenseIntake() {
               <CheckCircle className="w-4 h-4 text-success" />
               <span className="text-sm font-semibold text-success">{extractionState.fileName}</span>
             </div>
-            <p className="text-xs text-success/80">
+            <p className="text-xs text-n-700">
               {c.fieldsDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
             </p>
           </div>
-          <button type="button" onClick={resetExtraction} className="text-xs text-n-400 hover:text-n-600 transition-colors">
+          <button type="button" onClick={resetExtraction} className="text-xs text-n-700 hover:text-n-1000 transition-colors">
             {c.uploadAnother}
           </button>
         </div>
       ) : extractionState.status === 'uploading' || extractionState.status === 'extracting' ? (
-        <div className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
+        <div role="status" className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
           <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
             <Upload className="w-6 h-6 text-gold-500 mx-auto" />
           </motion.div>
@@ -235,7 +235,7 @@ export function DianDefenseIntake() {
           </div>
         </div>
       ) : extractionState.status === 'error' ? (
-        <div className="border border-danger/30 bg-danger/10 rounded-xl p-4">
+        <div role="alert" className="border border-danger/30 bg-danger/10 rounded-xl p-4">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-danger" />
             <span className="text-sm text-danger">{extractionState.error}</span>
@@ -256,7 +256,7 @@ export function DianDefenseIntake() {
         <button
           type="button"
           onClick={() => { setSkippedUpload(true); setStep(1); }}
-          className="text-xs text-n-400 hover:text-n-600 transition-colors block mx-auto"
+          className="text-xs text-n-700 hover:text-n-1000 transition-colors block mx-auto"
         >
           {c.manualFill}
         </button>
@@ -270,14 +270,14 @@ export function DianDefenseIntake() {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{t.actStepTitle}</h3>
-        <p className="text-xs text-n-500">{t.actStepDesc}</p>
+        <p className="text-xs text-n-700">{t.actStepDesc}</p>
         {detected > 0 && !skippedUpload && (
           <div className="flex items-center gap-2 mt-1.5 px-3 py-1.5 bg-success/10 border border-success/30 rounded-lg">
             <CheckCircle className="w-3.5 h-3.5 text-success" />
             <span className="text-xs text-success font-medium">
               {c.fieldsAutoDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
             </span>
-            <span className="text-2xs text-success/60 ml-auto flex items-center gap-1">
+            <span className="text-2xs text-n-700 ml-auto flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-success" /> {c.confHighShort}
               <span className="w-1.5 h-1.5 rounded-full bg-warning ml-1" /> {c.confMediumShort}
             </span>
@@ -292,6 +292,7 @@ export function DianDefenseIntake() {
             <button
               key={act.value}
               type="button"
+              aria-pressed={selected}
               onClick={() => updateField('actType', act.value)}
               className={cn(
                 'flex items-start gap-3 p-4 rounded-lg border-2 text-left transition-all',
@@ -319,7 +320,7 @@ export function DianDefenseIntake() {
                   <span className="text-sm font-medium text-n-900">{t.actTypes[act.value].label}</span>
                   {selected && <ConfidenceDot level={extractedConfidence.actType} c={c} />}
                 </div>
-                <p className="text-xs-mono text-n-500 leading-relaxed">
+                <p className="text-xs-mono text-n-700 leading-relaxed">
                   {t.actTypes[act.value].description}
                 </p>
               </div>
@@ -336,21 +337,22 @@ export function DianDefenseIntake() {
     <div className="space-y-5">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{t.detailsTitle}</h3>
-        <p className="text-xs text-n-500">{t.detailsDesc}</p>
+        <p className="text-xs text-n-700">{t.detailsDesc}</p>
       </div>
 
       {/* Impuestos involucrados */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-2 flex items-center gap-0.5">
+        <span id="dian-taxes-label" className="block text-xs font-medium text-n-600 mb-2 flex items-center gap-0.5">
           {t.taxesLabel} <ConfidenceDot level={extractedConfidence.taxes} c={c} />
-        </label>
-        <div className="flex flex-wrap gap-2">
+        </span>
+        <div role="group" aria-labelledby="dian-taxes-label" className="flex flex-wrap gap-2">
           {TAX_VALUES.map((val) => {
             const active = values.taxes.includes(val);
             return (
               <button
                 key={val}
                 type="button"
+                aria-pressed={active}
                 onClick={() => toggleTax(val)}
                 className={cn(
                   'px-3 py-1.5 rounded-full text-xs font-medium border transition-colors',
@@ -369,8 +371,9 @@ export function DianDefenseIntake() {
       {/* Periodo */}
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-n-600 mb-1.5">{c.periodFrom}</label>
+          <label htmlFor="dian-period-start" className="block text-xs font-medium text-n-600 mb-1.5">{c.periodFrom}</label>
           <input
+            id="dian-period-start"
             type="month"
             value={values.periodStart}
             onChange={(e) => updateField('periodStart', e.target.value)}
@@ -378,8 +381,9 @@ export function DianDefenseIntake() {
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-n-600 mb-1.5">{c.periodTo}</label>
+          <label htmlFor="dian-period-end" className="block text-xs font-medium text-n-600 mb-1.5">{c.periodTo}</label>
           <input
+            id="dian-period-end"
             type="month"
             value={values.periodEnd}
             onChange={(e) => updateField('periodEnd', e.target.value)}
@@ -390,13 +394,14 @@ export function DianDefenseIntake() {
 
       {/* Monto en disputa */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
+        <label htmlFor="dian-disputed-amount" className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
           {t.disputedAmountLabel} <ConfidenceDot level={extractedConfidence.disputedAmount} c={c} />{' '}
           <span className="text-n-600 font-normal ml-1">{c.optional}</span>
         </label>
         <div className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-n-500">$</span>
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-n-600">$</span>
           <input
+            id="dian-disputed-amount"
             type="text"
             inputMode="numeric"
             value={displayCOP(values.disputedAmount)}
@@ -409,11 +414,12 @@ export function DianDefenseIntake() {
 
       {/* Fecha limite de respuesta */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
+        <label htmlFor="dian-response-deadline" className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
           {t.deadlineLabel} <ConfidenceDot level={extractedConfidence.responseDeadline} c={c} />{' '}
           <span className="text-danger ml-1">*</span>
         </label>
         <input
+          id="dian-response-deadline"
           type="date"
           value={values.responseDeadline}
           onChange={(e) => updateField('responseDeadline', e.target.value)}
@@ -423,11 +429,12 @@ export function DianDefenseIntake() {
 
       {/* Numero de expediente */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
+        <label htmlFor="dian-expediente-number" className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
           {t.expedienteLabel} <ConfidenceDot level={extractedConfidence.expedienteNumber} c={c} />{' '}
           <span className="text-n-600 font-normal ml-1">{c.optional}</span>
         </label>
         <input
+          id="dian-expediente-number"
           type="text"
           value={values.expedienteNumber ?? ''}
           onChange={(e) => updateField('expedienteNumber', e.target.value)}
@@ -444,7 +451,7 @@ export function DianDefenseIntake() {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{c.supportDocsTitle}</h3>
-        <p className="text-xs text-n-500">{t.docsDesc}</p>
+        <p className="text-xs text-n-700">{t.docsDesc}</p>
       </div>
       <FileUploadZone
         onUpload={async (_file: File) => { await new Promise((resolve) => setTimeout(resolve, 800)); }}

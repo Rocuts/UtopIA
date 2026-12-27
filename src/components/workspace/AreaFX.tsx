@@ -17,7 +17,7 @@
  * Skipped when prefers-reduced-motion is set.
  */
 import { useEffect, useRef } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { AreaAccent } from './layouts/AreaShell';
 
 // ─── Per-area color config ────────────────────────────────────────────────────

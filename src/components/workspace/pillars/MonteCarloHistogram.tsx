@@ -18,6 +18,7 @@ import { useChartTheme } from '@/lib/charts/use-theme';
 import { ChartContainer } from '@/components/charts/ChartContainer';
 import { formatPct } from '@/lib/charts/format';
 import type { MonteCarloResult } from '@/lib/pillars/types';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 
@@ -68,7 +69,7 @@ function MiniCard({ label, value, color }: MiniCardProps) {
     <div
       className="flex flex-col gap-0.5 rounded-lg border border-n-200 bg-n-50 px-3 py-2 min-w-[90px]"
     >
-      <span className="font-mono text-[10px] uppercase tracking-widest text-n-500">{label}</span>
+      <span className="font-mono text-[10px] uppercase tracking-widest text-n-600">{label}</span>
       <span
         className="font-mono text-lg font-semibold tabular-nums"
         style={{ color }}
@@ -224,7 +225,7 @@ export function MonteCarloHistogram({ result, language, density }: MonteCarloHis
     <div className="flex flex-col gap-3">
       {/* Header */}
       <div className="flex flex-col gap-1">
-        <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500">
+        <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
           {isEs ? 'Análisis de Riesgo · Pilar Futuro' : 'Risk Analysis · Future Pillar'}
         </span>
         <h3 className="font-serif-elite text-base font-normal text-n-1000 tracking-tight">
@@ -294,6 +295,7 @@ export function MonteCarloHistogram({ result, language, density }: MonteCarloHis
                 notMerge
                 lazyUpdate
                 opts={{ renderer: 'canvas' }}
+                {...CHART_IMAGE}
                 aria-label={isEs ? 'Histograma de distribución de ROI probabilístico' : 'Probabilistic ROI distribution histogram'}
                 data-testid="chart-montecarlo-histogram"
               />

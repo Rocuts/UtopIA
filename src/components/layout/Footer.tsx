@@ -77,7 +77,7 @@ export function Footer() {
           {NAV.map((group) => (
             <div key={group.heading}>
               <h5
-                className="text-n-500 font-bold uppercase mb-3.5"
+                className="text-n-600 font-bold uppercase mb-3.5"
                 style={{ fontSize: '0.625rem', letterSpacing: '0.2em' }}
               >
                 {group.heading}
@@ -103,7 +103,7 @@ export function Footer() {
       {/* Footer bottom */}
       <div className="border-t border-n-200">
         <div
-          className="max-w-[1180px] mx-auto flex flex-wrap justify-between items-center gap-3 text-xs text-n-500"
+          className="max-w-[1180px] mx-auto flex flex-wrap justify-between items-center gap-3 text-xs text-n-600"
           style={{ padding: '20px clamp(22px, 5vw, 56px)' }}
         >
           <span>© 2026 UtopIA · 1+1 — Claridad financiera para el empresario colombiano.</span>

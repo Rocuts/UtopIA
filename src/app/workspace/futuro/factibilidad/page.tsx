@@ -19,7 +19,8 @@
  */
 
 import { useCallback, useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   Lightbulb,
   Plus,
@@ -253,9 +254,9 @@ export default function FactibilidadPage() {
       : npvSeverity === 'good'
       ? 'text-success-light'
       : npvSeverity === 'neutral'
-        ? 'text-gold-600'
+        ? 'text-gold-700'
         : npvSeverity === 'warn'
-          ? 'text-gold-500'
+          ? 'text-gold-700'
           : 'text-danger-light';
 
   return (
@@ -284,7 +285,7 @@ export default function FactibilidadPage() {
           <Link
             href="/workspace/futuro"
             prefetch={false}
-            className="inline-flex items-center gap-1.5 text-xs text-n-500 hover:text-gold-600 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs text-n-600 hover:text-gold-600 transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
             <span>{isEs ? 'Volver a El Futuro' : 'Back to The Future'}</span>
@@ -337,7 +338,7 @@ export default function FactibilidadPage() {
                 <CalculatorIcon className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <div className="flex flex-col">
-                <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-600">
+                <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
                   {isEs ? 'Calculadora' : 'Calculator'}
                 </span>
                 <h2 className="font-serif-elite text-xl leading-tight text-n-1000">
@@ -391,7 +392,7 @@ export default function FactibilidadPage() {
             {/* Years controls */}
             <div className="flex items-center justify-between gap-4">
               <div className="flex flex-col">
-                <span className="uppercase tracking-[0.14em] text-2xs font-medium text-n-500">
+                <span className="uppercase tracking-[0.14em] text-2xs font-medium text-n-600">
                   {isEs ? 'Horizonte de proyección' : 'Projection horizon'}
                 </span>
                 <span className="text-base text-n-700">
@@ -406,7 +407,7 @@ export default function FactibilidadPage() {
                   disabled={years <= 1}
                   className={cn(
                     'inline-flex h-9 w-9 items-center justify-center rounded-md',
-                    'bg-[rgb(var(--color-gold-500-rgb)_/_0.1)] text-gold-600 border border-[rgb(var(--color-gold-500-rgb)_/_0.3)]',
+                    'bg-[rgb(var(--color-gold-500-rgb)_/_0.1)] text-gold-700 border border-[rgb(var(--color-gold-500-rgb)_/_0.3)]',
                     'hover:bg-[rgb(var(--color-gold-500-rgb)_/_0.18)] transition-colors',
                     'disabled:opacity-40 disabled:cursor-not-allowed',
                     // El ring-offset sigue a la SUPERFICIE, no al modo (CLAUDE.md regla 4).
@@ -425,7 +426,7 @@ export default function FactibilidadPage() {
                   disabled={years >= 10}
                   className={cn(
                     'inline-flex h-9 w-9 items-center justify-center rounded-md',
-                    'bg-[rgb(var(--color-gold-500-rgb)_/_0.1)] text-gold-600 border border-[rgb(var(--color-gold-500-rgb)_/_0.3)]',
+                    'bg-[rgb(var(--color-gold-500-rgb)_/_0.1)] text-gold-700 border border-[rgb(var(--color-gold-500-rgb)_/_0.3)]',
                     'hover:bg-[rgb(var(--color-gold-500-rgb)_/_0.18)] transition-colors',
                     'disabled:opacity-40 disabled:cursor-not-allowed',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
@@ -519,7 +520,7 @@ export default function FactibilidadPage() {
                   : irr >= discountRate + 0.05
                     ? 'text-success-light'
                     : irr >= discountRate
-                      ? 'text-gold-600'
+                      ? 'text-gold-700'
                       : 'text-danger-light'
               }
               hint={
@@ -545,7 +546,7 @@ export default function FactibilidadPage() {
                   ? 'text-danger-light'
                   : payback <= years / 2
                     ? 'text-success-light'
-                    : 'text-gold-600'
+                    : 'text-gold-700'
               }
               hint={
                 isEs
@@ -567,7 +568,7 @@ export default function FactibilidadPage() {
                   : pi >= 1.3
                     ? 'text-success-light'
                     : pi >= 1
-                      ? 'text-gold-600'
+                      ? 'text-gold-700'
                       : 'text-danger-light'
               }
               hint={
@@ -590,10 +591,10 @@ export default function FactibilidadPage() {
             <EliteCard variant="glass" padding="md">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div>
-                  <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-500">
+                  <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
                     {isEs ? 'Escenarios guardados' : 'Saved scenarios'}
                   </span>
-                  <div className="text-sm text-n-500 mt-0.5">
+                  <div className="text-sm text-n-600 mt-0.5">
                     {isEs
                       ? `${saved.length} escenario${saved.length === 1 ? '' : 's'} en su workspace (local).`
                       : `${saved.length} scenario${saved.length === 1 ? '' : 's'} in your workspace (local).`}
@@ -609,7 +610,7 @@ export default function FactibilidadPage() {
                   >
                     <span className="text-n-700 truncate">{s.label}</span>
                     <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                      <span className="text-n-500">
+                      <span className="text-n-600">
                         VPN{' '}
                         <span
                           className={
@@ -623,8 +624,8 @@ export default function FactibilidadPage() {
                           {s.npv == null ? 'N/D' : formatCopShort(s.npv)}
                         </span>
                       </span>
-                      <span className="text-n-500">
-                        TIR <span className="text-gold-600">{formatPct(s.irr)}</span>
+                      <span className="text-n-600">
+                        TIR <span className="text-gold-700">{formatPct(s.irr)}</span>
                       </span>
                     </div>
                   </li>
@@ -649,7 +650,7 @@ export default function FactibilidadPage() {
                 <CheckCircle2 className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <div>
-                <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-600">
+                <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
                   {isEs ? 'Dimensiones DNP' : 'DNP dimensions'}
                 </span>
                 <h3 className="font-serif-elite text-xl leading-tight text-n-1000">
@@ -682,7 +683,7 @@ export default function FactibilidadPage() {
             )}
           >
             <div>
-              <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-600">
+              <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
                 {isEs ? 'Estudio profesional' : 'Professional study'}
               </span>
               <h3 className="font-serif-elite text-2xl leading-tight text-n-1000 mt-1 mb-2">
@@ -750,7 +751,7 @@ function LabeledNumberInput({
     <label className="flex flex-col gap-1.5">
       <span
         className={cn(
-          'uppercase tracking-[0.14em] text-2xs font-medium text-n-500',
+          'uppercase tracking-[0.14em] text-2xs font-medium text-n-600',
           dense ? '' : '',
         )}
       >
@@ -799,7 +800,7 @@ function ResultCard({ label, value, color, hint, icon: Icon }: ResultCardProps) 
   return (
     <div className="relative flex items-start justify-between gap-3 p-4 rounded-[12px] glass-elite-elevated border-elite-gold">
       <div className="flex flex-col gap-1 min-w-0">
-        <span className="uppercase tracking-eyebrow text-2xs font-medium text-n-500">
+        <span className="uppercase tracking-eyebrow text-2xs font-medium text-n-600">
           {label}
         </span>
         <span
@@ -810,7 +811,7 @@ function ResultCard({ label, value, color, hint, icon: Icon }: ResultCardProps) 
         >
           {value}
         </span>
-        {hint && <span className="text-xs text-n-500">{hint}</span>}
+        {hint && <span className="text-xs text-n-600">{hint}</span>}
       </div>
       {Icon && (
         <span

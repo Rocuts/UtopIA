@@ -9,12 +9,13 @@
  * Hace fetch a `/api/sentinel/alerts` — GET lista paginada + PATCH resolve/snooze.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle, Clock, Inbox, Loader2 } from 'lucide-react';
 
 import { GlassModal } from '@/components/ui/GlassModal';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { cn } from '@/lib/utils';
 
 import type { Insight } from '@/lib/notifications/insight-types';
@@ -66,39 +67,36 @@ export function hallazgoLegible(
   return typeof label === 'string' && label.trim() ? label : null;
 }
 
+const NO_ALERTS: InboxAlert[] = [];
+
+/** Alertas activas. Un fallo de red o de permisos se muestra como bandeja vacía. */
+async function fetchAlerts(signal: AbortSignal): Promise<InboxAlert[]> {
+  try {
+    const res = await fetch('/api/sentinel/alerts?status=pending,snoozed,escalated', {
+      cache: 'no-store',
+      signal,
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { alerts?: InboxAlert[] } | InboxAlert[];
+    return Array.isArray(json) ? json : (json.alerts ?? []);
+  } catch {
+    return [];
+  }
+}
+
 export function InsightInbox({ open, onClose }: Props) {
   const { language, t } = useLanguage();
   const isEs = language === 'es';
   const alertasEscudo = t.elite.areas.escudo.fiscalAnchor.alertas as Readonly<
     Record<string, string | undefined>
   >;
-  const [alerts, setAlerts] = useState<InboxAlert[]>([]);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterKey>('all');
   const [actionId, setActionId] = useState<string | null>(null);
 
-  const fetchAlerts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/sentinel/alerts?status=pending,snoozed,escalated', {
-        cache: 'no-store',
-      });
-      if (!res.ok) {
-        setAlerts([]);
-        return;
-      }
-      const json = (await res.json()) as { alerts?: InboxAlert[] } | InboxAlert[];
-      setAlerts(Array.isArray(json) ? json : json.alerts ?? []);
-    } catch {
-      setAlerts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (open) fetchAlerts();
-  }, [open, fetchAlerts]);
+  // Cerrada no consulta; cada apertura es una petición nueva.
+  const load = useMemo(() => (open ? (signal: AbortSignal) => fetchAlerts(signal) : null), [open]);
+  const { data, loading, reload } = useAsyncResource(load);
+  const alerts = data ?? NO_ALERTS;
 
   const visible = useMemo(() => {
     if (filter === 'all') return alerts;
@@ -114,7 +112,7 @@ export function InsightInbox({ open, onClose }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ alertId: id, action }),
       });
-      await fetchAlerts();
+      await reload();
     } finally {
       setActionId(null);
     }
@@ -150,13 +148,14 @@ export function InsightInbox({ open, onClose }: Props) {
           <button
             key={tab.id}
             type="button"
+            aria-pressed={filter === tab.id}
             onClick={() => setFilter(tab.id)}
             className={cn(
               'rounded-full px-3 py-1 text-xs-mono uppercase tracking-eyebrow',
               'border transition-colors',
               filter === tab.id
-                ? 'bg-gold-500/15 border-gold-500/40 text-gold-500'
-                : 'border-gold-500/15 text-n-500 hover:bg-gold-500/8',
+                ? 'bg-gold-500/15 border-gold-500/40 text-gold-700'
+                : 'border-gold-500/15 text-n-600 hover:bg-gold-500/8',
             )}
           >
             {isEs ? tab.es : tab.en}
@@ -165,11 +164,14 @@ export function InsightInbox({ open, onClose }: Props) {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-12 text-n-500">
+        <div className="flex items-center justify-center py-12 text-n-600">
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+          <span className="sr-only" role="status">
+            {isEs ? 'Cargando alertas…' : 'Loading alerts…'}
+          </span>
         </div>
       ) : visible.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gold-500/25 p-10 text-center text-sm text-n-500">
+        <div className="rounded-xl border border-dashed border-gold-500/25 p-10 text-center text-sm text-n-600">
           {isEs ? 'Sin alertas pendientes en este filtro.' : 'No pending alerts for this filter.'}
         </div>
       ) : (
@@ -185,7 +187,7 @@ export function InsightInbox({ open, onClose }: Props) {
                   <span className="font-mono text-[10px] uppercase tracking-eyebrow text-n-600 font-semibold">
                     {capitalize(a.pillar)} · {a.severity}
                   </span>
-                  <time className="text-[10px] text-n-500 font-mono">{formatRelative(a.createdAt, isEs)}</time>
+                  <time className="text-[10px] text-n-600 font-mono">{formatRelative(a.createdAt, isEs)}</time>
                 </header>
                 <p className="text-sm font-medium text-n-1000 leading-snug">{a.subject}</p>
                 {hallazgoLegible(a, alertasEscudo) && (
@@ -207,7 +209,7 @@ export function InsightInbox({ open, onClose }: Props) {
                     type="button"
                     onClick={() => patchAlert(a.id, 'snooze')}
                     disabled={actionId === a.id}
-                    className="inline-flex items-center gap-1 rounded-md border border-warning/30 px-2.5 py-1 text-[11px] text-warning hover:bg-warning/10 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md border border-warning/30 px-2.5 py-1 text-[11px] text-n-800 hover:bg-warning/10 disabled:opacity-50"
                   >
                     <Clock className="h-3 w-3" aria-hidden="true" />
                     {isEs ? 'Posponer 7 días' : 'Snooze 7 days'}
@@ -224,7 +226,7 @@ export function InsightInbox({ open, onClose }: Props) {
         <Link
           href="/workspace/alertas"
           onClick={onClose}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-600 hover:text-gold-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-sm"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-700 hover:text-n-1000 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-sm"
         >
           {isEs ? 'Ver Centro de Alertas' : 'Open Alert Center'}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />

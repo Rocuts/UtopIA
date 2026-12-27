@@ -25,6 +25,7 @@ import { useChartTheme } from '@/lib/charts/use-theme';
 import { formatBigCop, formatCop } from '@/lib/charts/format';
 import { ChartContainer } from '@/components/charts/ChartContainer';
 import type { ValorBarSeries } from '@/lib/pillars/valor-bars';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -71,14 +72,13 @@ export function ValorTrendBars({ series, language, density }: ValorTrendBarsProp
   const hasInterpolated = series.some((p) => p.isInterpolated);
   const empty = series.length === 0;
 
-  // Color base según métrica.
-  const baseColor: Record<Metric, string> = {
-    ebitda: tokens.info,
-    fcf: tokens.success,
-    ingresos: tokens.gold,
-  };
-
   const option = useMemo(() => {
+    // Color base según métrica.
+    const baseColor: Record<Metric, string> = {
+      ebitda: tokens.info,
+      fcf: tokens.success,
+      ingresos: tokens.gold,
+    };
     const labels = series.map((p) => p.label);
     const values = series.map((p) => {
       const v = getValue(p, metric);
@@ -157,7 +157,7 @@ export function ValorTrendBars({ series, language, density }: ValorTrendBarsProp
         },
       ],
     };
-  }, [series, metric, tokens, baseColor, isEs, language]);
+  }, [series, metric, tokens, isEs, language]);
 
   const subtitle = hasInterpolated
     ? (isEs
@@ -174,7 +174,7 @@ export function ValorTrendBars({ series, language, density }: ValorTrendBarsProp
       {/* Toggle de métrica */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500">
+          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
             {isEs ? 'Tendencia · Pilar Valor' : 'Trend · Value Pillar'}
           </span>
           {hasInterpolated && (
@@ -230,6 +230,7 @@ export function ValorTrendBars({ series, language, density }: ValorTrendBarsProp
           notMerge
           lazyUpdate
           opts={{ renderer: 'canvas' }}
+          {...CHART_IMAGE}
           aria-label={isEs ? 'Gráfico de tendencia de valor' : 'Value trend chart'}
           data-testid="chart-valor-trend"
         />

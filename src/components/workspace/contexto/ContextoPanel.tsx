@@ -146,7 +146,7 @@ export function ContextoPanel({ facts }: { facts: FactDTO[] }) {
       <header className="mb-6">
         <div className="flex items-center gap-2 mb-1">
           <Info className="h-4 w-4 text-gold-500" aria-hidden="true" />
-          <p className="font-mono text-xs uppercase tracking-widest text-gold-600 font-semibold">
+          <p className="font-mono text-xs uppercase tracking-widest text-gold-700 font-semibold">
             {t('Memoria de contexto', 'Context memory')}
           </p>
         </div>
@@ -159,7 +159,7 @@ export function ContextoPanel({ facts }: { facts: FactDTO[] }) {
             onClick={openRegister}
             className={cn(
               'inline-flex items-center gap-1.5 h-10 px-4 rounded-lg',
-              'bg-gold-500 text-n-0 text-sm font-semibold hover:bg-gold-600 transition-colors',
+              'bg-gold-500 text-black text-sm font-semibold hover:bg-gold-600 transition-colors',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
             )}
           >
@@ -236,7 +236,7 @@ export function ContextoPanel({ facts }: { facts: FactDTO[] }) {
                   <ul className="mt-1 ml-3 border-l border-n-200 pl-3 space-y-1">
                     {history.map((h) => (
                       <li key={h.id} className="text-xs text-n-600">
-                        <span className="font-mono text-[10px] text-n-500">
+                        <span className="font-mono text-[10px] text-n-600">
                           {new Date(h.createdAt).toLocaleDateString(language === 'es' ? 'es-CO' : 'en-US')}
                         </span>{' '}
                         · {h.title}

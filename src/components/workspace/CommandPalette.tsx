@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { trapTabKey } from '@/hooks/useFocusTrap';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   Search,
   MessageSquarePlus,
@@ -122,6 +124,18 @@ function fuzzyMatch(query: string, text: string): boolean {
 // Component
 // ---------------------------------------------------------------------------
 
+function readRecentItems(): CommandItem[] {
+  return listConversations()
+    .slice(0, 5)
+    .map((c: Conversation) => ({
+      id: `recent-${c.id}`,
+      icon: Clock,
+      title: c.title,
+      subtitle: c.useCase,
+      section: 'recent' as const,
+    }));
+}
+
 export function CommandPalette({ isOpen, onClose, language, onAction }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -153,19 +167,18 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
 
   const [recentItems, setRecentItems] = useState<CommandItem[]>([]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const conversations = listConversations().slice(0, 5);
-    setRecentItems(
-      conversations.map((c: Conversation) => ({
-        id: `recent-${c.id}`,
-        icon: Clock,
-        title: c.title,
-        subtitle: c.useCase,
-        section: 'recent' as const,
-      }))
-    );
-  }, [isOpen]);
+  // Cada apertura empieza limpia: búsqueda vacía, primera opción y recientes
+  // releídos de localStorage. Se ajusta durante el render de la transición para
+  // que la paleta nunca se pinte con el estado de la apertura anterior.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setQuery('');
+      setSelectedIndex(0);
+      setRecentItems(readRecentItems());
+    }
+  }
 
   // Filtered items ------------------------------------------------------------
 
@@ -199,8 +212,10 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
   // Flat list for keyboard navigation -----------------------------------------
 
   const flatItems = useMemo(() => grouped.flatMap((s) => s.items), [grouped]);
+  // La lista puede encogerse bajo la selección (al filtrar): se acota al leer.
+  const activeIndex = Math.min(selectedIndex, Math.max(0, flatItems.length - 1));
 
-  // Reset state on open/close + focus restore ---------------------------------
+  // Focus on open + restore on close ------------------------------------------
 
   useEffect(() => {
     if (isOpen) {
@@ -208,8 +223,6 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
         typeof document !== 'undefined'
           ? (document.activeElement as HTMLElement | null)
           : null;
-      setQuery('');
-      setSelectedIndex(0);
       // Auto-focus with a small delay to let the animation begin
       requestAnimationFrame(() => {
         inputRef.current?.focus();
@@ -237,14 +250,6 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
     return () => document.removeEventListener('keydown', onEscape);
   }, [isOpen, onClose]);
 
-  // Clamp selectedIndex when items change -------------------------------------
-
-  useEffect(() => {
-    if (selectedIndex >= flatItems.length) {
-      setSelectedIndex(Math.max(0, flatItems.length - 1));
-    }
-  }, [flatItems.length, selectedIndex]);
-
   // Scroll selected item into view --------------------------------------------
 
   useEffect(() => {
@@ -253,7 +258,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
     if (selected) {
       selected.scrollIntoView({ block: 'nearest' });
     }
-  }, [selectedIndex]);
+  }, [activeIndex]);
 
   // Action handler ------------------------------------------------------------
 
@@ -272,41 +277,26 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
       switch (e.key) {
         case 'ArrowDown':
           e.preventDefault();
-          setSelectedIndex((prev) => (prev + 1) % Math.max(1, flatItems.length));
+          setSelectedIndex((activeIndex + 1) % Math.max(1, flatItems.length));
           break;
         case 'ArrowUp':
           e.preventDefault();
-          setSelectedIndex((prev) => (prev - 1 + flatItems.length) % Math.max(1, flatItems.length));
+          setSelectedIndex((activeIndex - 1 + flatItems.length) % Math.max(1, flatItems.length));
           break;
         case 'Enter':
+          // Sólo desde la búsqueda: sobre el botón «esc», Enter debe cerrar.
+          if (e.target !== inputRef.current) return;
           e.preventDefault();
-          if (flatItems[selectedIndex]) handleSelect(flatItems[selectedIndex]);
+          if (flatItems[activeIndex]) handleSelect(flatItems[activeIndex]);
           break;
         case 'Tab': {
           // Focus trap: keep Tab cycling inside the palette.
-          const panel = panelRef.current;
-          if (!panel) return;
-          const focusables = Array.from(
-            panel.querySelectorAll<HTMLElement>(
-              'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-            ),
-          );
-          if (focusables.length === 0) return;
-          const first = focusables[0];
-          const last = focusables[focusables.length - 1];
-          const active = document.activeElement as HTMLElement | null;
-          if (e.shiftKey && active === first) {
-            e.preventDefault();
-            last.focus();
-          } else if (!e.shiftKey && active === last) {
-            e.preventDefault();
-            first.focus();
-          }
+          if (panelRef.current) trapTabKey(e, panelRef.current);
           break;
         }
       }
     },
-    [flatItems, selectedIndex, handleSelect]
+    [flatItems, activeIndex, handleSelect]
   );
 
   // Global Cmd+K / Ctrl+K toggle lives in the parent shell. Escape is
@@ -347,11 +337,14 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
             transition={{ duration: 0.15 }}
           >
             <motion.div
+              ref={panelRef}
               className="w-full max-w-[560px] mx-4 glass-elite-elevated rounded-xl overflow-hidden"
-              initial={{ scale: 0.96, y: -8 }}
+              initial={prefersReduced ? false : { scale: 0.96, y: -8 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.96, y: -8 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+              exit={prefersReduced ? undefined : { scale: 0.96, y: -8 }}
+              transition={
+                prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 32 }
+              }
               onKeyDown={handleKeyDown}
             >
               {/* Search input */}
@@ -368,7 +361,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                   placeholder={t.placeholder}
                   className="flex-1 h-12 bg-transparent text-sm font-mono text-n-1000 placeholder:text-n-500 outline-none"
                   aria-label={t.placeholder}
-                  aria-activedescendant={flatItems[selectedIndex] ? `cmd-item-${flatItems[selectedIndex].id}` : undefined}
+                  aria-activedescendant={flatItems[activeIndex] ? `cmd-item-${flatItems[activeIndex].id}` : undefined}
                   role="combobox"
                   aria-expanded="true"
                   aria-controls="command-palette-list"
@@ -377,8 +370,8 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label={language === 'es' ? 'Cerrar paleta' : 'Close palette'}
-                  className="hidden sm:inline-flex items-center gap-0.5 text-2xs text-n-700 font-mono outline-none rounded-xs hover:text-n-900 focus-visible:ring-1 focus-visible:ring-gold-500 transition-colors cursor-pointer"
+                  aria-label={language === 'es' ? 'esc — Cerrar paleta' : 'esc — Close palette'}
+                  className="inline-flex min-h-6 items-center gap-0.5 text-2xs text-n-700 font-mono outline-none rounded-xs hover:text-n-900 focus-visible:ring-1 focus-visible:ring-gold-500 transition-colors cursor-pointer"
                 >
                   <kbd className="bg-n-100 border border-n-300 text-n-800 px-1.5 py-0.5 rounded-xs">esc</kbd>
                 </button>
@@ -389,6 +382,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                 ref={listRef}
                 id="command-palette-list"
                 role="listbox"
+                aria-label={language === 'es' ? 'Comandos' : 'Commands'}
                 data-lenis-prevent
                 className="max-h-[min(50vh,400px)] overflow-y-auto analysis-scroll"
               >
@@ -398,16 +392,21 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                   </div>
                 ) : (
                   grouped.map((section) => (
-                    <div key={section.key} className="py-2">
+                    <div
+                      key={section.key}
+                      role="group"
+                      aria-labelledby={`cmd-section-${section.key}`}
+                      className="py-2"
+                    >
                       {/* Section header */}
-                      <div className="px-4 pb-1.5 pt-1 text-2xs uppercase tracking-eyebrow text-n-700 font-mono font-medium select-none">
+                      <div id={`cmd-section-${section.key}`} role="presentation" className="px-4 pb-1.5 pt-1 text-2xs uppercase tracking-eyebrow text-n-700 font-mono font-medium select-none">
                         {section.label}
                       </div>
 
                       {/* Items */}
                       {section.items.map((item) => {
                         flatIndex++;
-                        const isSelected = flatIndex === selectedIndex;
+                        const isSelected = flatIndex === activeIndex;
                         const Icon = item.icon;
                         const currentIndex = flatIndex; // capture for click handler
 
@@ -415,7 +414,10 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                           <button
                             key={item.id}
                             id={`cmd-item-${item.id}`}
+                            type="button"
                             role="option"
+                            // El foco se queda en la búsqueda (aria-activedescendant).
+                            tabIndex={-1}
                             aria-selected={isSelected}
                             data-selected={isSelected}
                             onClick={() => handleSelect(item)}

@@ -14,10 +14,10 @@
 
 import {
   useCallback,
-  useEffect,
   useMemo,
   useState,
 } from 'react';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import {
   LineChart,
   Search,
@@ -100,6 +100,57 @@ function monthBounds(monthVal: string): { from: string; to: string } | null {
   };
 }
 
+const NO_ENTRIES: PymeEntry[] = [];
+
+interface LedgerQuery {
+  bookId: string;
+  month: string;
+  kind: 'all' | PymeEntryKind;
+}
+
+interface LedgerPages {
+  /** Consulta a la que pertenecen los movimientos. */
+  key: string;
+  entries: PymeEntry[];
+  hasMore: boolean;
+}
+
+const ledgerQueryKey = (q: LedgerQuery) => JSON.stringify([q.bookId, q.month, q.kind]);
+
+async function fetchLedgerPage(
+  query: LedgerQuery,
+  offset: number,
+  signal?: AbortSignal,
+): Promise<PymeEntry[]> {
+  const params = new URLSearchParams({
+    bookId: query.bookId,
+    status: 'confirmed',
+    limit: String(PAGE_SIZE),
+    offset: String(offset),
+  });
+  if (query.kind !== 'all') params.set('kind', query.kind);
+  const bounds = monthBounds(query.month);
+  if (bounds) {
+    params.set('fromDate', bounds.from);
+    params.set('toDate', bounds.to);
+  }
+  const res = await fetch(`/api/pyme/entries?${params.toString()}`, { signal });
+  const json = (await res.json()) as { ok: boolean; entries?: PymeEntry[] };
+  if (!res.ok || !json.ok || !json.entries) throw new Error('load_failed');
+  return json.entries;
+}
+
+/** Primera página de una consulta. Un fallo deja la lista vacía. */
+async function fetchFirstPage(query: LedgerQuery, signal: AbortSignal): Promise<LedgerPages> {
+  const key = ledgerQueryKey(query);
+  try {
+    const entries = await fetchLedgerPage(query, 0, signal);
+    return { key, entries, hasMore: entries.length === PAGE_SIZE };
+  } catch {
+    return { key, entries: [], hasMore: false };
+  }
+}
+
 export function Ledger({
   bookId,
   currency = 'COP',
@@ -113,10 +164,15 @@ export function Ledger({
   const [month, setMonth] = useState<string>('all');
   const [kindFilter, setKindFilter] = useState<'all' | PymeEntryKind>('all');
   const [search, setSearch] = useState('');
-  const [entries, setEntries] = useState<PymeEntry[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const load = useCallback(
+    (signal: AbortSignal) => fetchFirstPage({ bookId, month, kind: kindFilter }, signal),
+    [bookId, month, kindFilter],
+  );
+  const { data, loading: loadingFirst, reload, setData } = useAsyncResource(load);
+  const entries = data?.entries ?? NO_ENTRIES;
+  const hasMore = data?.hasMore ?? false;
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loading = loadingFirst || loadingMore;
 
   // ── Selección para Promover ───────────────────────────────────────────────
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -147,52 +203,8 @@ export function Ledger({
     void journalEntryIds; // los usa el diálogo para mostrar link
     // Limpiar selección y refrescar.
     setSelectedIds(new Set());
-    setOffset(0);
-  }, []);
-
-  const loadPage = useCallback(
-    async (opts: {
-      month: string;
-      kind: 'all' | PymeEntryKind;
-      offset: number;
-      append: boolean;
-    }) => {
-      setLoading(true);
-      try {
-        const params = new URLSearchParams({
-          bookId,
-          status: 'confirmed',
-          limit: String(PAGE_SIZE),
-          offset: String(opts.offset),
-        });
-        if (opts.kind !== 'all') params.set('kind', opts.kind);
-        const bounds = monthBounds(opts.month);
-        if (bounds) {
-          params.set('fromDate', bounds.from);
-          params.set('toDate', bounds.to);
-        }
-        const res = await fetch(`/api/pyme/entries?${params.toString()}`);
-        const json = (await res.json()) as { ok: boolean; entries?: PymeEntry[] };
-        if (!res.ok || !json.ok || !json.entries) throw new Error('load_failed');
-        setEntries((prev) =>
-          opts.append ? [...prev, ...json.entries!] : json.entries!,
-        );
-        setHasMore(json.entries.length === PAGE_SIZE);
-      } catch {
-        if (!opts.append) setEntries([]);
-        setHasMore(false);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [bookId],
-  );
-
-  // Re-fetch when filters change (search is client-side only).
-  useEffect(() => {
-    setOffset(0);
-    void loadPage({ month, kind: kindFilter, offset: 0, append: false });
-  }, [month, kindFilter, loadPage]);
+    void reload();
+  }, [reload]);
 
   // Client-side text filter (search not pushed to API to keep it cheap).
   const filtered = useMemo(() => {
@@ -229,11 +241,24 @@ export function Ledger({
     }
   }, [language, currency]);
 
-  const handleLoadMore = useCallback(() => {
-    const nextOffset = offset + PAGE_SIZE;
-    setOffset(nextOffset);
-    void loadPage({ month, kind: kindFilter, offset: nextOffset, append: true });
-  }, [offset, month, kindFilter, loadPage]);
+  const handleLoadMore = useCallback(async () => {
+    const query: LedgerQuery = { bookId, month, kind: kindFilter };
+    const key = ledgerQueryKey(query);
+    setLoadingMore(true);
+    try {
+      const page = await fetchLedgerPage(query, entries.length);
+      // Si entre tanto cambió el filtro, esta página ya no es de esta lista.
+      setData((prev) =>
+        prev?.key === key
+          ? { key, entries: [...prev.entries, ...page], hasMore: page.length === PAGE_SIZE }
+          : prev,
+      );
+    } catch {
+      setData((prev) => (prev?.key === key ? { ...prev, hasMore: false } : prev));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [bookId, month, kindFilter, entries.length, setData]);
 
   return (
     <div className="space-y-5">

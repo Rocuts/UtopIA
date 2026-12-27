@@ -112,7 +112,7 @@ export function QuickStartPeriodButton({
         disabled={submitting}
         className={cn(
           'inline-flex items-center gap-2 rounded-md px-4 py-2',
-          'bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors',
+          'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
           'text-sm font-semibold',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
           'disabled:opacity-50 disabled:cursor-not-allowed',
@@ -164,7 +164,7 @@ export function QuickStartPeriodButton({
         disabled={submitting}
         className={cn(
           'inline-flex items-center gap-2 rounded-md px-5 py-2.5',
-          'bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors',
+          'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
           'text-sm font-semibold shadow-glow-gold-soft',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
           'disabled:opacity-50 disabled:cursor-not-allowed',

@@ -9,7 +9,7 @@
  * ya existe en el mismo año (evita roundtrip).
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CalendarPlus, Loader2 } from 'lucide-react';
 import { GlassModal } from '@/components/ui/GlassModal';
 import { useLanguage } from '@/context/LanguageContext';
@@ -41,21 +41,24 @@ export function OpenPeriodModal({
   const monthOptions = periodMonthOptions(isEs ? 'es' : 'en');
   const monthName = (m: number) => periodMonthLabel(m, isEs ? 'es' : 'en');
 
-  // Estable entre renders: con `new Date()` en cada render el efecto de abajo
-  // (que depende de `now`) se re-ejecutaba tras cada cambio y devolvía el mes y
-  // el año seleccionados a los de hoy — no se podía elegir el período 13.
+  // Estable entre renders.
   const now = useMemo(() => new Date(), []);
   const [year, setYear] = useState<number>(defaultYear);
   const [month, setMonth] = useState<number>(now.getMonth() + 1);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (open) {
-      setYear(defaultYear);
+  // Al abrir, el formulario vuelve a los valores por defecto. Se ajusta en el
+  // render de la transición: nunca se pinta la selección de la vez anterior.
+  const openKey = open ? defaultYear : null;
+  const [lastOpenKey, setLastOpenKey] = useState<number | null>(null);
+  if (openKey !== lastOpenKey) {
+    setLastOpenKey(openKey);
+    if (openKey !== null) {
+      setYear(openKey);
       setMonth(now.getMonth() + 1);
       setSubmitting(false);
     }
-  }, [open, defaultYear, now]);
+  }
 
   const yearOptions = useMemo(() => {
     const cy = now.getFullYear();
@@ -142,7 +145,7 @@ export function OpenPeriodModal({
             disabled={submitting || overlap}
             className={cn(
               'inline-flex items-center gap-2 px-4 py-2 rounded-md',
-              'bg-gold-500 text-n-1000 hover:bg-gold-600 transition-colors',
+              'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
               'text-sm font-semibold',
               'disabled:opacity-50 disabled:cursor-not-allowed',
             )}
@@ -208,7 +211,7 @@ const selectClass = cn(
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500">{label}</span>
+      <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">{label}</span>
       {children}
     </label>
   );

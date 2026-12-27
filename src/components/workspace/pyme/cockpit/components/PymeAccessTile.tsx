@@ -54,7 +54,7 @@ export function PymeAccessTile({ module }: { module: PymeModule }) {
           aria-hidden="true"
           className={cn(
             'inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-lg',
-            ready ? 'bg-area-pyme/10 text-area-pyme' : 'bg-n-100 text-n-500',
+            ready ? 'bg-area-pyme/10 text-area-pyme' : 'bg-n-100 text-n-600',
           )}
         >
           <Icon className="h-6 w-6" strokeWidth={1.6} />

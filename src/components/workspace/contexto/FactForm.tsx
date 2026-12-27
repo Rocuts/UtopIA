@@ -148,7 +148,7 @@ export function FactForm({
           type="submit"
           disabled={submitting}
           className={cn(
-            'h-9 px-4 rounded-lg text-sm font-semibold bg-gold-500 text-n-0',
+            'h-9 px-4 rounded-lg text-sm font-semibold bg-gold-500 text-black',
             'hover:bg-gold-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
             'disabled:opacity-50 disabled:cursor-not-allowed',
           )}

@@ -13,7 +13,8 @@
 
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { ArrowRight, MessageSquare, Sparkles } from 'lucide-react';
 
 import { useLanguage } from '@/context/LanguageContext';
@@ -97,7 +98,7 @@ export default function ValorPage() {
                   <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <div className="flex-1">
-                  <div className="uppercase tracking-eyebrow text-xs font-medium text-gold-500 mb-1 inline-flex items-center gap-1.5">
+                  <div className="uppercase tracking-eyebrow text-xs font-medium text-gold-700 mb-1 inline-flex items-center gap-1.5">
                     <Sparkles className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                     {language === 'es' ? 'Asistente contextual' : 'Contextual assistant'}
                   </div>
@@ -106,7 +107,7 @@ export default function ValorPage() {
                       ? 'Consulta a El Valor'
                       : 'Ask The Value'}
                   </h3>
-                  <p className="text-sm leading-relaxed text-n-500">
+                  <p className="text-sm leading-relaxed text-n-600">
                     {language === 'es'
                       ? 'Pregunte sobre WACC, múltiplos, DCF, NIIF 13 o estructuración de capital. Respuestas con supuestos y sensibilidades.'
                       : 'Ask about WACC, multiples, DCF, IFRS 13 or capital structure. Answers include assumptions and sensitivities.'}

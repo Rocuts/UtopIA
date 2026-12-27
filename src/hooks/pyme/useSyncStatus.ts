@@ -11,28 +11,26 @@
  *  - label: string listo para mostrar al usuario
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { countPending } from '@/lib/pyme/localDB';
 import { syncPendingEntries } from '@/lib/pyme/syncService';
 
 export function useSyncStatus() {
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true,
-  );
+  const isOnline = useOnlineStatus();
   const [pending, setPending] = useState(0);
   const [syncing, setSyncing] = useState(false);
 
-  const refreshPending = useCallback(async () => {
-    try {
-      const n = await countPending();
-      setPending(n);
-    } catch {
-      /* idb not available (SSR) */
-    }
-  }, []);
+  const refreshPending = useCallback(
+    () =>
+      countPending().then(setPending, () => {
+        /* idb not available (SSR) */
+      }),
+    [],
+  );
 
   const sync = useCallback(async () => {
-    if (!isOnline || syncing) return;
+    if (!navigator.onLine || syncing) return;
     setSyncing(true);
     try {
       await syncPendingEntries();
@@ -40,24 +38,22 @@ export function useSyncStatus() {
     } finally {
       setSyncing(false);
     }
-  }, [isOnline, syncing, refreshPending]);
+  }, [syncing, refreshPending]);
 
   useEffect(() => {
-    refreshPending();
+    void refreshPending();
+  }, [refreshPending]);
 
-    const goOnline = async () => {
-      setIsOnline(true);
-      await sync();
-    };
-    const goOffline = () => setIsOnline(false);
-
-    window.addEventListener('online', goOnline);
-    window.addEventListener('offline', goOffline);
-    return () => {
-      window.removeEventListener('online', goOnline);
-      window.removeEventListener('offline', goOffline);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Al recuperar la señal, sincroniza. Lee siempre el `sync` vigente: antes se
+  // capturaba el del primer render y, si la página abría sin señal, la
+  // reconexión nunca disparaba el envío.
+  const onReconnect = useEffectEvent(() => {
+    void sync();
+  });
+  useEffect(() => {
+    const handler = () => onReconnect();
+    window.addEventListener('online', handler);
+    return () => window.removeEventListener('online', handler);
   }, []);
 
   // Auto-sync every 5 min when online + items pending

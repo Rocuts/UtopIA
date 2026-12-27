@@ -12,7 +12,7 @@
  * contenedor con scroll interno lleva `data-lenis-prevent` o el wheel muere.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { cn } from '@/lib/utils';
 
 // ── Tipos (espejo de la respuesta del endpoint) ────────────────────────────
@@ -153,9 +154,6 @@ export function ActivityLogViewer({
   const [page, setPage] = useState(0);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
-  const [data, setData] = useState<ActivityResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   // Debounce de la búsqueda libre.
@@ -164,10 +162,14 @@ export function ActivityLogViewer({
     return () => clearTimeout(id);
   }, [q]);
 
-  // Reset a la primera página cuando cambia cualquier filtro.
-  useEffect(() => {
+  // Al cambiar cualquier filtro se vuelve a la primera página. Ajuste durante el
+  // render (no en un efecto): así no se pide antes la página vieja.
+  const filterKey = JSON.stringify([hours, levels, categories, sources, debouncedQ]);
+  const [pageFilterKey, setPageFilterKey] = useState(filterKey);
+  if (pageFilterKey !== filterKey) {
+    setPageFilterKey(filterKey);
     setPage(0);
-  }, [hours, levels, categories, sources, debouncedQ]);
+  }
 
   const queryString = useMemo(() => {
     const p = new URLSearchParams();
@@ -181,45 +183,38 @@ export function ActivityLogViewer({
     return p.toString();
   }, [hours, page, levels, categories, sources, debouncedQ]);
 
-  const fetchData = useCallback(
-    async (opts?: { silent?: boolean }) => {
-      if (!opts?.silent) setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch(`/api/admin/activity?${queryString}`, {
-          headers: { 'x-admin-token': token },
-          cache: 'no-store',
-        });
-        if (res.status === 401) {
-          onLogout();
-          return;
-        }
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body?.detail || body?.error || `HTTP ${res.status}`);
-        }
-        setData(await res.json());
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Error desconocido');
-      } finally {
-        setLoading(false);
+  const load = useCallback(
+    async (signal: AbortSignal): Promise<ActivityResponse | undefined> => {
+      const res = await fetch(`/api/admin/activity?${queryString}`, {
+        headers: { 'x-admin-token': token },
+        cache: 'no-store',
+        signal,
+      });
+      if (res.status === 401) {
+        onLogout();
+        return undefined;
       }
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body?.detail || body?.error || `HTTP ${res.status}`);
+      }
+      return (await res.json()) as ActivityResponse;
     },
     [queryString, token, onLogout],
   );
-
-  useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
+  const { data, loading, error: loadError, reload } = useAsyncResource(load);
+  const error = loadError
+    ? loadError instanceof Error
+      ? loadError.message
+      : 'Error desconocido'
+    : null;
 
   // Auto-refresh sólo en la primera página (no interrumpe la paginación).
-  const fetchRef = useRef(fetchData);
-  fetchRef.current = fetchData;
   useEffect(() => {
     if (!autoRefresh || page !== 0) return;
-    const id = setInterval(() => void fetchRef.current({ silent: true }), AUTO_REFRESH_MS);
+    const id = setInterval(() => void reload({ silent: true }), AUTO_REFRESH_MS);
     return () => clearInterval(id);
-  }, [autoRefresh, page]);
+  }, [autoRefresh, page, reload]);
 
   const events = data?.events ?? [];
   const total = data?.total ?? 0;
@@ -251,6 +246,7 @@ export function ActivityLogViewer({
           <div className="ml-auto flex items-center gap-2">
             <button
               onClick={() => setAutoRefresh((v) => !v)}
+              aria-pressed={autoRefresh}
               className={cn(
                 'h-9 px-3 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1.5',
                 autoRefresh
@@ -269,7 +265,7 @@ export function ActivityLogViewer({
               Auto
             </button>
             <button
-              onClick={() => void fetchData()}
+              onClick={() => void reload()}
               disabled={loading}
               className="h-9 w-9 rounded-lg border border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100 transition-colors inline-flex items-center justify-center disabled:opacity-50"
               title="Actualizar"
@@ -311,6 +307,7 @@ export function ActivityLogViewer({
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Buscar en mensaje, acción o categoría…"
+                aria-label="Buscar en mensaje, acción o categoría"
                 className="w-full h-10 pl-9 pr-3 rounded-lg bg-n-50 border border-n-300 text-n-1000 text-sm placeholder:text-n-400 focus:outline-none focus:ring-2 focus:ring-gold-500 focus:border-transparent"
               />
             </div>
@@ -319,10 +316,11 @@ export function ActivityLogViewer({
                 <button
                   key={w.hours}
                   onClick={() => setHours(w.hours)}
+                  aria-pressed={hours === w.hours}
                   className={cn(
                     'h-8 px-3 rounded-md text-xs font-medium transition-colors',
                     hours === w.hours
-                      ? 'bg-gold-500 text-n-0'
+                      ? 'bg-gold-500 text-black'
                       : 'text-n-700 hover:text-n-1000 hover:bg-n-100',
                   )}
                 >
@@ -371,7 +369,7 @@ export function ActivityLogViewer({
               >
                 {CATEGORY_LABEL[c] ?? c}
                 {data?.stats.byCategory[c] ? (
-                  <span className="ml-1 text-n-500">{data.stats.byCategory[c]}</span>
+                  <span className="ml-1 text-n-600">{data.stats.byCategory[c]}</span>
                 ) : null}
               </Chip>
             ))}
@@ -510,7 +508,7 @@ function Chip({
       className={cn(
         'h-7 px-2.5 rounded-full text-xs font-medium border transition-colors',
         active
-          ? className ?? 'bg-gold-500/15 border-gold-500/40 text-gold-600'
+          ? className ?? 'bg-gold-500/15 border-gold-500/40 text-gold-700'
           : 'border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100',
       )}
     >
@@ -542,7 +540,7 @@ function LogRow({
       >
         <td className="px-4 py-2.5 whitespace-nowrap">
           <span className="text-n-1000 tabular-nums">{fmtAbsolute(ev.ts)}</span>
-          <span className="block text-[11px] text-n-500">{fmtRelative(ev.ts)}</span>
+          <span className="block text-[11px] text-n-600">{fmtRelative(ev.ts)}</span>
         </td>
         <td className="px-2 py-2.5">
           <span
@@ -560,12 +558,12 @@ function LogRow({
         </td>
         <td className="px-2 py-2.5">
           <span className="text-n-1000">{ev.message}</span>
-          <span className="block font-mono text-[11px] text-n-500">{ev.action}</span>
+          <span className="block font-mono text-[11px] text-n-600">{ev.action}</span>
         </td>
         <td className="px-2 py-2.5 text-right tabular-nums text-n-600 whitespace-nowrap">
           {fmtDuration(ev.durationMs)}
         </td>
-        <td className="px-2 py-2.5 text-n-500">
+        <td className="px-2 py-2.5 text-n-600">
           <ChevronDown
             className={cn('w-4 h-4 transition-transform', open && 'rotate-180')}
             aria-hidden="true"
@@ -599,7 +597,7 @@ function LogRow({
 function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-n-500 uppercase tracking-wide text-[10px]">{label}</dt>
+      <dt className="text-n-600 uppercase tracking-wide text-[10px]">{label}</dt>
       <dd className={cn('text-n-1000 truncate', mono && 'font-mono text-[11px]')} title={value}>
         {value}
       </dd>
@@ -625,7 +623,7 @@ function EmptyState({
       <Icon
         className={cn(
           'w-8 h-8 mb-3',
-          tone === 'danger' ? 'text-danger' : 'text-n-400',
+          tone === 'danger' ? 'text-danger' : 'text-n-600',
           spin && 'animate-spin',
         )}
         aria-hidden="true"

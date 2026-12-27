@@ -36,11 +36,8 @@ import {
   useState,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
@@ -213,7 +210,7 @@ function CollapsedRail({
         onClick={onExpand}
         className={cn(
           'w-10 h-10 rounded-md flex items-center justify-center',
-          'text-gold-500 hover:bg-gold-500/10 transition-colors',
+          'text-gold-700 hover:bg-gold-500/10 transition-colors',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
         )}
         aria-label={language === 'es' ? 'Expandir asistente' : 'Expand assistant'}
@@ -256,7 +253,7 @@ function CollapsedRail({
         <BookOpen className="w-4 h-4" strokeWidth={1.8} />
       </Link>
       <div className="mt-auto flex flex-col items-center gap-1.5 opacity-60" aria-hidden="true">
-        <MessageSquare className="w-4 h-4 text-n-400" />
+        <MessageSquare className="w-4 h-4 text-n-600" aria-hidden="true" />
       </div>
     </div>
   );
@@ -339,7 +336,7 @@ function HistoryPanel({
           <div className="py-1">
             {groups.map((group) => (
               <section key={group.bucket} aria-label={group.label}>
-                <h3 className="text-xs-mono uppercase tracking-eyebrow text-n-500 font-medium px-4 py-2">
+                <h3 className="text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium px-4 py-2">
                   {group.label}
                 </h3>
                 <ul>
@@ -358,7 +355,7 @@ function HistoryPanel({
                         <MessageSquare
                           className={cn(
                             'w-3.5 h-3.5 mt-0.5 shrink-0',
-                            activeId === c.id ? 'text-gold-500' : 'text-n-500',
+                            activeId === c.id ? 'text-gold-700' : 'text-n-600',
                           )}
                         />
                         <span className="flex-1 min-w-0">
@@ -442,7 +439,7 @@ function MessageBubble({
         <span
           className={cn(
             'text-2xs font-medium uppercase tracking-wider',
-            isUser ? 'text-gold-600' : 'text-n-700',
+            isUser ? 'text-gold-700' : 'text-n-700',
           )}
         >
           {isUser ? (language === 'es' ? 'Usted' : 'You') : '1+1'}
@@ -490,7 +487,7 @@ function MessageBubble({
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-gold-500 hover:text-gold-600 underline underline-offset-2"
+                    className="text-gold-700 hover:text-n-1000 underline underline-offset-2"
                   >
                     {children}
                   </a>
@@ -499,19 +496,19 @@ function MessageBubble({
                   const isBlock = className?.includes('language-');
                   if (isBlock) {
                     return (
-                      <code className="block bg-n-50 border border-gold-500/15 rounded px-2 py-2 my-1.5 overflow-x-auto text-xs-mono text-gold-600 font-mono">
+                      <code className="block bg-n-50 border border-gold-500/15 rounded px-2 py-2 my-1.5 overflow-x-auto text-xs-mono text-gold-700 font-mono">
                         {children}
                       </code>
                     );
                   }
                   return (
-                    <code className="bg-n-0/70 text-gold-600 px-1 py-0.5 rounded text-xs-mono font-mono">
+                    <code className="bg-n-0/70 text-gold-700 px-1 py-0.5 rounded text-xs-mono font-mono">
                       {children}
                     </code>
                   );
                 },
                 pre: ({ children }) => (
-                  <pre className="bg-n-50 border border-gold-500/15 rounded px-2 py-2 my-1.5 overflow-x-auto text-xs-mono text-gold-600 font-mono">
+                  <pre className="bg-n-50 border border-gold-500/15 rounded px-2 py-2 my-1.5 overflow-x-auto text-xs-mono text-gold-700 font-mono">
                     {children}
                   </pre>
                 ),
@@ -668,7 +665,6 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
     if (resolvedMessages.length === 0) resolvedMessages = [initialWelcome('es')];
     setConversationId(resolvedId);
     setMessages(resolvedMessages);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Persist active conversation id
@@ -951,7 +947,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
         userAbortedRef.current = false;
       }
     },
-    [conversationId, language, workspace],
+    [conversationId, language, resolvedUseCase, workspace],
   );
 
   const handleSubmit = useCallback(
@@ -1113,7 +1109,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
                 <p className="text-xs font-semibold text-n-900 leading-tight truncate">
                   {labels.assistant}
                 </p>
-                <p className="text-2xs text-n-500 leading-tight truncate uppercase tracking-wider">
+                <p className="text-2xs text-n-600 leading-tight truncate uppercase tracking-wider">
                   {labels.tagline}
                 </p>
               </div>
@@ -1177,7 +1173,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
                 <History className="w-3.5 h-3.5" />
                 {labels.historyTab}
                 {conversations.length > 0 && (
-                  <span className="text-2xs bg-gold-500/15 text-gold-500 px-1 rounded">
+                  <span className="text-2xs bg-gold-500/15 text-gold-700 px-1 rounded">
                     {conversations.length}
                   </span>
                 )}
@@ -1325,7 +1321,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isUploading || isStreaming}
                       className={cn(
-                        'p-1.5 rounded text-n-500 hover:text-gold-500 shrink-0',
+                        'p-1.5 rounded text-n-600 hover:text-gold-500 shrink-0',
                         'hover:bg-gold-500/6 transition-colors',
                         'disabled:opacity-40 disabled:cursor-not-allowed',
                         'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
@@ -1356,7 +1352,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
                         type="button"
                         onClick={handleStop}
                         className={cn(
-                          'p-1.5 rounded bg-gold-500 text-n-0 shrink-0',
+                          'p-1.5 rounded bg-gold-500 text-black shrink-0',
                           'hover:bg-gold-600 transition-colors',
                           'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
                         )}
@@ -1371,9 +1367,9 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
                         disabled={!input.trim()}
                         className={cn(
                           'p-1.5 rounded shrink-0 transition-colors',
-                          'bg-gold-500 text-n-0',
+                          'bg-gold-500 text-black',
                           'hover:bg-gold-600',
-                          'disabled:opacity-30 disabled:cursor-not-allowed disabled:bg-gold-500/20 disabled:text-n-400',
+                          'disabled:cursor-not-allowed disabled:bg-gold-500/20 disabled:text-n-700',
                           'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
                         )}
                         aria-label={labels.send}

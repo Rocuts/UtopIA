@@ -98,7 +98,7 @@ export function AssistantMessage({
         {/* 24px gold avatar */}
         <div
           aria-hidden="true"
-          className="shrink-0 w-6 h-6 rounded-full bg-gold-500 text-n-0 flex items-center justify-center text-xs-mono font-semibold font-mono mt-1"
+          className="shrink-0 w-6 h-6 rounded-full bg-gold-500 text-black flex items-center justify-center text-xs-mono font-semibold font-mono mt-1"
         >
           1
         </div>
@@ -107,13 +107,13 @@ export function AssistantMessage({
           {/* Inline header: author + meta */}
           <div className="flex items-center gap-2 mb-2 text-xs">
             <span className="font-medium text-n-900">1+1</span>
-            <span className="text-n-500">·</span>
+            <span className="text-n-600">·</span>
             <span className="text-n-600 font-mono">
               {language === 'es' ? 'Análisis' : 'Analysis'}
             </span>
             {message.tier && (
               <>
-                <span className="text-n-500">·</span>
+                <span className="text-n-600">·</span>
                 <DSBadge variant="tier" tier={message.tier as AgentTier} label="" size="sm" />
               </>
             )}

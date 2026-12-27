@@ -13,7 +13,8 @@
 
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { ArrowRight, MessageSquare, Sparkles } from 'lucide-react';
 
 import { useLanguage } from '@/context/LanguageContext';
@@ -98,14 +99,14 @@ export default function FuturoPage() {
                   <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <div className="flex-1">
-                  <div className="uppercase tracking-eyebrow text-xs font-medium text-gold-500 mb-1 inline-flex items-center gap-1.5">
+                  <div className="uppercase tracking-eyebrow text-xs font-medium text-gold-700 mb-1 inline-flex items-center gap-1.5">
                     <Sparkles className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                     {isEs ? 'Asistente contextual' : 'Contextual assistant'}
                   </div>
                   <h3 className="font-serif-elite text-xl leading-tight text-n-800 mb-1.5">
                     {isEs ? 'Consulta a El Futuro' : 'Ask The Future'}
                   </h3>
-                  <p className="text-sm leading-relaxed text-n-500">
+                  <p className="text-sm leading-relaxed text-n-600">
                     {isEs
                       ? 'Pregunte sobre VPN, TIR, WACC colombiano, escenarios, incentivos ZOMAC/Zona Franca o cómo las variables macro afectan su proyecto.'
                       : 'Ask about NPV, IRR, Colombian WACC, scenarios, ZOMAC / Free-Zone incentives or how macro variables affect your project.'}

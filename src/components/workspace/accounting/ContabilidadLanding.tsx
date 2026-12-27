@@ -138,7 +138,7 @@ export function ContabilidadLanding() {
             className={cn(
               'mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full',
               'border border-gold-500/25 bg-gold-500/5',
-              'text-xs-mono uppercase tracking-eyebrow text-gold-600 font-medium',
+              'text-xs-mono uppercase tracking-eyebrow text-gold-700 font-medium',
             )}
           >
             <Calendar className="h-3 w-3" aria-hidden="true" />
@@ -199,7 +199,7 @@ export function ContabilidadLanding() {
             href="/workspace/contabilidad/mayor"
             className={cn(
               'inline-flex items-center gap-1 text-xs-mono uppercase tracking-eyebrow',
-              'text-gold-600 hover:text-gold-500 transition-colors',
+              'text-gold-700 hover:text-n-1000 transition-colors',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded',
             )}
           >
@@ -212,7 +212,7 @@ export function ContabilidadLanding() {
           <div
             role="status"
             aria-busy="true"
-            className="flex items-center gap-2 px-4 py-12 text-n-500 justify-center"
+            className="flex items-center gap-2 px-4 py-12 text-n-600 justify-center"
           >
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             <span className="text-sm">{ac.loading}</span>
@@ -257,7 +257,7 @@ export function ContabilidadLanding() {
                     <span className="font-mono text-xs-mono tabular-nums text-n-1000 font-medium">
                       #{e.entryNumber}
                     </span>
-                    <span className="text-2xs text-n-500 tabular-nums">
+                    <span className="text-2xs text-n-600 tabular-nums">
                       {new Date(e.entryDate).toLocaleDateString('es-CO', { timeZone: 'UTC' })}
                     </span>
                   </div>
@@ -279,7 +279,7 @@ export function ContabilidadLanding() {
                     <span className="block font-mono text-sm text-n-1000 tabular-nums">
                       {formatPesos(e.totalDebit)}
                     </span>
-                    <span className="block text-2xs text-n-500 uppercase tracking-eyebrow font-mono">
+                    <span className="block text-2xs text-n-600 uppercase tracking-eyebrow font-mono">
                       {ac.debit} / {ac.credit}
                     </span>
                   </div>
@@ -309,7 +309,7 @@ const ACCENT: Record<
 > = {
   gold: {
     tint: 'bg-gold-500/10',
-    text: 'text-gold-600',
+    text: 'text-gold-700',
     border: 'group-hover:border-gold-500/50',
   },
   escudo: {
@@ -412,7 +412,7 @@ function EmptyState({
           href={primaryHref}
           className={cn(
             'inline-flex items-center gap-2 px-4 py-2 rounded-md',
-            'bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors',
+            'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
             'focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
             'text-sm font-semibold',

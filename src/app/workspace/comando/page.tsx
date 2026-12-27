@@ -7,6 +7,8 @@
 // nunca sale vacía).
 // ---------------------------------------------------------------------------
 
+import type { ComponentProps } from 'react';
+
 import { PillarsCommandCenter } from '@/components/workspace/pillars/PillarsCommandCenter';
 import { aggregatePillars } from '@/lib/pillars/service';
 import {
@@ -33,13 +35,22 @@ import { buildRunway } from '@/lib/kpis/runway';
 
 export const dynamic = 'force-dynamic'; // workspace cookie obliga SSR per request
 
-export default async function ComandoPage() {
+type CommandCenterProps = ComponentProps<typeof PillarsCommandCenter>;
+
+const DEMO: CommandCenterProps = { demo: true };
+
+/**
+ * Carga y deriva los datos del tablero. El `try/catch` vive aquí y no alrededor
+ * del JSX: React no renderiza al construir el elemento, así que un `catch` ahí
+ * no atraparía un fallo del componente (de eso se encarga `error.tsx`).
+ */
+async function loadCommandCenterProps(): Promise<CommandCenterProps> {
   try {
     const ws = await getOrCreateWorkspace();
     const latestPeriod = await getLatestOpenPeriod(ws.id);
 
     if (!latestPeriod) {
-      return <PillarsCommandCenter demo />;
+      return DEMO;
     }
 
     const comparative = await findComparativePeriod(ws.id, latestPeriod);
@@ -50,7 +61,7 @@ export default async function ComandoPage() {
     );
 
     if (!balance) {
-      return <PillarsCommandCenter demo />;
+      return DEMO;
     }
 
     const pillars = aggregatePillars({
@@ -118,27 +129,30 @@ export default async function ComandoPage() {
         }
       : undefined;
 
-    return (
-      <PillarsCommandCenter
-        pillars={pillars}
-        liquidity={liquidity}
-        pnlBridge={pnlBridge}
-        runway={runway}
-        inflectionSeries={inflectionSeries}
-        gapAttribution={gapAttribution}
-        valorTrend={valorTrend}
-        escudoTrend={escudoTrend}
-        verdadTrend={verdadTrend}
-        futuroTrend={futuroTrend}
-        balance={balance}
-        monteCarlo={monteCarlo}
-        demo={false}
-      />
-    );
+    return {
+      pillars,
+      liquidity,
+      pnlBridge,
+      runway,
+      inflectionSeries,
+      gapAttribution,
+      valorTrend,
+      escudoTrend,
+      verdadTrend,
+      futuroTrend,
+      balance,
+      monteCarlo,
+      demo: false,
+    };
   } catch (err) {
     // Si algo falla en server-side (ws cookie ausente, DB unavailable),
     // degradamos a demo en vez de pantalla blanca.
     console.warn('[/workspace/comando] fallback a demo:', err);
-    return <PillarsCommandCenter demo />;
+    return DEMO;
   }
+}
+
+export default async function ComandoPage() {
+  const props = await loadCommandCenterProps();
+  return <PillarsCommandCenter {...props} />;
 }

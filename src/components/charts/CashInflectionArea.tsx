@@ -18,6 +18,7 @@ import { getTokens } from '@/lib/charts/echarts-theme';
 import { useChartTheme } from '@/lib/charts/use-theme';
 import { formatBigCop, formatCop } from '@/lib/charts/format';
 import { ChartContainer } from './ChartContainer';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 export interface CashInflectionPoint {
   date: string; // 'YYYY-MM' o etiqueta libre
@@ -169,6 +170,7 @@ export function CashInflectionArea({
         notMerge
         lazyUpdate
         opts={{ renderer: 'canvas' }}
+        {...CHART_IMAGE}
         aria-label="Proyección de inflexión de caja"
         data-testid="chart-inflection"
       />

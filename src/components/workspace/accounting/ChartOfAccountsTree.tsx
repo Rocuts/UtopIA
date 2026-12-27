@@ -16,7 +16,6 @@
 
 import {
   useCallback,
-  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -29,6 +28,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { cn } from '@/lib/utils';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -67,7 +67,7 @@ interface FlatAccount {
 const TYPE_BADGE: Record<AccountType, string> = {
   asset: 'bg-success/10 text-success border-success/30',
   liability: 'bg-danger/10 text-danger border-danger/30',
-  equity: 'bg-gold-500/10 text-gold-600 border-gold-500/30',
+  equity: 'bg-gold-500/10 text-gold-700 border-gold-500/30',
   revenue: 'bg-success/10 text-success border-success/30',
   expense: 'bg-warning/10 text-warning border-warning/30',
   contra: 'bg-n-100 text-n-700 border-n-300',
@@ -112,49 +112,37 @@ function collectAncestors(
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
+const NO_ACCOUNTS: FlatAccount[] = [];
+
+async function fetchAccounts(signal: AbortSignal): Promise<FlatAccount[]> {
+  const res = await fetch('/api/accounting/accounts', { signal });
+  if (!res.ok) throw new Error('load_failed');
+  const json = (await res.json()) as
+    | { ok: true; accounts: FlatAccount[] }
+    | { ok: false }
+    | FlatAccount[];
+  if (Array.isArray(json)) return json;
+  return 'accounts' in json && Array.isArray(json.accounts) ? json.accounts : [];
+}
+
 export function ChartOfAccountsTree() {
   const { t, language } = useLanguage();
   const ac = t.accounting;
 
-  const [accounts, setAccounts] = useState<FlatAccount[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [seedMsg, setSeedMsg] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  // `null` = el usuario aún no ha tocado el árbol: rige el nivel por defecto.
+  const [userExpanded, setUserExpanded] = useState<Set<string> | null>(null);
 
-  const loadAccounts = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/accounting/accounts');
-      if (!res.ok) throw new Error('load_failed');
-      const json = (await res.json()) as
-        | { ok: true; accounts: FlatAccount[] }
-        | { ok: false }
-        | FlatAccount[];
-      const list: FlatAccount[] = Array.isArray(json)
-        ? json
-        : 'accounts' in json && Array.isArray(json.accounts)
-          ? json.accounts
-          : [];
-      setAccounts(list);
-      // Auto-expand the top level so users see something even on first load.
-      const topLevel = list
-        .filter((a) => a.level <= 1)
-        .map((a) => a.id);
-      setExpanded(new Set(topLevel));
-    } catch {
-      setError(ac.errorGeneric);
-    } finally {
-      setLoading(false);
-    }
-  }, [ac.errorGeneric]);
-
-  useEffect(() => {
-    void loadAccounts();
-  }, [loadAccounts]);
+  const { data, loading, error, reload } = useAsyncResource(fetchAccounts);
+  const accounts = data ?? NO_ACCOUNTS;
+  // Primer nivel abierto por defecto, para que se vea algo desde la carga.
+  const topLevel = useMemo(
+    () => new Set(accounts.filter((a) => a.level <= 1).map((a) => a.id)),
+    [accounts],
+  );
+  const expanded = userExpanded ?? topLevel;
 
   const tree = useMemo(() => buildTree(accounts), [accounts]);
 
@@ -178,13 +166,13 @@ export function ChartOfAccountsTree() {
   }, [query, accounts]);
 
   const toggle = useCallback((id: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
+    setUserExpanded((prev) => {
+      const next = new Set(prev ?? topLevel);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  }, []);
+  }, [topLevel]);
 
   const handleSeed = useCallback(async () => {
     setSeeding(true);
@@ -197,20 +185,21 @@ export function ChartOfAccountsTree() {
       });
       if (!res.ok) throw new Error('seed_failed');
       setSeedMsg(ac.seedPucDone);
-      await loadAccounts();
+      setUserExpanded(null);
+      await reload();
     } catch {
       setSeedMsg(ac.seedPucError);
     } finally {
       setSeeding(false);
     }
-  }, [ac.seedPucDone, ac.seedPucError, loadAccounts]);
+  }, [ac.seedPucDone, ac.seedPucError, reload]);
 
   if (loading) {
     return (
       <div
         role="status"
         aria-busy="true"
-        className="flex items-center gap-2 px-4 py-12 text-n-500 justify-center"
+        className="flex items-center gap-2 px-4 py-12 text-n-600 justify-center"
       >
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         <span className="text-sm">{ac.loading}</span>
@@ -228,7 +217,7 @@ export function ChartOfAccountsTree() {
         )}
       >
         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{error}</span>
+        <span>{ac.errorGeneric}</span>
       </div>
     );
   }
@@ -259,7 +248,7 @@ export function ChartOfAccountsTree() {
           disabled={seeding}
           className={cn(
             'inline-flex items-center gap-2 px-4 py-2 rounded-md',
-            'bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors',
+            'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
             'focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
             'disabled:opacity-40 disabled:cursor-not-allowed',
@@ -414,7 +403,7 @@ function TreeRow({
           onClick={() => hasChildren && onToggle(node.id)}
           disabled={!hasChildren}
           className={cn(
-            'p-0.5 rounded text-n-500 shrink-0',
+            'p-0.5 rounded text-n-600 shrink-0',
             hasChildren
               ? 'hover:bg-gold-500/10 hover:text-n-1000 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500'
               : 'opacity-40 cursor-default',
@@ -466,7 +455,7 @@ function TreeRow({
             className={cn(
               'shrink-0 text-[10px] font-mono uppercase tracking-eyebrow',
               'rounded border px-1.5 py-0.5',
-              'bg-gold-500/10 text-gold-600 border-gold-500/30',
+              'bg-gold-500/10 text-gold-700 border-gold-500/30',
             )}
           >
             {labels.auxiliary}

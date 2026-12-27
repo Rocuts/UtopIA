@@ -108,7 +108,7 @@ export function BankAccountForm({ initial, onSave, onCancel, loading }: Props) {
    * oscuro respetando la superficie de cada tema.
    */
   const fieldClass =
-    'w-full rounded-lg border border-n-200 bg-n-50 px-3 py-2 text-sm text-n-900 placeholder:text-n-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20';
+    'w-full rounded-lg border border-n-200 bg-n-50 px-3 py-2 text-sm text-n-900 placeholder:text-n-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/30';
   // Tinta secundaria: n-700 (5.45:1 con n-600 quedaba justo al filo de AA).
   const labelClass = 'block text-xs font-medium text-n-700 mb-1';
 
@@ -116,11 +116,12 @@ export function BankAccountForm({ initial, onSave, onCancel, loading }: Props) {
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* PUC Account ID */}
       <div>
-        <label className={labelClass}>
+        <label htmlFor="bank-form-account-id" className={labelClass}>
           {es ? 'Cuenta PUC (ID)' : 'PUC Account (ID)'}
           <span className="text-danger ml-1">*</span>
         </label>
         <input
+          id="bank-form-account-id"
           type="text"
           value={accountId}
           onChange={(e) => setAccountId(e.target.value)}
@@ -137,11 +138,12 @@ export function BankAccountForm({ initial, onSave, onCancel, loading }: Props) {
 
       {/* Bank name */}
       <div>
-        <label className={labelClass}>
+        <label htmlFor="bank-form-bank-name" className={labelClass}>
           {es ? 'Banco' : 'Bank'}
           <span className="text-danger ml-1">*</span>
         </label>
         <input
+          id="bank-form-bank-name"
           type="text"
           list="banks-co"
           value={bankName}
@@ -160,11 +162,12 @@ export function BankAccountForm({ initial, onSave, onCancel, loading }: Props) {
       {/* Account number + kind */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className={labelClass}>
+          <label htmlFor="bank-form-account-number" className={labelClass}>
             {es ? 'Número de cuenta' : 'Account number'}
             <span className="text-danger ml-1">*</span>
           </label>
           <input
+            id="bank-form-account-number"
             type="text"
             value={accountNumber}
             onChange={(e) => setAccountNumber(e.target.value)}
@@ -174,8 +177,9 @@ export function BankAccountForm({ initial, onSave, onCancel, loading }: Props) {
           />
         </div>
         <div>
-          <label className={labelClass}>{es ? 'Tipo' : 'Kind'}</label>
+          <label htmlFor="bank-form-account-kind" className={labelClass}>{es ? 'Tipo' : 'Kind'}</label>
           <select
+            id="bank-form-account-kind"
             value={accountKind}
             onChange={(e) =>
               setAccountKind(e.target.value as BankAccountFormData['accountKind'])
@@ -193,8 +197,9 @@ export function BankAccountForm({ initial, onSave, onCancel, loading }: Props) {
 
       {/* Holder name (optional) */}
       <div>
-        <label className={labelClass}>{es ? 'Titular (opcional)' : 'Holder (optional)'}</label>
+        <label htmlFor="bank-form-holder-name" className={labelClass}>{es ? 'Titular (opcional)' : 'Holder (optional)'}</label>
         <input
+          id="bank-form-holder-name"
           type="text"
           value={holderName}
           onChange={(e) => setHolderName(e.target.value)}
@@ -214,8 +219,8 @@ export function BankAccountForm({ initial, onSave, onCancel, loading }: Props) {
           type="submit"
           disabled={saving || loading}
           className={cn(
-            'flex-1 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white',
-            'hover:bg-accent/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors',
+            'flex-1 rounded-lg bg-n-1000 px-4 py-2 text-sm font-medium text-n-0',
+            'hover:bg-n-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors',
           )}
         >
           {saving ? (es ? 'Guardando…' : 'Saving…') : es ? 'Guardar cuenta' : 'Save account'}

@@ -15,13 +15,13 @@ interface Props {
 
 function StatusBadge({ status }: { status: string }) {
   const config: Record<string, { label: string; bg: string; text: string }> = {
-    sent: { label: 'Enviado', bg: 'bg-emerald-900/30', text: 'text-emerald-400' },
-    failed: { label: 'Fallido', bg: 'bg-red-900/30', text: 'text-red-400' },
-    skipped: { label: 'Omitido', bg: 'bg-zinc-700/50', text: 'text-zinc-400' },
-    pending: { label: 'Pendiente', bg: 'bg-amber-900/30', text: 'text-amber-400' },
-    delivered: { label: 'Entregado', bg: 'bg-emerald-900/30', text: 'text-emerald-300' },
+    sent: { label: 'Enviado', bg: 'bg-success/10', text: 'text-n-900' },
+    failed: { label: 'Fallido', bg: 'bg-danger/10', text: 'text-danger' },
+    skipped: { label: 'Omitido', bg: 'bg-n-100', text: 'text-n-700' },
+    pending: { label: 'Pendiente', bg: 'bg-gold-500/10', text: 'text-n-900' },
+    delivered: { label: 'Entregado', bg: 'bg-success/10', text: 'text-n-900' },
   };
-  const c = config[status] ?? { label: status, bg: 'bg-zinc-700/50', text: 'text-zinc-400' };
+  const c = config[status] ?? { label: status, bg: 'bg-n-100', text: 'text-n-700' };
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${c.bg} ${c.text}`}
@@ -54,38 +54,38 @@ function formatChannel(channel: string): string {
 export function NotificationLogList({ items }: Props) {
   if (items.length === 0) {
     return (
-      <p className="py-6 text-center text-sm text-zinc-500">
+      <p className="py-6 text-center text-sm text-n-700">
         No hay notificaciones registradas en los últimos 30 días.
       </p>
     );
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-zinc-800">
+    <div className="overflow-x-auto rounded-lg border border-n-200">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-zinc-800 bg-zinc-900/50">
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500">
+          <tr className="border-b border-n-200 bg-n-50">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
               Fecha
             </th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
               Evento
             </th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
               Canal
             </th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
               Destinatario
             </th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-zinc-500">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
               Estado
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-800/60">
+        <tbody className="divide-y divide-n-200">
           {items.map((item) => (
-            <tr key={item.id} className="hover:bg-zinc-800/30 transition-colors">
-              <td className="whitespace-nowrap px-4 py-3 text-zinc-400">
+            <tr key={item.id} className="hover:bg-n-100 transition-colors">
+              <td className="whitespace-nowrap px-4 py-3 text-n-700">
                 {item.sentAt
                   ? new Date(item.sentAt).toLocaleString('es-CO', {
                       dateStyle: 'short',
@@ -93,9 +93,9 @@ export function NotificationLogList({ items }: Props) {
                     })
                   : '—'}
               </td>
-              <td className="px-4 py-3 text-zinc-300">{formatEvent(item.event)}</td>
-              <td className="px-4 py-3 text-zinc-400">{formatChannel(item.channel)}</td>
-              <td className="max-w-[180px] truncate px-4 py-3 text-zinc-400" title={item.recipientId}>
+              <td className="px-4 py-3 text-n-800">{formatEvent(item.event)}</td>
+              <td className="px-4 py-3 text-n-700">{formatChannel(item.channel)}</td>
+              <td className="max-w-[180px] truncate px-4 py-3 text-n-700" title={item.recipientId}>
                 {item.recipientId}
               </td>
               <td className="px-4 py-3">

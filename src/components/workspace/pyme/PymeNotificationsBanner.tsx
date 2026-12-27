@@ -95,7 +95,7 @@ export function PymeNotificationsBanner() {
         >
           Probar
         </button>
-        <button type="button" onClick={() => setDismissed(true)} aria-label="Cerrar" className="text-n-500 hover:text-n-800">
+        <button type="button" onClick={() => setDismissed(true)} aria-label="Cerrar" className="text-n-600 hover:text-n-800">
           <X className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
       </div>
@@ -107,7 +107,7 @@ export function PymeNotificationsBanner() {
       <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-n-100 border border-n-200 text-xs text-n-600">
         <BellOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
         <span>Notificaciones bloqueadas. Actívalas en Ajustes del navegador.</span>
-        <button type="button" onClick={() => setDismissed(true)} aria-label="Cerrar" className="text-n-500 hover:text-n-800 ml-auto">
+        <button type="button" onClick={() => setDismissed(true)} aria-label="Cerrar" className="text-n-600 hover:text-n-800 ml-auto">
           <X className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
       </div>
@@ -143,7 +143,7 @@ export function PymeNotificationsBanner() {
         >
           Activar
         </button>
-        <button type="button" onClick={() => setDismissed(true)} aria-label="Cerrar" className="text-n-500 hover:text-n-800">
+        <button type="button" onClick={() => setDismissed(true)} aria-label="Cerrar" className="text-n-600 hover:text-n-800">
           <X className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
       </div>

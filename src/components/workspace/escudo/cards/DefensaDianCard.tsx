@@ -130,12 +130,12 @@ export function DefensaDianCard({ data, loading, error, t, language = 'es' }: De
           {/* Type + plazo */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1 p-3 rounded-md bg-n-50/50 ring-1 ring-n-200/40">
-              <span className="text-xs uppercase tracking-eyebrow text-n-500">{t.tipoLabel}</span>
+              <span className="text-xs uppercase tracking-eyebrow text-n-600">{t.tipoLabel}</span>
               <span className="font-medium text-n-1000 text-sm">{kindInfo?.[language] ?? data.data.tipoRequerimiento}</span>
               {kindInfo?.norma && <NormaCitation norma={kindInfo.norma} />}
             </div>
             <div className="flex flex-col gap-1 p-3 rounded-md bg-n-50/50 ring-1 ring-n-200/40">
-              <span className="text-xs uppercase tracking-eyebrow text-n-500 flex items-center gap-1">
+              <span className="text-xs uppercase tracking-eyebrow text-n-600 flex items-center gap-1">
                 <Clock className="h-3 w-3" aria-hidden="true" />
                 {t.plazoLabel}
               </span>
@@ -146,7 +146,7 @@ export function DefensaDianCard({ data, loading, error, t, language = 'es' }: De
 
           {/* Posición jurídica */}
           <div className="flex flex-col gap-1.5">
-            <p className="text-xs uppercase tracking-eyebrow text-n-500 font-medium">{t.posicionLabel}</p>
+            <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium">{t.posicionLabel}</p>
             <p className="text-sm leading-relaxed text-n-800 line-clamp-4">
               {data.data.posicionJuridica}
             </p>
@@ -155,7 +155,7 @@ export function DefensaDianCard({ data, loading, error, t, language = 'es' }: De
           {/* Reducciones disponibles */}
           {data.data.reduccionesDisponibles.length > 0 && (
             <div>
-              <p className="text-xs uppercase tracking-eyebrow text-n-500 font-medium mb-1.5">{t.reduccionesLabel}</p>
+              <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium mb-1.5">{t.reduccionesLabel}</p>
               <ul role="list" className="flex flex-col gap-1">
                 {data.data.reduccionesDisponibles.map((r, i) => (
                   <li key={i} className="text-xs text-n-700 flex items-start gap-1.5">

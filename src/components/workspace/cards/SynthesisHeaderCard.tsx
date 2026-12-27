@@ -11,7 +11,8 @@ import { FileText, Sparkles, ExternalLink } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import { MARKDOWN_SANITIZE_SCHEMA } from '@/lib/security/markdown-sanitize-schema';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { GlassModal } from '@/components/ui/GlassModal';
 import { NormaCitation } from './SurvivalCard';
 import { cn } from '@/lib/utils';
@@ -130,7 +131,7 @@ export function SynthesisHeaderCard({ data, loading, t, language = 'es' }: Synth
                 )}
               </div>
             ) : (
-              <p className="text-sm text-n-500 mt-1">
+              <p className="text-sm text-n-600 mt-1">
                 {language === 'es'
                   ? 'Ejecute el análisis para ver el dictamen ejecutivo.'
                   : 'Run the analysis to see the executive report.'}

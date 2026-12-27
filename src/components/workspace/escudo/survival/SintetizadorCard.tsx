@@ -11,7 +11,8 @@ import { Sparkles, FileText, ExternalLink } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import { MARKDOWN_SANITIZE_SCHEMA } from '@/lib/security/markdown-sanitize-schema';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { GlassModal } from '@/components/ui/GlassModal';
 import { NormaCitation } from '@/components/workspace/cards/SurvivalCard';
 import { cn } from '@/lib/utils';
@@ -105,13 +106,13 @@ export function SintetizadorCard({ data, loading, t, language = 'es' }: Sintetiz
                 {/* Exposición + reducción */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="p-3 rounded-md bg-[rgb(239_68_68_/_0.08)] ring-1 ring-[rgb(239_68_68_/_0.2)]">
-                    <span className="block text-xs text-n-500 mb-0.5">{t.exposicionLabel}</span>
+                    <span className="block text-xs text-n-600 mb-0.5">{t.exposicionLabel}</span>
                     <span className="font-bold text-danger tabular-nums text-lg">
                       {data.data.exposicionFiscalEstimada === null ? (language === 'es' ? 'N/D' : 'N/A') : fmtCop(data.data.exposicionFiscalEstimada)}
                     </span>
                   </div>
                   <div className="p-3 rounded-md bg-[rgb(34_197_94_/_0.08)] ring-1 ring-[rgb(34_197_94_/_0.2)]">
-                    <span className="block text-xs text-n-500 mb-0.5">{t.reduccionLabel}</span>
+                    <span className="block text-xs text-n-600 mb-0.5">{t.reduccionLabel}</span>
                     <span className="font-bold text-success tabular-nums text-lg">
                       {data.data.exposicionMitigada === null ? (language === 'es' ? 'N/D' : 'N/A') : fmtCop(data.data.exposicionMitigada)}
                     </span>
@@ -121,7 +122,7 @@ export function SintetizadorCard({ data, loading, t, language = 'es' }: Sintetiz
                 {/* Acciones inmediatas */}
                 {data.data.accionesInmediatas.length > 0 && (
                   <div>
-                    <p className="text-xs uppercase tracking-eyebrow text-n-500 font-medium mb-2">
+                    <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium mb-2">
                       {t.accionesLabel}
                     </p>
                     <ol role="list" className="flex flex-col gap-2">
@@ -156,7 +157,7 @@ export function SintetizadorCard({ data, loading, t, language = 'es' }: Sintetiz
                 )}
               </div>
             ) : (
-              <p className="text-sm text-n-500 mt-1">
+              <p className="text-sm text-n-600 mt-1">
                 {language === 'es' ? 'Ejecute el análisis para ver el dictamen ejecutivo.' : 'Run the analysis to see the executive report.'}
               </p>
             )}

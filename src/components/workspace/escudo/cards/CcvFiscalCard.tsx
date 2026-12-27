@@ -135,7 +135,7 @@ export function CcvFiscalCard({ data, loading, error, t, language = 'es' }: CcvF
             <h3 id="ccv-fiscal-title" className="font-serif-elite text-lg leading-tight font-medium tracking-tight text-n-1000 truncate">
               {t.title}
             </h3>
-            <p className="text-xs text-n-500 mt-0.5">{t.subtitle}</p>
+            <p className="text-xs text-n-600 mt-0.5">{t.subtitle}</p>
           </div>
         </div>
       </div>
@@ -161,9 +161,9 @@ export function CcvFiscalCard({ data, loading, error, t, language = 'es' }: CcvF
               <thead>
                 <tr className="border-b border-n-200/40">
                   <th className="text-left py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-500 font-medium w-6">#</th>
-                  <th className="text-left py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-500 font-medium">{t.colConcepto}</th>
-                  <th className="text-right py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-500 font-medium tabular-nums">{t.colValor}</th>
-                  <th className="text-left py-1.5 text-xs uppercase tracking-eyebrow text-n-500 font-medium hidden sm:table-cell">{t.colNorma}</th>
+                  <th className="text-left py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-600 font-medium">{t.colConcepto}</th>
+                  <th className="text-right py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-600 font-medium tabular-nums">{t.colValor}</th>
+                  <th className="text-left py-1.5 text-xs uppercase tracking-eyebrow text-n-600 font-medium hidden sm:table-cell">{t.colNorma}</th>
                 </tr>
               </thead>
               <tbody>
@@ -176,7 +176,7 @@ export function CcvFiscalCard({ data, loading, error, t, language = 'es' }: CcvF
                       row.bold && 'font-semibold',
                     )}
                   >
-                    <td className="py-1.5 pr-3 text-xs text-n-500 tabular-nums">{`F${String(idx + 1).padStart(2, '0')}`}</td>
+                    <td className="py-1.5 pr-3 text-xs text-n-600 tabular-nums">{`F${String(idx + 1).padStart(2, '0')}`}</td>
                     <td className={cn('py-1.5 pr-3', row.bold ? 'text-n-1000' : 'text-n-800')}>
                       {row.label}
                     </td>
@@ -220,7 +220,7 @@ export function CcvFiscalCard({ data, loading, error, t, language = 'es' }: CcvF
           {/* Eficiencia fiscal badge */}
           <div className="flex flex-col gap-1 pt-1">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs text-n-500">{t.eficiencia}</span>
+              <span className="text-xs text-n-600">{t.eficiencia}</span>
               <span
                 className={cn(
                   'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium uppercase tracking-label',

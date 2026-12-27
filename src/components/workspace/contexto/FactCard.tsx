@@ -58,7 +58,7 @@ export function FactCard({
           <h3 className="mt-1 text-sm font-semibold text-n-1000 truncate">{fact.title}</h3>
           {summary && <p className="mt-0.5 text-xs text-n-800">{summary}</p>}
           <p className="mt-1 text-xs text-n-700 line-clamp-2">{fact.body}</p>
-          <p className="mt-1.5 text-[10px] font-mono text-n-500">
+          <p className="mt-1.5 text-[10px] font-mono text-n-600">
             {fact.source === 'chat' ? 'chat' : t('manual', 'manual')} · {created}
           </p>
           {isActive && fact.fiscalPeriod && (

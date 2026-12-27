@@ -179,11 +179,11 @@ export function FinancialIntelIntake() {
               <CheckCircle className="w-4 h-4 text-success" />
               <span className="text-sm font-semibold text-success">{extractionState.fileName}</span>
             </div>
-            <p className="text-xs text-success/80">
+            <p className="text-xs text-n-700">
               {c.fieldsDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
             </p>
             {extractionState.extracted.isTrialBalance && (
-              <div className="mt-2 pt-2 border-t border-success/20 text-xs text-success/80 space-y-0.5">
+              <div className="mt-2 pt-2 border-t border-success/20 text-xs text-n-700 space-y-0.5">
                 {extractionState.extracted.accountsDetected && (
                   <p>
                     {c.accountsDetected} {extractionState.extracted.accountsDetected}
@@ -198,12 +198,12 @@ export function FinancialIntelIntake() {
               </div>
             )}
           </div>
-          <button type="button" onClick={resetExtraction} className="text-xs text-n-400 hover:text-n-600 transition-colors">
+          <button type="button" onClick={resetExtraction} className="text-xs text-n-700 hover:text-n-1000 transition-colors">
             {c.uploadAnother}
           </button>
         </div>
       ) : extractionState.status === 'uploading' || extractionState.status === 'extracting' ? (
-        <div className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
+        <div role="status" className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
           <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
             <Upload className="w-6 h-6 text-gold-500 mx-auto" />
           </motion.div>
@@ -215,7 +215,7 @@ export function FinancialIntelIntake() {
           </div>
         </div>
       ) : extractionState.status === 'error' ? (
-        <div className="border border-danger/30 bg-danger/10 rounded-xl p-4">
+        <div role="alert" className="border border-danger/30 bg-danger/10 rounded-xl p-4">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-danger" />
             <span className="text-sm text-danger">{extractionState.error}</span>
@@ -236,7 +236,7 @@ export function FinancialIntelIntake() {
         <button
           type="button"
           onClick={() => { setSkippedUpload(true); setStep(1); }}
-          className="text-xs text-n-400 hover:text-n-600 transition-colors block mx-auto"
+          className="text-xs text-n-700 hover:text-n-1000 transition-colors block mx-auto"
         >
           {c.manualFill}
         </button>
@@ -250,14 +250,14 @@ export function FinancialIntelIntake() {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{t.analysesStepTitle}</h3>
-        <p className="text-xs text-n-500">{t.analysesStepDesc}</p>
+        <p className="text-xs text-n-700">{t.analysesStepDesc}</p>
         {detected > 0 && !skippedUpload && (
           <div className="flex items-center gap-2 mt-1.5 px-3 py-1.5 bg-success/10 border border-success/30 rounded-lg">
             <CheckCircle className="w-3.5 h-3.5 text-success" />
             <span className="text-xs text-success font-medium">
               {c.fieldsAutoDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
             </span>
-            <span className="text-2xs text-success/60 ml-auto flex items-center gap-1">
+            <span className="text-2xs text-n-700 ml-auto flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-success" /> {c.confHighShort}
               <span className="w-1.5 h-1.5 rounded-full bg-warning ml-1" /> {c.confMediumShort}
             </span>
@@ -272,6 +272,7 @@ export function FinancialIntelIntake() {
             <button
               key={analysis.value}
               type="button"
+              aria-pressed={selected}
               onClick={() => toggleAnalysis(analysis.value)}
               className={cn(
                 'relative flex flex-col items-start gap-2 p-4 rounded-lg border-2 text-left transition-all',
@@ -295,7 +296,7 @@ export function FinancialIntelIntake() {
                 <span className="text-sm font-medium text-n-900 block">
                   {t.analyses[analysis.value].label}
                 </span>
-                <p className="text-xs-mono text-n-500 leading-relaxed mt-0.5">
+                <p className="text-xs-mono text-n-700 leading-relaxed mt-0.5">
                   {t.analyses[analysis.value].description}
                 </p>
               </div>
@@ -304,7 +305,7 @@ export function FinancialIntelIntake() {
         })}
       </div>
       {values.analyses.length > 0 && (
-        <p className="text-xs text-gold-500 font-medium">
+        <p className="text-xs text-gold-700 font-medium">
           {/* El plural va como cadena completa, no como sufijo 's': en inglés
               "analysis" → "analyses" cambia la raíz, no sólo la terminación. */}
           {(values.analyses.length === 1 ? t.selectedOne : t.selectedMany).replace(
@@ -325,16 +326,17 @@ export function FinancialIntelIntake() {
     <div className="space-y-5">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{t.detailsTitle}</h3>
-        <p className="text-xs text-n-500">{t.detailsDesc}</p>
+        <p className="text-xs text-n-700">{t.detailsDesc}</p>
       </div>
 
       {/* Periodo */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
+        <label htmlFor="fin-period" className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
           {t.periodLabel} <ConfidenceDot level={extractedConfidence.period} c={c} />{' '}
           <span className="text-danger ml-1">*</span>
         </label>
         <input
+          id="fin-period"
           type="month"
           value={values.period}
           onChange={(e) => updateField('period', e.target.value)}
@@ -344,10 +346,11 @@ export function FinancialIntelIntake() {
 
       {/* Pregunta especifica */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-1.5">
+        <label htmlFor="fin-specific-question" className="block text-xs font-medium text-n-600 mb-1.5">
           {t.questionLabel} <span className="text-n-600 font-normal">{t.questionOptional}</span>
         </label>
         <textarea
+          id="fin-specific-question"
           value={values.specificQuestion ?? ''}
           onChange={(e) => {
             if (e.target.value.length <= 500) {

@@ -170,16 +170,16 @@ export function TaxRefundIntake() {
               <CheckCircle className="w-4 h-4 text-success" />
               <span className="text-sm font-semibold text-success">{extractionState.fileName}</span>
             </div>
-            <p className="text-xs text-success/80">
+            <p className="text-xs text-n-700">
               {c.fieldsDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
             </p>
           </div>
-          <button type="button" onClick={resetExtraction} className="text-xs text-n-400 hover:text-n-600 transition-colors">
+          <button type="button" onClick={resetExtraction} className="text-xs text-n-700 hover:text-n-1000 transition-colors">
             {c.uploadAnother}
           </button>
         </div>
       ) : extractionState.status === 'uploading' || extractionState.status === 'extracting' ? (
-        <div className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
+        <div role="status" className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
           <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
             <Upload className="w-6 h-6 text-gold-500 mx-auto" />
           </motion.div>
@@ -191,7 +191,7 @@ export function TaxRefundIntake() {
           </div>
         </div>
       ) : extractionState.status === 'error' ? (
-        <div className="border border-danger/30 bg-danger/10 rounded-xl p-4">
+        <div role="alert" className="border border-danger/30 bg-danger/10 rounded-xl p-4">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-danger" />
             <span className="text-sm text-danger">{extractionState.error}</span>
@@ -212,7 +212,7 @@ export function TaxRefundIntake() {
         <button
           type="button"
           onClick={() => { setSkippedUpload(true); setStep(1); }}
-          className="text-xs text-n-400 hover:text-n-600 transition-colors block mx-auto"
+          className="text-xs text-n-700 hover:text-n-1000 transition-colors block mx-auto"
         >
           {c.manualFill}
         </button>
@@ -226,14 +226,14 @@ export function TaxRefundIntake() {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{t.typeStepTitle}</h3>
-        <p className="text-xs text-n-500">{t.typeStepDesc}</p>
+        <p className="text-xs text-n-700">{t.typeStepDesc}</p>
         {detected > 0 && !skippedUpload && (
           <div className="flex items-center gap-2 mt-1.5 px-3 py-1.5 bg-success/10 border border-success/30 rounded-lg">
             <CheckCircle className="w-3.5 h-3.5 text-success" />
             <span className="text-xs text-success font-medium">
               {c.fieldsAutoDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
             </span>
-            <span className="text-2xs text-success/60 ml-auto flex items-center gap-1">
+            <span className="text-2xs text-n-700 ml-auto flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-success" /> {c.confHighShort}
               <span className="w-1.5 h-1.5 rounded-full bg-warning ml-1" /> {c.confMediumShort}
             </span>
@@ -248,6 +248,7 @@ export function TaxRefundIntake() {
             <button
               key={tax.value}
               type="button"
+              aria-pressed={selected}
               onClick={() => updateField('taxType', tax.value)}
               className={cn(
                 'w-full flex items-start gap-4 p-5 rounded-lg border-2 text-left transition-all',
@@ -275,7 +276,7 @@ export function TaxRefundIntake() {
                   <span className="text-sm font-semibold text-n-900">{t.taxTypes[tax.value].label}</span>
                   {selected && <ConfidenceDot level={extractedConfidence.taxType} c={c} />}
                 </div>
-                <p className="text-xs text-n-500 mb-1.5">{t.taxTypes[tax.value].description}</p>
+                <p className="text-xs text-n-700 mb-1.5">{t.taxTypes[tax.value].description}</p>
                 <span className="text-2xs font-mono text-n-700 bg-n-100 border border-n-200 px-2 py-0.5 rounded">
                   {t.taxTypes[tax.value].reference}
                 </span>
@@ -293,16 +294,17 @@ export function TaxRefundIntake() {
     <div className="space-y-5">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{t.detailsTitle}</h3>
-        <p className="text-xs text-n-500">{t.detailsDesc}</p>
+        <p className="text-xs text-n-700">{t.detailsDesc}</p>
       </div>
 
       {/* Periodo */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
+        <label htmlFor="refund-period" className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
           {t.periodLabel} <ConfidenceDot level={extractedConfidence.period} c={c} />{' '}
           <span className="text-danger ml-1">*</span>
         </label>
         <input
+          id="refund-period"
           type="month"
           value={values.period}
           onChange={(e) => updateField('period', e.target.value)}
@@ -312,13 +314,14 @@ export function TaxRefundIntake() {
 
       {/* Monto aproximado */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
+        <label htmlFor="refund-approximate-amount" className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
           {t.amountLabel} <ConfidenceDot level={extractedConfidence.approximateAmount} c={c} />{' '}
           <span className="text-n-600 font-normal ml-1">{c.optional}</span>
         </label>
         <div className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-n-500">$</span>
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-n-600">$</span>
           <input
+            id="refund-approximate-amount"
             type="text"
             inputMode="numeric"
             value={displayCOP(values.approximateAmount)}
@@ -331,10 +334,10 @@ export function TaxRefundIntake() {
 
       {/* Ya radicado? */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-2">
+        <span id="refund-already-filed-label" className="block text-xs font-medium text-n-600 mb-2">
           {t.alreadyFiledLabel}
-        </label>
-        <div className="flex gap-3">
+        </span>
+        <div role="group" aria-labelledby="refund-already-filed-label" className="flex gap-3">
           {[
             { value: true, label: t.filedYes },
             { value: false, label: t.filedNo },
@@ -342,6 +345,7 @@ export function TaxRefundIntake() {
             <button
               key={String(opt.value)}
               type="button"
+              aria-pressed={values.alreadyFiled === opt.value}
               onClick={() => updateField('alreadyFiled', opt.value)}
               className={cn(
                 'flex-1 py-2.5 rounded-lg border-2 text-sm font-medium transition-colors',
@@ -359,10 +363,11 @@ export function TaxRefundIntake() {
       {/* Numero de radicado */}
       {values.alreadyFiled && (
         <div>
-          <label className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
+          <label htmlFor="refund-filing-number" className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
             {t.filingNumberLabel} <ConfidenceDot level={extractedConfidence.filingNumber} c={c} />
           </label>
           <input
+            id="refund-filing-number"
             type="text"
             value={values.filingNumber ?? ''}
             onChange={(e) => updateField('filingNumber', e.target.value)}
@@ -380,7 +385,7 @@ export function TaxRefundIntake() {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{c.supportDocsTitle}</h3>
-        <p className="text-xs text-n-500">{t.docsDesc}</p>
+        <p className="text-xs text-n-700">{t.docsDesc}</p>
       </div>
       <FileUploadZone
         onUpload={async (_file: File) => { await new Promise((resolve) => setTimeout(resolve, 800)); }}

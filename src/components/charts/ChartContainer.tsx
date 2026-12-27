@@ -57,7 +57,7 @@ export function ChartContainer({
           )}
         </div>
         {badge && (
-          <div className="shrink-0 font-mono text-xs-mono uppercase tracking-eyebrow text-gold-600">
+          <div className="shrink-0 font-mono text-xs-mono uppercase tracking-eyebrow text-gold-700">
             {badge}
           </div>
         )}
@@ -69,11 +69,11 @@ export function ChartContainer({
         data-testid="chart-canvas-container"
       >
         {loading ? (
-          <div className="absolute inset-0 flex items-center justify-center text-n-500">
+          <div className="absolute inset-0 flex items-center justify-center text-n-600">
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
           </div>
         ) : empty ? (
-          <div className="absolute inset-0 flex items-center justify-center text-sm text-n-500">
+          <div className="absolute inset-0 flex items-center justify-center text-sm text-n-600">
             {emptyLabel ?? 'Sin datos para visualizar'}
           </div>
         ) : (

@@ -101,7 +101,7 @@ export function InsightToast({ insight, onDismiss, onAction }: InsightToastProps
                     type="button"
                     onClick={onDismiss}
                     aria-label={isEs ? 'Cerrar' : 'Dismiss'}
-                    className="text-n-500 hover:text-n-1000 transition-colors"
+                    className="text-n-600 hover:text-n-1000 transition-colors"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -121,7 +121,7 @@ export function InsightToast({ insight, onDismiss, onAction }: InsightToastProps
                   }}
                   className={cn(
                     'inline-flex items-center gap-1 rounded-md px-3 py-1.5',
-                    'bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors',
+                    'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
                     'text-xs font-semibold',
                   )}
                 >

@@ -55,7 +55,7 @@ function regimenLabel(
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between py-1.5 border-b border-n-100 last:border-0">
-      <span className="text-xs text-n-500">{label}</span>
+      <span className="text-xs text-n-600">{label}</span>
       <span className="text-xs font-medium text-n-900 text-right max-w-[60%]">{value}</span>
     </div>
   );
@@ -99,7 +99,7 @@ function PipelineVisualization({ t }: { t: PreviewDict }) {
 
       {/* Arrow down */}
       <div className="flex justify-center">
-        <ArrowRight className="w-4 h-4 text-n-300 rotate-90" />
+        <ArrowRight className="w-4 h-4 text-n-500 rotate-90" aria-hidden="true" />
       </div>
 
       {/* Parallel auditors */}
@@ -118,14 +118,14 @@ function PipelineVisualization({ t }: { t: PreviewDict }) {
 
       {/* Arrow down */}
       <div className="flex justify-center">
-        <ArrowRight className="w-4 h-4 text-n-300 rotate-90" />
+        <ArrowRight className="w-4 h-4 text-n-500 rotate-90" aria-hidden="true" />
       </div>
 
       {/* Meta-auditor */}
       <div className="rounded-lg border-2 border-gold-500 bg-gold-500/10 p-3 text-center">
         <Star className="w-4 h-4 mx-auto mb-1 text-gold-500" />
         <div className="text-xs font-semibold text-n-900">{t.metaAuditorTitle}</div>
-        <div className="text-2xs text-n-500">{t.metaAuditorSub}</div>
+        <div className="text-2xs text-n-600">{t.metaAuditorSub}</div>
       </div>
     </div>
   );
@@ -161,7 +161,7 @@ function ChatTierInfo({ caseType, t }: { caseType: CaseType; t: PreviewDict }) {
           <Cpu className="w-4 h-4 text-gold-500" />
           <span className="text-sm font-semibold text-n-900">{info.tier}</span>
         </div>
-        <p className="text-xs text-n-500">{info.description}</p>
+        <p className="text-xs text-n-700">{info.description}</p>
         <div className="flex flex-wrap gap-1.5 pt-1">
           {tools.map((tool) => (
             <span
@@ -172,7 +172,7 @@ function ChatTierInfo({ caseType, t }: { caseType: CaseType; t: PreviewDict }) {
             </span>
           ))}
         </div>
-        <div className="flex items-center gap-1.5 pt-1 text-xs text-n-500">
+        <div className="flex items-center gap-1.5 pt-1 text-xs text-n-600">
           <Clock className="w-3.5 h-3.5" />
           {t.estimatedTime.replace('{t}', info.time)}
         </div>
@@ -201,7 +201,7 @@ export function IntakePreview({ caseType, data }: IntakePreviewProps) {
       {/* Header */}
       <div className="rounded-lg border border-n-200 bg-n-50 p-4">
         <h3 className="text-base font-semibold text-n-900 mb-1">{t.caseLabels[caseType]}</h3>
-        <p className="text-xs text-n-500">{t.reviewHint}</p>
+        <p className="text-xs text-n-700">{t.reviewHint}</p>
       </div>
 
       {/* Case-specific summary */}
@@ -319,9 +319,9 @@ export function IntakePreview({ caseType, data }: IntakePreviewProps) {
             {Object.entries((data as Partial<NiifReportIntake>).outputOptions ?? {}).map(([key, enabled]) => (
               <div key={key} className="flex items-center gap-1.5">
                 <CheckCircle
-                  className={cn('w-3.5 h-3.5 shrink-0', enabled ? 'text-success' : 'text-n-300')}
+                  className={cn('w-3.5 h-3.5 shrink-0', enabled ? 'text-success' : 'text-n-500')}
                 />
-                <span className={cn('text-xs', enabled ? 'text-n-900' : 'text-n-500 line-through')}>
+                <span className={cn('text-xs', enabled ? 'text-n-900' : 'text-n-600 line-through')}>
                   {outputLabels[key as keyof NiifOutputOptions] ?? key}
                 </span>
               </div>
@@ -356,7 +356,7 @@ export function IntakePreview({ caseType, data }: IntakePreviewProps) {
       {/* PII Notice */}
       <div className="flex items-start gap-2 rounded-lg bg-n-100 p-3">
         <Lock className="w-3.5 h-3.5 text-n-500 mt-0.5 shrink-0" />
-        <p className="text-xs-mono text-n-500 leading-relaxed">{t.piiNotice}</p>
+        <p className="text-xs-mono text-n-700 leading-relaxed">{t.piiNotice}</p>
       </div>
     </div>
   );

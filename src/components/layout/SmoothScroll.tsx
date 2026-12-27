@@ -1,7 +1,7 @@
 'use client';
 
 import { ReactLenis } from 'lenis/react';
-import { useReducedMotion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { ReactNode } from 'react';
 
 export default function SmoothScroll({ children }: { children: ReactNode }) {

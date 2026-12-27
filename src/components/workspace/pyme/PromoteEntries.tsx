@@ -14,7 +14,9 @@
  *   - taxEngineAvailable: si true, muestra el toggle del motor de impuestos.
  */
 
-import { useCallback, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import {
   ArrowUpFromLine,
   CheckCircle,
@@ -162,8 +164,12 @@ export function PromoteEntries({
     }
   }, [selectedEntries, periodId, applyTax, tt, onSuccess]);
 
-  // No render si no hay entries seleccionados.
-  if (count === 0) return null;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, open, handleClose);
+
+  // Sin selección no hay botón, pero el diálogo abierto se queda: al promover,
+  // la lista limpia la selección y el usuario aún debe leer el resultado.
+  if (count === 0 && !open) return null;
 
   return (
     <>
@@ -171,6 +177,7 @@ export function PromoteEntries({
       <button
         type="button"
         onClick={handleOpen}
+        disabled={count === 0}
         className={cn(
           'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors',
           'bg-area-escudo text-white hover:bg-area-escudo/90',
@@ -186,6 +193,7 @@ export function PromoteEntries({
       {/* Modal backdrop */}
       {open && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="promote-dialog-title"
@@ -220,7 +228,7 @@ export function PromoteEntries({
               <button
                 type="button"
                 onClick={handleClose}
-                className="text-n-700 hover:text-n-1000 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-sm"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-n-700 hover:text-n-1000 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-sm"
                 aria-label={tt.cancel}
               >
                 <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -272,7 +280,7 @@ export function PromoteEntries({
                             {e.pucHint ? (
                               <span className="inline-flex items-center gap-1">
                                 <span className="font-mono">{e.pucHint}</span>
-                                <span className="text-n-500">·</span>
+                                <span className="text-n-600">·</span>
                                 <span className="text-n-600">{e.category ?? '—'}</span>
                               </span>
                             ) : (
@@ -307,7 +315,7 @@ export function PromoteEntries({
               {/* Estado success */}
               {status === 'success' && result && (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-3 p-4 rounded-xl bg-success/10 border border-success/20">
+                  <div role="status" className="flex items-center gap-3 p-4 rounded-xl bg-success/10 border border-success/20">
                     <CheckCircle className="h-5 w-5 text-success shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <div>
                       <p className="text-sm font-medium text-n-1000">{tt.success_title}</p>
@@ -328,7 +336,7 @@ export function PromoteEntries({
                         </p>
                         <ul className="mt-2 space-y-0.5">
                           {result.skipped!.map((s) => (
-                            <li key={s.pymeEntryId} className="text-xs text-n-500 font-mono">
+                            <li key={s.pymeEntryId} className="text-xs text-n-600 font-mono">
                               {s.pymeEntryId.slice(0, 8)}… — {s.reason}
                             </li>
                           ))}
@@ -339,20 +347,20 @@ export function PromoteEntries({
 
                   {/* Link a asientos */}
                   {(result.journalEntryIds?.length ?? 0) > 0 && (
-                    <a
+                    <Link
                       href="/workspace/contabilidad/asientos"
                       className="inline-flex items-center gap-2 text-sm font-medium text-area-escudo hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-sm"
                     >
                       {tt.view_entries}
                       <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    </a>
+                    </Link>
                   )}
                 </div>
               )}
 
               {/* Estado error */}
               {status === 'error' && result && (
-                <div className="p-4 rounded-xl bg-area-escudo/10 border border-area-escudo/20">
+                <div role="alert" className="p-4 rounded-xl bg-area-escudo/10 border border-area-escudo/20">
                   <p className="text-sm font-medium text-area-escudo">
                     {result.message ?? tt.error_generic}
                   </p>

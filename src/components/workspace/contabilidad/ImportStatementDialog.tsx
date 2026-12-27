@@ -9,7 +9,7 @@
 // Estados: idle → loading → success | error
 // ---------------------------------------------------------------------------
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   X,
   FileText,
@@ -19,6 +19,7 @@ import {
   Loader2,
   RefreshCw,
 } from 'lucide-react';
+import { trapTabKey } from '@/hooks/useFocusTrap';
 import { cn } from '@/lib/utils';
 import type { BankAccountRow } from '@/lib/accounting/banking/types';
 
@@ -84,6 +85,14 @@ export function ImportStatementDialog({
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  function handleRetry() {
+    setState('idle');
+    setErrorMsg(null);
+    setResult(null);
+    setFile(null);
+  }
 
   // Abrir/cerrar el <dialog> nativo en sync con la prop `open`
   useEffect(() => {
@@ -91,15 +100,18 @@ export function ImportStatementDialog({
     if (!el) return;
     if (open) {
       if (!el.open) el.showModal();
-    } else {
-      if (el.open) el.close();
-      // Reset state al cerrar
-      setFile(null);
-      setState('idle');
-      setResult(null);
-      setErrorMsg(null);
+    } else if (el.open) {
+      el.close();
     }
   }, [open]);
+
+  // Al cerrar se descarta el archivo y el resultado, para que la próxima
+  // apertura empiece limpia.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) handleRetry();
+  }
 
   // Cierre con Escape nativo — sincronizar estado
   useEffect(() => {
@@ -185,13 +197,6 @@ export function ImportStatementDialog({
     }
   }
 
-  function handleRetry() {
-    setState('idle');
-    setErrorMsg(null);
-    setResult(null);
-    setFile(null);
-  }
-
   function handleSuccessClose() {
     if (result) onImported(result);
     else onClose();
@@ -202,27 +207,32 @@ export function ImportStatementDialog({
   return (
     <dialog
       ref={dialogRef}
+      aria-labelledby={titleId}
+      data-lenis-prevent
+      onKeyDown={(e) => {
+        if (e.key === 'Tab') trapTabKey(e, e.currentTarget);
+      }}
       className={cn(
         'fixed inset-0 m-auto w-full max-w-md rounded-xl',
-        'border border-zinc-700 bg-zinc-900 p-0 shadow-2xl',
+        'border border-n-300 bg-n-0 p-0 shadow-2xl',
         'backdrop:bg-black/70 backdrop:backdrop-blur-sm',
         'open:flex open:flex-col',
       )}
       style={{ maxHeight: '90vh' }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4 shrink-0">
+      <div className="flex items-center justify-between border-b border-n-200 px-6 py-4 shrink-0">
         <div>
-          <p className="text-xs font-mono uppercase tracking-widest text-zinc-500">
+          <p className="text-xs font-mono uppercase tracking-widest text-n-700">
             Conciliación bancaria
           </p>
-          <h2 className="mt-0.5 text-base font-semibold text-zinc-100">
+          <h2 id={titleId} className="mt-0.5 text-base font-semibold text-n-1000">
             Importar extracto bancario
           </h2>
         </div>
         <button
           onClick={onClose}
-          className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 transition"
+          className="rounded-lg p-1.5 text-n-700 hover:bg-n-100 hover:text-n-1000 transition"
           aria-label="Cerrar"
         >
           <X className="h-4 w-4" />
@@ -230,12 +240,12 @@ export function ImportStatementDialog({
       </div>
 
       {/* Cuenta destino */}
-      <div className="border-b border-zinc-800/60 bg-zinc-900/80 px-6 py-3 shrink-0">
-        <p className="text-xs text-zinc-500">
+      <div className="border-b border-n-200 bg-n-50 px-6 py-3 shrink-0">
+        <p className="text-xs text-n-700">
           Cuenta:{' '}
-          <span className="text-zinc-300 font-medium">{bankAccount.bankName}</span>
+          <span className="text-n-800 font-medium">{bankAccount.bankName}</span>
           {' · '}
-          <span className="font-mono text-zinc-400">{bankAccount.accountNumber}</span>
+          <span className="font-mono text-n-700">{bankAccount.accountNumber}</span>
         </p>
       </div>
 
@@ -245,55 +255,57 @@ export function ImportStatementDialog({
         {(state === 'idle' || state === 'error') && (
           <>
             {/* Drop zone */}
-            <div
+            <button
+              type="button"
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
               className={cn(
-                'cursor-pointer rounded-xl border-2 border-dashed px-6 py-10 text-center transition select-none',
+                'block w-full cursor-pointer rounded-xl border-2 border-dashed px-6 py-10 text-center transition select-none',
                 dragging
-                  ? 'border-amber-500/60 bg-amber-500/5'
-                  : 'border-zinc-700 hover:border-zinc-600 hover:bg-zinc-800/30',
+                  ? 'border-gold-500/60 bg-gold-500/5'
+                  : 'border-n-300 hover:border-n-400 hover:bg-n-100',
               )}
             >
               <Upload
                 className={cn(
                   'mx-auto h-8 w-8 mb-3',
-                  dragging ? 'text-amber-400' : 'text-zinc-600',
+                  dragging ? 'text-gold-700' : 'text-n-600',
                 )}
                 aria-hidden="true"
               />
-              <p className="text-sm text-zinc-400">
+              <span className="block text-sm text-n-700">
                 Arrastra el CSV aquí o{' '}
-                <span className="text-amber-400 underline underline-offset-2">
+                <span className="text-gold-700 underline underline-offset-2">
                   selecciona un archivo
                 </span>
-              </p>
-              <p className="mt-1 text-xs text-zinc-600">Solo archivos .csv</p>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".csv"
-                className="hidden"
-                onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
-              />
-            </div>
+              </span>
+              <span className="mt-1 block text-xs text-n-600">Solo archivos .csv</span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv"
+              aria-label="Extracto bancario en CSV"
+              className="hidden"
+              onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
+            />
 
             {/* Archivo seleccionado */}
             {file && state === 'idle' && (
-              <div className="mt-4 flex items-center gap-3 rounded-lg border border-zinc-700 bg-zinc-800/50 px-4 py-3">
-                <FileText className="h-5 w-5 text-amber-400 shrink-0" aria-hidden="true" />
+              <div className="mt-4 flex items-center gap-3 rounded-lg border border-n-300 bg-n-50 px-4 py-3">
+                <FileText className="h-5 w-5 text-gold-700 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-zinc-200 truncate">{file.name}</p>
-                  <p className="text-xs text-zinc-500">{formatBytes(file.size)}</p>
+                  <p className="text-sm font-medium text-n-1000 truncate">{file.name}</p>
+                  <p className="text-xs text-n-700">{formatBytes(file.size)}</p>
                 </div>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     setFile(null);
                   }}
-                  className="text-zinc-600 hover:text-zinc-400 transition"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-n-600 hover:text-n-1000 transition"
                   aria-label="Quitar archivo"
                 >
                   <X className="h-4 w-4" />
@@ -303,7 +315,7 @@ export function ImportStatementDialog({
 
             {/* Error message */}
             {errorMsg && (
-              <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-800/40 bg-red-950/20 px-3 py-2.5 text-xs text-red-400">
+              <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs text-danger">
                 <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
@@ -313,32 +325,32 @@ export function ImportStatementDialog({
 
         {/* ── Estado: loading ── */}
         {state === 'loading' && (
-          <div className="flex flex-col items-center justify-center py-12 gap-4">
-            <Loader2 className="h-8 w-8 animate-spin text-amber-400" aria-hidden="true" />
-            <p className="text-sm text-zinc-400">
+          <div role="status" className="flex flex-col items-center justify-center py-12 gap-4">
+            <Loader2 className="h-8 w-8 animate-spin text-gold-700" aria-hidden="true" />
+            <p className="text-sm text-n-700">
               Importando extracto, por favor espera…
             </p>
             {file && (
-              <p className="text-xs text-zinc-600 font-mono">{file.name}</p>
+              <p className="text-xs text-n-600 font-mono">{file.name}</p>
             )}
           </div>
         )}
 
         {/* ── Estado: success ── */}
         {state === 'success' && result && (
-          <div className="flex flex-col items-center text-center py-8 gap-4">
-            <CheckCircle2 className="h-10 w-10 text-emerald-400" aria-hidden="true" />
+          <div role="status" className="flex flex-col items-center text-center py-8 gap-4">
+            <CheckCircle2 className="h-10 w-10 text-success" aria-hidden="true" />
             <div>
-              <p className="text-base font-semibold text-zinc-100">
+              <p className="text-base font-semibold text-n-1000">
                 Extracto importado exitosamente
               </p>
-              <p className="mt-1 text-sm text-zinc-400">
-                <span className="font-medium text-zinc-200">{result.transactionCount}</span>{' '}
+              <p className="mt-1 text-sm text-n-700">
+                <span className="font-medium text-n-1000">{result.transactionCount}</span>{' '}
                 transacciones importadas
                 {result.duplicatesSkipped > 0 && (
                   <>
                     ,{' '}
-                    <span className="font-medium text-zinc-400">
+                    <span className="font-medium text-n-700">
                       {result.duplicatesSkipped}
                     </span>{' '}
                     duplicadas omitidas
@@ -346,19 +358,19 @@ export function ImportStatementDialog({
                 )}
                 .
               </p>
-              <p className="mt-2 text-xs text-zinc-600 font-mono">{result.filename}</p>
+              <p className="mt-2 text-xs text-n-600 font-mono">{result.filename}</p>
             </div>
           </div>
         )}
       </div>
 
       {/* Footer acciones */}
-      <div className="border-t border-zinc-800 px-6 py-4 flex justify-end gap-3 shrink-0">
+      <div className="border-t border-n-200 px-6 py-4 flex justify-end gap-3 shrink-0">
         {state === 'idle' && (
           <>
             <button
               onClick={onClose}
-              className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-800 transition"
+              className="rounded-lg border border-n-300 px-4 py-2 text-sm text-n-700 hover:bg-n-100 transition"
             >
               Cancelar
             </button>
@@ -367,7 +379,7 @@ export function ImportStatementDialog({
               disabled={!file}
               className={cn(
                 'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition',
-                'bg-amber-500 text-zinc-900 hover:bg-amber-400',
+                'bg-gold-500 text-black hover:bg-gold-600',
                 'disabled:opacity-40 disabled:cursor-not-allowed',
               )}
             >
@@ -381,13 +393,13 @@ export function ImportStatementDialog({
           <>
             <button
               onClick={onClose}
-              className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-800 transition"
+              className="rounded-lg border border-n-300 px-4 py-2 text-sm text-n-700 hover:bg-n-100 transition"
             >
               Cancelar
             </button>
             <button
               onClick={handleRetry}
-              className="inline-flex items-center gap-2 rounded-lg bg-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-600 transition"
+              className="inline-flex items-center gap-2 rounded-lg bg-n-100 px-4 py-2 text-sm font-medium text-n-1000 hover:bg-n-200 transition"
             >
               <RefreshCw className="h-4 w-4" />
               Reintentar
@@ -398,7 +410,7 @@ export function ImportStatementDialog({
         {state === 'success' && (
           <button
             onClick={handleSuccessClose}
-            className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-amber-400 transition"
+            className="inline-flex items-center gap-2 rounded-lg bg-gold-500 px-4 py-2 text-sm font-medium text-black hover:bg-gold-600 transition"
           >
             <CheckCircle2 className="h-4 w-4" />
             Cerrar y reconciliar
@@ -408,7 +420,7 @@ export function ImportStatementDialog({
         {state === 'loading' && (
           <button
             disabled
-            className="inline-flex items-center gap-2 rounded-lg bg-amber-500/40 px-4 py-2 text-sm font-medium text-zinc-600 cursor-not-allowed"
+            className="inline-flex items-center gap-2 rounded-lg bg-n-200 px-4 py-2 text-sm font-medium text-n-700 cursor-not-allowed"
           >
             <Loader2 className="h-4 w-4 animate-spin" />
             Importando…

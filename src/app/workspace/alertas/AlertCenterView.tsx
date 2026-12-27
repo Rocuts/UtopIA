@@ -79,7 +79,7 @@ export function AlertCenterView({ status, alerts, filter, onFilter }: AlertCente
             >
               <BellRing size={16} aria-hidden="true" />
             </span>
-            <span className="text-sm font-bold" style={{ color: '#8C6830' }}>
+            <span className="text-sm font-bold text-gold-700">
               {ac.eyebrow}
             </span>
           </div>

@@ -23,6 +23,7 @@ import { getTokens } from '@/lib/charts/echarts-theme';
 import { useChartTheme } from '@/lib/charts/use-theme';
 import { formatBigCop, formatCop } from '@/lib/charts/format';
 import { ChartContainer } from './ChartContainer';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 export interface PnLWaterfallData {
   /** Ingresos operacionales netos (41 − 4175) cuando viene `otrosIngresos`. */
@@ -205,6 +206,7 @@ export function PnLWaterfall({
         notMerge
         lazyUpdate
         opts={{ renderer: 'canvas' }}
+        {...CHART_IMAGE}
         aria-label="Cascada de utilidad P&L"
         data-testid="chart-waterfall"
       />

@@ -123,7 +123,7 @@ export function DocumentPreview({
             {textPreview && status === 'ready' && (
               <button
                 onClick={() => setExpanded(!expanded)}
-                className="p-1.5 rounded-sm text-n-400 hover:text-n-900 hover:bg-n-50 transition-colors"
+                className="p-1.5 rounded-sm text-n-700 hover:text-n-1000 hover:bg-n-50 transition-colors"
                 aria-label={expanded ? 'Collapse preview' : 'Expand preview'}
               >
                 {expanded ? (

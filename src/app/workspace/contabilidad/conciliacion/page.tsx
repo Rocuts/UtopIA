@@ -29,7 +29,7 @@ export default function ConciliacionPage() {
         {ac.backToOverview}
       </Link>
       <header className="mb-8">
-        <p className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-gold-600 font-medium">
+        <p className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-gold-700 font-medium">
           <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
           {ac.title}
         </p>

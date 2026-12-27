@@ -590,7 +590,7 @@ export function JournalEntryForm({
                       disabled={lines.length <= 2}
                       aria-label={ac.removeLine}
                       className={cn(
-                        'p-1.5 rounded text-n-500 hover:text-danger hover:bg-danger/8',
+                        'p-1.5 rounded text-n-600 hover:text-danger hover:bg-danger/8',
                         'focus:outline-none focus-visible:ring-2 focus-visible:ring-danger',
                         'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent',
                         'disabled:hover:text-n-500',
@@ -610,7 +610,7 @@ export function JournalEntryForm({
                     onClick={addLine}
                     className={cn(
                       'inline-flex items-center gap-1.5 px-2 py-1 rounded',
-                      'text-xs font-medium text-gold-600 hover:bg-gold-500/8',
+                      'text-xs font-medium text-gold-700 hover:bg-gold-500/8',
                       'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
                     )}
                   >
@@ -678,7 +678,7 @@ export function JournalEntryForm({
               {ac.unbalanced}: {formatCOP(totals.diff)}
             </span>
           ) : (
-            <span className="text-xs-mono uppercase tracking-eyebrow text-n-500 font-medium">
+            <span className="text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium">
               {language === 'es'
                 ? 'Ingrese al menos dos líneas'
                 : 'Enter at least two lines'}
@@ -711,7 +711,7 @@ export function JournalEntryForm({
             disabled={submitting !== null || !validation.ok || amountIssues.length > 0}
             className={cn(
               'inline-flex items-center gap-1.5 px-4 py-2 rounded-md',
-              'bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors',
+              'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
               'focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
               'disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-gold-500/30',

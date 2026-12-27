@@ -92,7 +92,7 @@ export function ContingencyReserveCard({
         <div className="flex flex-col gap-2">
           {/* Utilidad neta row */}
           <div className={cn('flex items-center justify-between text-xs gap-2 py-1.5 px-2.5 rounded-md', 'bg-[rgb(34_197_94_/_0.07)] ring-1 ring-[rgb(34_197_94_/_0.2)]')}>
-            <span className="text-n-500">
+            <span className="text-n-600">
               {language === 'es' ? 'Utilidad neta base' : 'Net income base'}
             </span>
             <span className="font-medium text-n-800 dark:text-n-700 num">
@@ -101,7 +101,7 @@ export function ContingencyReserveCard({
           </div>
 
           {/* Suggested account */}
-          <div className="text-xs text-n-500 leading-relaxed">
+          <div className="text-xs text-n-600 leading-relaxed">
             <span className="font-medium text-n-700 dark:text-n-600">
               {language === 'es' ? 'Cuenta sugerida: ' : 'Suggested account: '}
             </span>

@@ -19,6 +19,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import {
   ArrowRight,
   BookOpen,
@@ -43,42 +45,26 @@ interface CreateBookResponse {
   error?: string;
 }
 
+async function fetchBooks(signal: AbortSignal): Promise<PymeBook[]> {
+  const res = await fetch('/api/pyme/books', { method: 'GET', signal });
+  const json = (await res.json()) as BooksResponse;
+  if (!res.ok || !json.ok || !json.books) throw new Error(json.error ?? 'load_failed');
+  return json.books;
+}
+
 export function PymeBooksClassic() {
   const { t, language } = useLanguage();
   const tt = t.pyme.landing;
-  const [books, setBooks] = useState<PymeBook[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [errored, setErrored] = useState(false);
+  const { data: books, loading, error, reload, setData } = useAsyncResource(fetchBooks);
+  const errored = error !== null;
   const [showCreate, setShowCreate] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setErrored(false);
-    try {
-      const res = await fetch('/api/pyme/books', { method: 'GET' });
-      const json = (await res.json()) as BooksResponse;
-      if (!res.ok || !json.ok || !json.books) {
-        throw new Error(json.error ?? 'load_failed');
-      }
-      setBooks(json.books);
-    } catch {
-      setErrored(true);
-      setBooks(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const handleCreated = useCallback(
     (created: PymeBook) => {
-      setBooks((prev) => (prev ? [created, ...prev] : [created]));
+      setData((prev) => (prev ? [created, ...prev] : [created]));
       setShowCreate(false);
     },
-    [],
+    [setData],
   );
 
   return (
@@ -118,7 +104,7 @@ export function PymeBooksClassic() {
       {loading && <BooksSkeleton />}
 
       {!loading && errored && (
-        <ErrorState message={tt.error} retryLabel={tt.retry} onRetry={load} />
+        <ErrorState message={tt.error} retryLabel={tt.retry} onRetry={() => void reload()} />
       )}
 
       {!loading && !errored && books && books.length === 0 && (
@@ -183,7 +169,7 @@ function BookCard({
         <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-n-100 text-acento-vino">
           <BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <span className="text-xs font-mono uppercase tracking-wide text-n-500">
+        <span className="text-xs font-mono uppercase tracking-wide text-n-600">
           {book.currency}
         </span>
       </div>
@@ -193,7 +179,7 @@ function BookCard({
       </h3>
 
       {dateStr && (
-        <p className="text-xs text-n-500 mb-4">
+        <p className="text-xs text-n-600 mb-4">
           {createdLabel} {dateStr}
         </p>
       )}
@@ -319,10 +305,6 @@ function CreateBookDialog({
   const currencyId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
@@ -349,17 +331,19 @@ function CreateBookDialog({
     [name, currency, submitting, onCreated],
   );
 
-  // Close on Esc
+  // Foco atrapado, restaurado al cerrar, y Escape (salvo mientras guarda).
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, true, () => {
+    if (!submitting) onClose();
+  });
+  // Después de la trampa, que recuerda a quién devolver el foco.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, submitting]);
+    inputRef.current?.focus();
+  }, []);
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby={`${nameId}-title`}

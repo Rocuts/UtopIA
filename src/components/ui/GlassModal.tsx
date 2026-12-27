@@ -1,7 +1,10 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useLanguage } from '@/context/LanguageContext';
+import { focusableElements, trapTabKey } from '@/hooks/useFocusTrap';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { X } from 'lucide-react';
 import {
   useCallback,
@@ -42,8 +45,8 @@ export interface GlassModalProps {
   className?: string;
   panelClassName?: string;
   /**
-   * Optional explicit aria-label, used when `title` is not provided or is
-   * not a plain string.
+   * Optional explicit aria-label. Needed only when there is no `title`: any
+   * title, string or JSX, already names the dialog.
    */
   ariaLabel?: string;
 }
@@ -55,9 +58,6 @@ const SIZE_CLASSES: Record<GlassModalSize, string> = {
   xl: 'max-w-4xl',
   full: 'max-w-[min(96vw,1200px)]',
 };
-
-const FOCUSABLE_SELECTORS =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function GlassModal({
   open,
@@ -73,6 +73,7 @@ export function GlassModal({
   panelClassName,
   ariaLabel,
 }: GlassModalProps) {
+  const { language } = useLanguage();
   const shouldReduce = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
@@ -101,8 +102,9 @@ export function GlassModal({
     const raf = requestAnimationFrame(() => {
       const panel = panelRef.current;
       if (!panel) return;
-      const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS);
-      const first = focusables[0] ?? panel;
+      // Un `autoFocus` del contenido manda sobre el primer control.
+      if (panel.contains(document.activeElement)) return;
+      const first = focusableElements(panel)[0] ?? panel;
       first.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
@@ -118,28 +120,7 @@ export function GlassModal({
 
       if (event.key !== 'Tab') return;
 
-      const panel = panelRef.current;
-      if (!panel) return;
-      const focusables = Array.from(
-        panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS),
-      ).filter((el) => !el.hasAttribute('aria-hidden'));
-      if (focusables.length === 0) {
-        event.preventDefault();
-        panel.focus();
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      if (panelRef.current) trapTabKey(event, panelRef.current);
     },
     [onClose],
   );
@@ -154,11 +135,7 @@ export function GlassModal({
     [dismissOnBackdrop, onClose],
   );
 
-  const hasStringTitle = typeof title === 'string';
-  // Only associate aria-labelledby when the title actually renders with the id.
-  // Non-string titles render without an id, so labelledBy must stay undefined
-  // and the caller should pass `ariaLabel` instead.
-  const labelledBy = hasStringTitle ? titleId : undefined;
+  const labelledBy = title ? titleId : undefined;
   const describedBy = description ? descId : undefined;
 
   const backdropMotion = shouldReduce
@@ -216,19 +193,19 @@ export function GlassModal({
               <div className="shrink-0 flex items-start justify-between gap-4 px-6 pt-6 pb-4">
                 <div className="flex-1 min-w-0">
                   {title && (
-                    <div
-                      id={hasStringTitle ? titleId : undefined}
+                    <h2
+                      id={titleId}
                       className={cn(
                         'font-serif-elite text-2xl leading-tight font-normal text-n-1000',
                       )}
                     >
                       {title}
-                    </div>
+                    </h2>
                   )}
                   {description && (
                     <p
                       id={descId}
-                      className="mt-1.5 text-sm text-n-500 leading-relaxed"
+                      className="mt-1.5 text-sm text-n-700 leading-relaxed"
                     >
                       {description}
                     </p>
@@ -238,7 +215,7 @@ export function GlassModal({
                   <button
                     type="button"
                     onClick={onClose}
-                    aria-label="Cerrar"
+                    aria-label={language === 'es' ? 'Cerrar' : 'Close'}
                     className={cn(
                       'shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-md',
                       'text-n-700 hover:text-n-1000',

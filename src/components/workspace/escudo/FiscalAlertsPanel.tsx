@@ -102,7 +102,7 @@ export function FiscalAlertsPanel({ alertas, language }: FiscalAlertsPanelProps)
       className="flex flex-col gap-3"
     >
       <div className="flex items-center gap-2">
-        <span className="uppercase tracking-eyebrow text-xs font-medium text-n-500">
+        <span className="uppercase tracking-eyebrow text-xs font-medium text-n-600">
           {language === 'es' ? 'Alertas fiscales' : 'Fiscal alerts'}
         </span>
         <span className="inline-flex items-center justify-center h-4 min-w-[16px] px-1 rounded-full bg-[rgb(168_56_56_/_0.18)] text-area-escudo text-[10px] font-bold">
@@ -173,7 +173,7 @@ function AlertCard({ alerta, language, isResolving, onResolve }: AlertCardProps)
               >
                 {badgeText}
               </span>
-              <span className="text-xs font-mono text-n-500">{alerta.codigo}</span>
+              <span className="text-xs font-mono text-n-600">{alerta.codigo}</span>
             </div>
 
             {/* Botón resolver */}
@@ -223,7 +223,7 @@ function AlertCard({ alerta, language, isResolving, onResolve }: AlertCardProps)
 
       {/* Footer — norma citada */}
       <div className="border-t border-n-200 pt-2 flex items-center gap-2">
-        <span className="text-xs text-n-500">
+        <span className="text-xs text-n-600">
           {language === 'es' ? 'Norma:' : 'Rule:'}
         </span>
         <span className="text-xs font-mono font-medium text-n-700">

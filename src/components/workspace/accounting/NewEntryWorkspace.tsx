@@ -66,7 +66,7 @@ export function NewEntryWorkspace() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="font-mono text-xs-mono uppercase tracking-eyebrow text-gold-600 font-medium">
+        <p className="font-mono text-xs-mono uppercase tracking-eyebrow text-gold-700 font-medium">
           {ac.title}
         </p>
         <h1 className="mt-1 font-serif-elite text-3xl text-n-1000 tracking-tight">
@@ -79,7 +79,7 @@ export function NewEntryWorkspace() {
         <div
           role="status"
           aria-busy="true"
-          className="flex items-center gap-2 px-4 py-12 text-n-500 justify-center"
+          className="flex items-center gap-2 px-4 py-12 text-n-600 justify-center"
         >
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           <span className="text-sm">{ac.loading}</span>

@@ -76,7 +76,7 @@ export interface AccountAutocompleteProps {
 const TYPE_BADGE: Record<AccountType, string> = {
   asset: 'bg-success/10 text-success border-success/30',
   liability: 'bg-danger/10 text-danger border-danger/30',
-  equity: 'bg-gold-500/10 text-gold-600 border-gold-500/30',
+  equity: 'bg-gold-500/10 text-gold-700 border-gold-500/30',
   revenue: 'bg-success/10 text-success border-success/30',
   expense: 'bg-warning/10 text-warning border-warning/30',
   contra: 'bg-n-100 text-n-700 border-n-300',
@@ -95,27 +95,32 @@ export function AccountAutocomplete({
   size = 'md',
 }: AccountAutocompleteProps) {
   const listboxId = useId();
+  const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const requestSeqRef = useRef(0);
 
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  // Texto tecleado con la lista abierta; `null` = mostrar la cuenta elegida.
+  const [draft, setDraft] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<AccountSuggestion[]>([]);
   const [highlight, setHighlight] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  // Sync the visible input with the controlled `value`. While the listbox is
-  // open we let the user edit freely (their typed query); once they pick or
-  // close, we re-snap the input to the chosen account's display string.
+  // The visible text derives from the controlled `value` unless the user is
+  // typing. Closing or picking discards the draft, which re-snaps the input to
+  // the chosen account's display string.
   const valueLabel = useMemo(
     () => (value ? `${value.code} — ${value.name}` : ''),
     [value],
   );
 
-  useEffect(() => {
-    if (!open) setQuery(valueLabel);
-  }, [open, valueLabel]);
+  const query = draft ?? valueLabel;
+
+  const closeList = useCallback(() => {
+    setOpen(false);
+    setDraft(null);
+  }, []);
 
   // ─── Fetch ────────────────────────────────────────────────────────────────
   const fetchSuggestions = useCallback(async (q: string) => {
@@ -165,26 +170,25 @@ export function AccountAutocomplete({
     if (!open) return;
     function onDoc(e: MouseEvent) {
       const w = wrapperRef.current;
-      if (w && !w.contains(e.target as Node)) setOpen(false);
+      if (w && !w.contains(e.target as Node)) closeList();
     }
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
-  }, [open]);
+  }, [open, closeList]);
 
   // ─── Handlers ────────────────────────────────────────────────────────────
   const handleSelect = useCallback(
     (acc: AccountSuggestion) => {
       onSelect(acc);
-      setQuery(`${acc.code} — ${acc.name}`);
-      setOpen(false);
+      closeList();
       inputRef.current?.blur();
     },
-    [onSelect],
+    [onSelect, closeList],
   );
 
   const handleClear = useCallback(() => {
     onSelect(null);
-    setQuery('');
+    setDraft(null);
     inputRef.current?.focus();
   }, [onSelect]);
 
@@ -208,10 +212,13 @@ export function AccountAutocomplete({
         const acc = suggestions[highlight];
         if (acc) handleSelect(acc);
       } else if (e.key === 'Escape') {
-        setOpen(false);
+        // Cierra sólo la lista: sin esto, el Escape cerraría también el modal
+        // o formulario que contiene el campo.
+        e.stopPropagation();
+        closeList();
       }
     },
-    [open, suggestions, highlight, handleSelect],
+    [open, suggestions, highlight, handleSelect, closeList],
   );
 
   const inputHeight = size === 'sm' ? 'h-8 text-xs px-2' : 'h-9 text-sm px-3';
@@ -219,7 +226,10 @@ export function AccountAutocomplete({
   return (
     <div ref={wrapperRef} className={cn('relative w-full', className)}>
       {label && (
-        <label className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1">
+        <label
+          htmlFor={inputId}
+          className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1"
+        >
           {label}
         </label>
       )}
@@ -237,6 +247,8 @@ export function AccountAutocomplete({
         />
         <input
           ref={inputRef}
+          id={inputId}
+          aria-label={label ? undefined : (placeholder ?? 'Cuenta contable')}
           type="text"
           role="combobox"
           aria-autocomplete="list"
@@ -252,7 +264,7 @@ export function AccountAutocomplete({
           disabled={disabled}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
-            setQuery(e.target.value);
+            setDraft(e.target.value);
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
@@ -268,7 +280,7 @@ export function AccountAutocomplete({
             type="button"
             onClick={handleClear}
             className={cn(
-              'p-1 rounded text-n-500 hover:text-n-1000 hover:bg-gold-500/8',
+              'p-1 rounded text-n-600 hover:text-n-1000 hover:bg-gold-500/8',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
             )}
             aria-label="Limpiar selección"
@@ -280,12 +292,16 @@ export function AccountAutocomplete({
           type="button"
           onClick={() => {
             if (disabled) return;
-            setOpen((o) => !o);
-            if (!open) inputRef.current?.focus();
+            if (open) {
+              closeList();
+            } else {
+              setOpen(true);
+              inputRef.current?.focus();
+            }
           }}
           disabled={disabled}
           className={cn(
-            'p-1 mr-1 rounded text-n-500 hover:text-n-1000 hover:bg-gold-500/8',
+            'p-1 mr-1 rounded text-n-600 hover:text-n-1000 hover:bg-gold-500/8',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
           )}
           aria-label={open ? 'Cerrar opciones' : 'Abrir opciones'}
@@ -311,12 +327,12 @@ export function AccountAutocomplete({
           )}
         >
           {loading && suggestions.length === 0 && (
-            <li className="px-3 py-2 text-xs text-n-500" role="status">
+            <li className="px-3 py-2 text-xs text-n-600" role="status">
               Buscando…
             </li>
           )}
           {!loading && suggestions.length === 0 && (
-            <li className="px-3 py-2 text-xs text-n-500" role="status">
+            <li className="px-3 py-2 text-xs text-n-600" role="status">
               {emptyText ?? 'Sin resultados'}
             </li>
           )}

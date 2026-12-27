@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   Download,
   FileText,
@@ -1748,7 +1749,7 @@ function StageNode({ index, state, label, sublabel, language }: {
         <span className={cn(
           'text-2xs font-bold font-mono uppercase',
           isComplete && 'text-success',
-          isActive && 'text-gold-500',
+          isActive && 'text-gold-700',
           isPending && 'text-n-600',
         )}>
           {language === 'es' ? `Agente ${stageNum}` : `Agent ${stageNum}`}
@@ -1800,7 +1801,8 @@ function PipelineMonitor({ state, language }: { state: PipelineState; language: 
   const auditorLabels = AUDITOR_LABELS_BY_LANG[language];
   // Texto que anuncia el avance a lectores de pantalla. El pipeline tarda
   // minutos; sin esto la corrida entera transcurre en silencio para quien no
-  // ve la pantalla (auditoría 2026-08 `pipeline-errors-not-announced`).
+  // ve la pantalla (auditoría 2026-08 `pipeline-errors-not-announced`). Sin el
+  // cronómetro: cambiaría cada segundo y la región se releería sin parar.
   const activeStageLabel = stages[Math.max(0, state.currentStage - 1)]?.label ?? '';
   const liveStatus =
     state.mode === 'complete'
@@ -1808,8 +1810,8 @@ function PipelineMonitor({ state, language }: { state: PipelineState; language: 
         ? 'Reporte completo.'
         : 'Report complete.'
       : language === 'es'
-        ? `Fase ${state.currentStage} de 3 en curso: ${activeStageLabel}. Tiempo transcurrido ${timeStr}.`
-        : `Phase ${state.currentStage} of 3 in progress: ${activeStageLabel}. Elapsed ${timeStr}.`;
+        ? `Fase ${state.currentStage} de 3 en curso: ${activeStageLabel}.`
+        : `Phase ${state.currentStage} of 3 in progress: ${activeStageLabel}.`;
 
   return (
     <div className="w-full">
@@ -2312,7 +2314,7 @@ function ReportViewer({
                   className={cn(
                     'w-full text-left px-4 py-1.5 text-xs transition-colors',
                     activeSection === s.id
-                      ? 'text-gold-500 bg-gold-300/10 font-medium border-l-2 border-gold-500'
+                      ? 'text-gold-700 bg-gold-300/10 font-medium border-l-2 border-gold-500'
                       : 'text-n-600 hover:bg-n-50',
                   )}
                 >
@@ -2346,7 +2348,7 @@ function ReportViewer({
               // (3:1). `text-n-400` colapsa por debajo de 2:1 en modo claro.
               isExportingExcel || !report || downloadsBlocked
                 ? 'bg-n-100 text-n-600 cursor-not-allowed'
-                : 'bg-gold-500 text-n-0 hover:bg-gold-700',
+                : 'bg-gold-500 text-black hover:bg-gold-600',
             )}
           >
             {isExportingExcel ? (
@@ -2478,7 +2480,7 @@ function ReportViewer({
             onClick={handleReset}
             disabled={!onReset}
             aria-label={language === 'es' ? 'Crear un nuevo reporte' : 'Create a new report'}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-n-200 text-n-600 text-xs font-medium hover:bg-n-50 transition-colors ml-auto disabled:text-n-400 disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-n-200 text-n-600 text-xs font-medium hover:bg-n-50 transition-colors ml-auto disabled:text-n-600 disabled:cursor-not-allowed"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             {language === 'es' ? 'Nuevo Reporte' : 'New Report'}
@@ -2716,7 +2718,7 @@ export function PipelineWorkspace() {
   // report.ancora en los checkpoints setLastCompletedReport y se envía a El
   // Escudo vía POST. Consumido por las 4 áreas vía `useAncoraView`.
   const ancoraRef = useRef<NiifAncora | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorMessage] = useState<string | null>(null);
   // ─── Advertencias de validación contable ──────────────────────────────────
   // Auditoría 2026-08: el backend emitía por `event: warning` los errores del
   // validador de identidades (ecuación patrimonial, EFE contra PUC 11, ECP
@@ -2798,19 +2800,20 @@ export function PipelineWorkspace() {
   // reanudable, y leer un ref durante el render no dispara re-render.
   const [hasCheckpoint, setHasCheckpoint] = useState(false);
 
-  // Repair chat lifecycle: tied to the presence of an error in the UI.
-  // - new error  -> mint conv id, ensure chat starts collapsed
+  // Repair chat lifecycle: tied to the presence of an error in the UI. Se
+  // actualiza junto con el error (no en un efecto posterior).
+  // - new error  -> mint conv id
   // - error gone -> clear conv id and collapse chat
-  useEffect(() => {
-    if (error) {
-      setRepairConvId((prev) =>
-        prev || `repair-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      );
+  const setError = useCallback((message: string | null) => {
+    setErrorMessage(message);
+    if (message) {
+      const freshId = `repair-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      setRepairConvId((prev) => prev || freshId);
     } else {
       setRepairConvId('');
       setShowRepair(false);
     }
-  }, [error]);
+  }, []);
 
   // Al montar rehidratamos el reporte persistido.
   //
@@ -2830,6 +2833,7 @@ export function PipelineWorkspace() {
     if (lastCompletedReport && !report) {
       const consolidated = lastCompletedReport.report.consolidatedReport;
       const missing = detectMissingPhases(lastCompletedReport.report);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- rehidratación única al montar: lee sessionStorage y el registro de módulo `runtimeRun`, que no existen en el servidor, y actualiza el contexto; en el render rompería la hidratación.
       setReport({
         content: consolidated,
         sections: splitReportIntoSections(consolidated),
@@ -3558,6 +3562,7 @@ export function PipelineWorkspace() {
       pipelineInput,
       pendingRun,
       collectWarnings,
+      setError,
       clearPendingRun,
       setPipelineState,
       setLastCompletedReport,
@@ -3572,6 +3577,7 @@ export function PipelineWorkspace() {
     if (!pipelineInput) return;
     if (runtimeRun.dispatchedInput === pipelineInput) return;
     runtimeRun.dispatchedInput = pipelineInput;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- arranca un trabajo externo (corrida SSE de 3-5 min) con el guard de módulo de arriba; el estado que toca describe esa corrida.
     void runPipeline('niif');
     // Sin cleanup que aborte: desmontar el componente ya no cancela una corrida
     // de 3-5 minutos ya pagada. Los checkpoints se escriben en el contexto
@@ -3655,7 +3661,7 @@ export function PipelineWorkspace() {
       phase2Error: undefined,
       phase3Error: undefined,
     }));
-  }, [setPipelineInput, setPipelineState]);
+  }, [setError, setPipelineInput, setPipelineState]);
 
   /**
    * Reintento por sub-fase. Reutiliza `runPipeline` (mismo camino de código que
@@ -3770,7 +3776,7 @@ export function PipelineWorkspace() {
       const next = { ...pipelineInput, provisional } as NiifReportIntake;
       setPipelineInput(next);
     },
-    [pipelineInput, setPipelineInput],
+    [pipelineInput, setError, setPipelineInput],
   );
 
   // ─── Repair chat: regenerate with applied adjustments (Phase 2) ──────────
@@ -3810,7 +3816,7 @@ export function PipelineWorkspace() {
       // Los ajustes pasan tal cual, con su `period` (cross-dep I1-4).
       setPipelineInput(buildRegenerationIntake(pipelineInput, applied));
     },
-    [pipelineInput, setPipelineInput, backendReport, report],
+    [pipelineInput, setError, setPipelineInput, backendReport, report],
   );
 
   // ─── Wave 4.F8 — Generar reporte HTML 1+1 v8.1 (cap-stone visual) ───────
@@ -4147,7 +4153,7 @@ export function PipelineWorkspace() {
                 <button
                   type="button"
                   onClick={() => handleResumePhase(missingPhases[0])}
-                  className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-n-0 hover:bg-gold-700 transition-colors"
+                  className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   {language === 'es'
@@ -4275,7 +4281,7 @@ export function PipelineWorkspace() {
   return (
     <div className="h-full flex flex-col overflow-y-auto styled-scrollbar">
       {isRegeneratingWithAdjustments && (
-        <div className="shrink-0 border-b border-gold-500/30 bg-gold-300/10 px-6 py-2 flex items-center gap-2 text-xs text-gold-700">
+        <div role="status" className="shrink-0 border-b border-gold-500/30 bg-gold-300/10 px-6 py-2 flex items-center gap-2 text-xs text-gold-700">
           <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
           <span className="font-medium">
             {language === 'es'
@@ -4313,7 +4319,7 @@ export function PipelineWorkspace() {
                   <button
                     type="button"
                     onClick={() => handleResumePhase(missingPhases[0])}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-n-0 hover:bg-gold-700 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                     {language === 'es'
@@ -4330,7 +4336,7 @@ export function PipelineWorkspace() {
                   onClick={handleToggleRepair}
                   aria-expanded={showRepair}
                   aria-controls="repair-chat-panel"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-n-0 hover:bg-gold-700 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
                 >
                   <Stethoscope className="w-3.5 h-3.5" />
                   {showRepair
@@ -4436,7 +4442,7 @@ export function PipelineWorkspace() {
                     onClick={handleToggleRepair}
                     aria-expanded={showRepair}
                     aria-controls="repair-chat-panel"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-n-0 hover:bg-gold-700 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
                   >
                     <Stethoscope className="w-3.5 h-3.5" aria-hidden="true" />
                     {language === 'es' ? 'Revisar con el Doctor de Datos' : 'Review with Data Doctor'}
@@ -4473,7 +4479,7 @@ export function PipelineWorkspace() {
                 <button
                   type="button"
                   onClick={resumePendingRun}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-n-0 hover:bg-gold-700 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   {language === 'es' ? 'Reanudar reporte' : 'Resume report'}
@@ -4513,7 +4519,7 @@ export function PipelineWorkspace() {
       )}
 
       {!streamedContent && isRunning && !error && (
-        <div className="flex-1 flex items-center justify-center text-sm text-n-600">
+        <div role="status" className="flex-1 flex items-center justify-center text-sm text-n-600">
           <motion.div
             animate={{ opacity: [0.5, 1, 0.5] }}
             transition={{ duration: 2, repeat: Infinity }}
