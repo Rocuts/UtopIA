@@ -125,14 +125,12 @@ function UserMenu() {
   };
 
   const labels = {
-    profile: language === 'es' ? 'Perfil' : 'Profile',
     settings: language === 'es' ? 'Configuración' : 'Settings',
-    reports: language === 'es' ? 'Reportes guardados' : 'Saved reports',
     signOut: language === 'es' ? 'Cerrar sesión' : 'Sign out',
     signIn: language === 'es' ? 'Iniciar sesión' : 'Sign in',
     anonymous: language === 'es' ? 'Sesión anónima' : 'Anonymous session',
     menu: language === 'es' ? 'Menú de usuario' : 'User menu',
-    lastReport: language === 'es' ? 'Último reporte' : 'Last report',
+    lastReport: language === 'es' ? 'Último informe' : 'Latest report',
   };
 
   return (
@@ -170,7 +168,7 @@ function UserMenu() {
           <div
             role="menu"
             aria-label={labels.menu}
-                        className={cn(
+            className={cn(
               'absolute right-0 top-full z-[60] mt-2 min-w-60 rounded-xl border border-n-300 bg-n-0 py-1.5 shadow-e4',
             )}
           >
@@ -181,7 +179,7 @@ function UserMenu() {
                 onClick={() => {
                   setOpen(false);
                   setActiveCaseType('niif_report');
-                  setActiveMode('result');
+                  setActiveMode('pipeline');
                   router.push('/workspace');
                 }}
                 className={cn(

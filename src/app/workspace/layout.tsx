@@ -17,6 +17,7 @@ import {
 } from '@/context/WorkspaceContext';
 import { ToastProvider } from '@/design-system/components/Toast';
 import { CommandPalette } from '@/components/workspace/CommandPalette';
+import { caseName } from '@/components/workspace/chat/CaseHeader';
 import { IntakeModal } from '@/components/workspace/intake/IntakeModal';
 import { ChatSidebar } from '@/components/workspace/ChatSidebar';
 import { EliteHeader } from '@/components/workspace/EliteHeader';
@@ -72,17 +73,9 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
     const conv = conversations.find((c) => c.id === activeCase);
     if (!conv || conv.messages.length <= 1) return;
 
-    const useCaseLabelsForExport: Record<string, string> = {
-      'dian-defense': language === 'es' ? 'Defensa DIAN' : 'DIAN Defense',
-      'tax-refund': language === 'es' ? 'Devolucion de Saldos' : 'Tax Refund',
-      'due-diligence': 'Due Diligence',
-      'financial-intelligence':
-        language === 'es' ? 'Inteligencia Financiera' : 'Financial Intelligence',
-    };
-
     exportConversationPDF({
       title: inferTitle(conv.messages),
-      useCase: useCaseLabelsForExport[conv.useCase] ?? conv.useCase,
+      useCase: caseName(conv.useCase, language),
       messages: conv.messages,
       language,
     });
@@ -92,8 +85,6 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
     (actionId: string) => {
       if (actionId === 'open-intake') {
         router.push('/workspace/intake');
-      } else if (actionId === 'open-comando') {
-        router.push('/workspace/comando');
       } else if (actionId === 'new-consultation') {
         startNewConsultation();
       } else if (actionId === 'export-pdf') {

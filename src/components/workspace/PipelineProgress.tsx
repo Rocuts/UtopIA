@@ -272,10 +272,10 @@ export function PipelineProgress({
           <thead>
             <tr>
               <th scope="col">{t.stage}</th>
-              <th scope="col" className="w-40">
+              <th scope="col" className="w-28 sm:w-40">
                 {t.status}
               </th>
-              <th scope="col" className="cifra w-24">
+              <th scope="col" className="cifra w-16 sm:w-24">
                 {t.time}
               </th>
             </tr>

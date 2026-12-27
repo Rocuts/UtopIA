@@ -1728,10 +1728,10 @@ export const dict = {
       scopeLine:
         'Alcance del sello: cubre las cifras de los estados financieros y las anclas que el código verifica contra el balance. La narrativa generada por IA (notas, acta, análisis) va rotulada "no auditada": el código sólo contrasta las cifras que puede anclar al balance y el resto no queda certificado por este sello.',
       adjustmentsLine:
-        'Ajustes del Doctor de Datos: las cifras incluyen {count} ajuste(s) confirmado(s) por el usuario sobre el balance recibido (detalle en el anexo de ajustes).',
+        'Ajustes de la revisión del balance: las cifras incluyen {count} ajuste(s) confirmado(s) por el usuario sobre el balance recibido (detalle en el anexo de ajustes).',
       sourceHashAdjustedLine: 'Huella SHA-256 del balance preprocesado (con los ajustes confirmados): {hash}',
       rawDataHashBeforeAdjustmentsLine: 'Huella SHA-256 del balance recibido (antes de los ajustes confirmados): {hash}',
-      adjustmentsAnnexTitle: 'Ajustes confirmados por el usuario (Doctor de Datos) incluidos en las cifras',
+      adjustmentsAnnexTitle: 'Ajustes confirmados por el usuario en la revisión del balance, incluidos en las cifras',
       adjId: 'id',
       adjAccount: 'Cuenta',
       adjPrevious: 'Saldo previo',
@@ -3442,10 +3442,10 @@ export const dict = {
       scopeLine:
         'Seal scope: it covers the figures of the financial statements and the anchors the code verifies against the trial balance. The AI-generated narrative (notes, minutes, analysis) is labelled "not audited": the code only checks the figures it can anchor to the trial balance, and the rest is not certified by this seal.',
       adjustmentsLine:
-        'Data Doctor adjustments: the figures include {count} adjustment(s) confirmed by the user on the received trial balance (details in the adjustments annex).',
+        'Balance review adjustments: the figures include {count} adjustment(s) confirmed by the user on the received trial balance (details in the adjustments annex).',
       sourceHashAdjustedLine: 'Preprocessed trial balance SHA-256 fingerprint (with the confirmed adjustments): {hash}',
       rawDataHashBeforeAdjustmentsLine: 'Received trial balance SHA-256 fingerprint (before the confirmed adjustments): {hash}',
-      adjustmentsAnnexTitle: 'Adjustments confirmed by the user (Data Doctor) included in the figures',
+      adjustmentsAnnexTitle: 'Adjustments confirmed by the user in the balance review, included in the figures',
       adjId: 'id',
       adjAccount: 'Account',
       adjPrevious: 'Previous balance',

@@ -22,9 +22,9 @@ describe('DegradedExportNotice — aviso de pases degradados en el visor', () =>
     const report = { strategicAnalysis: { degraded: true }, governance: {} };
     const es = renderToStaticMarkup(<DegradedExportNotice report={report} language="es" />);
     expect(es).toContain('role="status"');
-    expect(clean(es)).toMatch(/Estrategia \(Parte II\) se completó con esfuerzo de razonamiento reducido/);
+    expect(clean(es)).toMatch(/Estrategia \(Parte II\) se generó en un segundo intento/);
     const en = renderToStaticMarkup(<DegradedExportNotice report={report} language="en" />);
-    expect(clean(en)).toMatch(/Strategy \(Part II\) completed with reduced reasoning effort/);
+    expect(clean(en)).toMatch(/Strategy \(Part II\) was generated on a second attempt/);
   });
 
   it('el aviso no bloquea: un informe limpio con pase degradado sigue siendo descargable', () => {

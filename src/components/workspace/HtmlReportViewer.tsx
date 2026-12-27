@@ -116,7 +116,7 @@ export function HtmlReportViewer({
               type="checkbox"
               checked={downloadOverride}
               onChange={(e) => setDownloadOverride(e.target.checked)}
-              className="size-4"
+              className="size-4 shrink-0"
             />
             {es
               ? 'Entiendo que es un borrador y quiero descargarlo igualmente'

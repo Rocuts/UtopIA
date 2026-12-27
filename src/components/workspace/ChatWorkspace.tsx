@@ -39,6 +39,7 @@ import { UserMessage } from './chat/UserMessage';
 import { AssistantMessage } from './chat/AssistantMessage';
 import { StarterChips } from './chat/StarterChips';
 import { REPORT_MESSAGE_PREFIX } from '@/context/useIntakeReports';
+import { loadConnections } from './erp-connections';
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -283,15 +284,7 @@ export function ChatWorkspace({
       // Credentials are resolved server-side from the encrypted erp_credentials table.
       let erpProviders: string[] = [];
       try {
-        const raw = localStorage.getItem('utopia_erp_connections');
-        if (raw) {
-          const decoded = JSON.parse(decodeURIComponent(atob(raw)));
-          if (Array.isArray(decoded)) {
-            erpProviders = decoded
-              .map((c: unknown) => (typeof c === 'string' ? c : (c as { provider?: string })?.provider))
-              .filter((p): p is string => typeof p === 'string' && p.length > 0);
-          }
-        }
+        erpProviders = loadConnections(window.localStorage).map((c) => c.provider);
       } catch { /* ignore malformed data */ }
 
       // El servidor (chatRequestSchema) rechaza >50 mensajes y mensajes

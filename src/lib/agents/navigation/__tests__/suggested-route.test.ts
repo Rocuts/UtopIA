@@ -17,7 +17,7 @@ describe('computeSuggestedRoute', () => {
   it('litigation → Defensa DIAN sin importar el intent', () => {
     const r = call(['litigation'], 'greeting');
     expect(r).toEqual({
-      label: 'Defensa DIAN',
+      label: 'Requerimientos DIAN',
       href: '/workspace/escudo/defensa-dian',
       moduleKey: 'defensa-dian',
     });
@@ -39,7 +39,7 @@ describe('computeSuggestedRoute', () => {
   it('tax + tax_planning → Planeación Tributaria', () => {
     const r = call(['tax'], 'tax_planning');
     expect(r).toEqual({
-      label: 'Planeación Tributaria',
+      label: 'Planeación tributaria',
       href: '/workspace/escudo/planeacion-tributaria',
       moduleKey: 'planeacion-tributaria',
     });

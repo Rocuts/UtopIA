@@ -25,6 +25,7 @@ const COPY = {
     } as Record<string, string>,
     incomplete: 'Informe incompleto, no apto para firma',
     missing: 'Faltan por generar: {parts}. El contenido de esas secciones aparece vacío.',
+    regenerate: 'Genere un informe nuevo con el mismo balance para completarlas.',
     parts: {
       strategy: 'Parte II (Análisis Estratégico)',
       governance: 'Parte III (Gobierno Corporativo)',
@@ -74,6 +75,7 @@ const COPY = {
     } as Record<string, string>,
     incomplete: 'Incomplete report, not fit for signature',
     missing: 'Still missing: {parts}. Those sections are empty.',
+    regenerate: 'Prepare a new report with the same trial balance to complete them.',
     parts: {
       strategy: 'Part II (Strategic Analysis)',
       governance: 'Part III (Corporate Governance)',
@@ -251,7 +253,7 @@ export function ReportChecks({
           <h2 className="font-heading text-lg">{missing.length ? t.incomplete : t.blocked}</h2>
           <p className="mt-1 max-w-3xl leading-body">
             {missing.length
-              ? t.missing.replace('{parts}', missing.map((p) => t.parts[p]).join(t.and))
+              ? `${t.missing.replace('{parts}', missing.map((p) => t.parts[p]).join(t.and))}${onResume ? '' : ` ${t.regenerate}`}`
               : reason}
           </p>
           {list}

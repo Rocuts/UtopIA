@@ -113,7 +113,7 @@ export function reportExportBlockCopy(
     ? es ? 'Descarga bloqueada' : 'Download blocked'
     : es ? 'Generación bloqueada' : 'Generation blocked';
   const firstDetails = (details: string[]) =>
-    details.length > 0 ? ` ${details.slice(0, 3).join(' · ')}` : '';
+    details.length > 0 ? ` ${details.slice(0, 3).join('; ')}` : '';
 
   switch (block.reason) {
     case 'incomplete': {
@@ -129,8 +129,8 @@ export function reportExportBlockCopy(
           ? `${verb}: el informe está INCOMPLETO`
           : `${verb}: the report is INCOMPLETE`,
         title: es
-          ? `Faltan por generar: ${names}. Un informe incompleto no es firmable; reintente la fase faltante antes de descargarlo.`
-          : `Still missing: ${names}. An incomplete report is not signable; retry the missing phase before downloading.`,
+          ? `Faltan por generar: ${names}. Un informe incompleto no es firmable; reintente la parte faltante antes de descargarlo.`
+          : `Still missing: ${names}. An incomplete report is not signable; retry the missing part before downloading.`,
       };
     }
     case 'part-qualifications': {
@@ -147,8 +147,8 @@ export function reportExportBlockCopy(
           : `${verb}: ${names} with qualifications`,
         title:
           (es
-            ? `Las cifras de ${names} no coinciden con el balance preprocesado; el informe no es firmable tal como está.`
-            : `The figures in ${names} do not match the preprocessed trial balance; this report is not signable as issued.`) +
+            ? `Las cifras de ${names} no coinciden con el balance cargado; el informe no es firmable tal como está.`
+            : `The figures in ${names} do not match the uploaded trial balance; this report is not signable as issued.`) +
           firstDetails(block.details),
       };
     }
@@ -158,8 +158,8 @@ export function reportExportBlockCopy(
           ? `${verb}: el informe tiene salvedades de reconciliación`
           : `${verb}: the report has reconciliation qualifications`,
         title: es
-          ? 'La reconciliación contra el balance preprocesado no cerró. El informe no es firmable tal como está; revise las salvedades de la portada.'
-          : 'Reconciliation against the preprocessed trial balance did not close. This report is not signable as issued; see the qualifications on the cover.',
+          ? 'Las cifras del informe no concilian con el balance cargado. El informe no es firmable tal como está; revise las salvedades de la portada.'
+          : 'The report figures do not reconcile with the uploaded trial balance. This report is not signable as issued; see the qualifications on the cover.',
       };
     case 'not-emittable':
       return {
@@ -168,18 +168,18 @@ export function reportExportBlockCopy(
           : `${verb}: the report is not issuable`,
         title:
           (es
-            ? 'El gate de emitibilidad del servidor bloqueó el informe.'
-            : 'The server issuability gate blocked the report.') + firstDetails(block.details),
+            ? 'El informe no cumple las comprobaciones para emitirse.'
+            : 'The report does not meet the checks required to issue it.') + firstDetails(block.details),
       };
     case 'validation-failed':
       return {
         ariaLabel: es
-          ? `${verb}: la validación del informe consolidado falló`
-          : `${verb}: consolidated report validation failed`,
+          ? `${verb}: la revisión final encontró errores`
+          : `${verb}: the final review found errors`,
         title:
           (es
-            ? 'La validación post-render del informe consolidado no pasó.'
-            : 'Post-render validation of the consolidated report failed.') +
+            ? 'La revisión final del informe encontró errores.'
+            : 'The final review of the report found errors.') +
           firstDetails(block.details),
       };
   }
@@ -207,6 +207,6 @@ export function reportExportDegradedNotice(
   if (names.length === 0) return null;
   const list = names.join(es ? ' y ' : ' and ');
   return es
-    ? `Aviso: ${list} se completó con esfuerzo de razonamiento reducido tras un primer intento sin salida. Revise esas partes antes de emitir el informe.`
-    : `Notice: ${list} completed with reduced reasoning effort after a first attempt produced no output. Review those parts before issuing the report.`;
+    ? `Aviso: ${list} se generó en un segundo intento con un análisis más breve. Revise esas partes antes de emitir el informe.`
+    : `Notice: ${list} was generated on a second attempt with a shorter analysis. Review those parts before issuing the report.`;
 }

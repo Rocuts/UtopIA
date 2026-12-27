@@ -40,7 +40,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
   {
     moduleKey: 'defensa-dian',
     href: '/workspace/escudo/defensa-dian',
-    label: 'Defensa DIAN',
+    label: 'Requerimientos DIAN',
     match: (d, i) =>
       d.has('litigation') ||
       /dian|requerimiento|pliego|liquidacion|emplazamiento|reconsideracion|recurso|descargos|impugn|procedural_nullity|diferencia_criterio|647|appeal|defense/.test(
@@ -50,13 +50,13 @@ const ROUTE_RULES: readonly RouteRule[] = [
   {
     moduleKey: 'precios-transferencia',
     href: '/workspace/escudo/precios-transferencia',
-    label: 'Precios de Transferencia',
+    label: 'Precios de transferencia',
     match: (d, i) => d.has('tax') && /transferencia|precios|transfer_pric|transfer pricing/.test(i),
   },
   {
     moduleKey: 'planeacion-tributaria',
     href: '/workspace/escudo/planeacion-tributaria',
-    label: 'Planeación Tributaria',
+    label: 'Planeación tributaria',
     match: (d, i) =>
       (d.has('tax') || d.has('strategy')) &&
       /planeacion|planning|optimiz|refund|devolucion|action_plan|tax_planning|refund_strategy/.test(i),
@@ -64,20 +64,20 @@ const ROUTE_RULES: readonly RouteRule[] = [
   {
     moduleKey: 'valor',
     href: '/workspace/valor',
-    label: 'Valor',
+    label: 'Valoración',
     match: (d, i) => d.has('strategy') && /valoracion|valuation|due.?diligence|due_diligence/.test(i),
   },
   {
     moduleKey: 'verdad',
     href: '/workspace/verdad',
-    label: 'Verdad',
+    label: 'Auditoría',
     match: (d, i) =>
       d.has('accounting') && /dictamen|revisoria|revisor|audit|conciliacion_fiscal|conciliacion fiscal/.test(i),
   },
   {
     moduleKey: 'futuro',
     href: '/workspace/futuro',
-    label: 'Futuro',
+    label: 'Proyecciones',
     match: (d, i) =>
       d.has('strategy') &&
       /factibilidad|feasibility|escenario|scenario|macro|proyeccion|projection/.test(i),

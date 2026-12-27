@@ -76,7 +76,7 @@ describe('reportExportBlockCopy', () => {
       'es',
       'download',
     );
-    expect(copy.title).toContain('V8 · V10 · V15');
+    expect(copy.title).toContain('V8; V10; V15');
     expect(copy.title).not.toContain('V1 ');
   });
 });

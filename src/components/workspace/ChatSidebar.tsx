@@ -34,8 +34,10 @@ import { cn } from '@/lib/utils';
 import { consumeSSE } from '@/lib/sse/consume';
 import { resolveFinalAnswer, uploadErrorText } from '@/components/workspace/chat/utils';
 import type { SuggestedRoute } from '@/lib/agents/types';
+import { resolveNav } from '@/components/workspace/shell/nav-map';
 import { uploadDocument } from '@/lib/upload/blob-client';
 import { Answer, CitedNorms, Composer, IconButton, Question, Turn, Working } from './chat/Conversation';
+import { loadConnections } from './erp-connections';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -256,7 +258,10 @@ function Message({
   if (!msg.content.trim()) return null;
   // Enlace a la pantalla que sirve para la consulta, salvo que ya esté en ella.
   const route = msg.suggestedRoute && msg.suggestedRoute.href !== currentPath ? msg.suggestedRoute : null;
-  const goTo = route && `${language === 'es' ? 'Ir a' : 'Go to'} ${route.label}`;
+  // El servidor manda un rótulo sólo en español; el nombre visible es el del menú.
+  const nav = route && resolveNav(route.href);
+  const screen = nav && (nav.link ?? nav.section);
+  const goTo = route && `${language === 'es' ? 'Ir a' : 'Go to'} ${screen?.[language] ?? route.label}`;
   return (
     <Turn from="assistant" language={language} className="py-4">
       <div role={msg.error ? 'alert' : undefined} className={cn(msg.error && 'bg-notice px-3 py-2')}>
@@ -505,15 +510,7 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
         // Credentials are resolved server-side from the encrypted erp_credentials table.
         let erpProviders: string[] = [];
         try {
-          const raw = typeof window !== 'undefined' ? window.localStorage.getItem('utopia_erp_connections') : null;
-          if (raw) {
-            const decoded = JSON.parse(decodeURIComponent(atob(raw)));
-            if (Array.isArray(decoded)) {
-              erpProviders = decoded
-                .map((c: unknown) => (typeof c === 'string' ? c : (c as { provider?: string })?.provider))
-                .filter((p): p is string => typeof p === 'string' && p.length > 0);
-            }
-          }
+          erpProviders = loadConnections(window.localStorage).map((c) => c.provider);
         } catch { erpProviders = []; }
 
         const payload = {
@@ -726,7 +723,7 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
         aria-label={name}
         className={cn(
           'flex flex-col overflow-hidden border-l border-n-200 bg-n-0',
-          'fixed bottom-0 right-0 top-13 z-40 w-[min(24rem,100vw)]',
+          'fixed bottom-0 right-0 top-13 z-40 w-full sm:w-96',
           'lg:static lg:h-full lg:w-96 lg:shrink-0',
         )}
       >
