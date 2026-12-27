@@ -1,36 +1,19 @@
-# Continuidad — exactitud financiera y normativa del SaaS
+# Continuidad — UtopIA
 
-Actualizado: 2026-09-27 (continuación: arreglos de la PR #15 portados sobre main `c908b783`, ver *Referencias*).
-Alcance previo: auditoría integral multiagente desde **main** `dea0329` (PR #14 fusionada), con foco en
-el módulo NIIF (balance de prueba → estados → informe → exportaciones), métricas, tributario, laboral, valoración y
-normativa; fase 1 (hallazgos y correcciones) y fase 2 (cierre de pendientes y re-auditoría final). Informe y evidencia:
-[auditoría integral 2026-09-24](../reviews/auditoria-integral-niif-2026-09-24.md).
+Actualizado: 2026-12-27. Estado de `main` tras la actualización de cierre de 2026: normativa 2027, cifrado poscuántico,
+firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
 
 ## Referencias
 
-- Repo: `Rocuts/UtopIA`. Rama: `claude/auditoria-proyecto-niif-sdr3ia`; código final verificado en `4bbbd377` (después
-  sólo documentación). No está fusionada en `main` ni desplegada.
-- Resultado: fase 1, 269 hallazgos confirmados (264 corregidos y 5 en parte tras la fase 2); fase 2, los pendientes
-  #1–#4, #8 y #9 de la fase 1 atendidos por los paquetes P1–P6 y las integraciones I1–I5 (sus remanentes siguen en
-  *Pendientes* del informe); re-auditoría final, 55 hallazgos: 54 corregidos y 1 residual documentado. Índice en el
-  [anexo](../reviews/auditoria-integral-niif-2026-09-24-anexo.md).
-- Verificación final en `4bbbd377`: vitest 535 archivos / 5.404 pruebas (23 omitidas: 20 en los 6 archivos
-  que requieren Postgres y 3 marcadores `describe.skip` preexistentes), `tsc` sin errores, eslint 0 errores (158 avisos preexistentes, 1 de ellos en un archivo generado por la
-  compilación), strict-mode y `npm run build`
-  (credenciales ficticias) correctos. Re-auditoría final: 879/900 cifras al centavo por la ruta real (12 en balances
-  descuadrados bloqueados con 422 y 9 N/D por diseño), 3.401/3.401 en 32 variantes honestas nuevas, 814/814 mutaciones
-  de 1 centavo del cliente bloqueadas y 0/89.238 pares compensados que pasan.
-- Enmiendas de criterio: `docs/spec/financial-pipeline-v2.1.md`, enmiendas 1–14 del 2026-09-24 (prevalecen sobre el
-  cuerpo).
-- Continuación 2026-09-25: rama `claude/audit-provenance-reports-gmtj5v` sobre main `b2ec2b8c` (PR #17 fusionada),
-  commit de código `175c8a22` más las correcciones de su revisión adversarial (parcial: dos de cuatro revisores
-  no corrieron). Persiste las Partes IV/V atadas a la versión y las exporta por referencia. Fusionada en `main` como
-  PR #18 (`c908b783`); sustituyó a la PR #16. [Contrato, evidencia y límites](../reviews/audit-provenance-on-main-2026-09-25.md).
-- Continuación 2026-09-27: la PR #15 se cerró sin fusionar; sus dos arreglos que faltaban en `main` se portaron en
-  la misma rama, reiniciada desde `c908b783`: resolución del tenant según `isAuthConfigured()` (`28370da9`) y
-  eficiencia fiscal del CCV N/D sin impuesto de referencia positivo (`b6ec5b03`, pruebas reforzadas en `29e0e7e9`).
-  PR abierta para revisión, no fusionada ni desplegada. Revisión adversarial completa (4 revisores, 2 verificadores
-  por hallazgo). [Contrato, evidencia y límites](../reviews/port-pr15-fixes-2026-09-27.md).
+- Punto de partida: `main` `d23a137`. Rama de integración: `claude/optimistic-brahmagupta-arelkb`.
+- Verificación sobre el conjunto integrado: vitest 613 archivos / 6.551 pruebas con Postgres 16 real (4 omitidas); la
+  misma suite con el reloj en enero de 2027, sin Postgres, 6.500 (55 omitidas); `tsc` sin errores; ESLint 0 errores
+  (143 avisos); strict-mode y `npm run build` con credenciales ficticias, correctos. Recorrido en Chromium de
+  registro, workspace, ajustes, Pyme, `/privacidad` y `/verificar`, sin errores de consola.
+- La app arranca y registra usuarios contra una base sin la migración 0024 y sin las variables nuevas.
+- Dos revisiones adversariales independientes (seguridad; cifras y normativa), con sus hallazgos corregidos.
+- Auditoría financiera anterior, aún vigente: [2026-09-24](../reviews/auditoria-integral-niif-2026-09-24.md).
+- **No probado:** LLM real, Neon, Vercel, Blob, Workflow ni ERP de producción.
 
 ## Lo que ya se implementó (no rehacer sin regresión probada)
 
@@ -66,44 +49,53 @@ normativa; fase 1 (hallazgos y correcciones) y fase 2 (cierre de pendientes y re
   Capa 2 catalogada desde el corpus.
 - Contabilidad/ERP: reversos netean a cero, cierre anual en periodo 13, periodos sin solapamiento y dentro del mes,
   PUC sembrado conforme al Decreto 2650, sesiones ERP aisladas; Escudo con el mismo gate de balance que `/niif`.
+- Normativa por año: UVT, SMMLV y auxilio salen de `parametros-anuales.ts`; un año sin norma expedida es N/D. La
+  UVT 2027 es sólo un proyecto y no liquida. La Ley 2646 de 2026 está modelada como medidas con vigencia y estado de
+  verificación; ninguna se cotejó con el Diario Oficial ([detalle](../spec/normativa-2027.md)).
+- Calendario 2027 calculado con el Decreto 2229 y la Ley 2578; julio de 2026 corregido.
+- Vault v2 (ML-KEM-768 + X25519 sobre AES-256-GCM) y firma Ed25519 + ML-DSA-65 de versiones y archivos: **inactivos
+  hasta configurar sus semillas**.
+- Partes IV/V idempotentes por versión, con `regenerate` explícito.
+- Datos personales: autorización, solicitudes con plazo, exportación y supresión con retención legal.
+- 401 uniforme, propiedad por objeto, guard de destinos salientes, límites reales de archivos, CI con auditoría y SBOM.
+- React 19 sin errores de lint, WCAG 2.2 en el workspace, límites de error y 404.
 
-## Operación pendiente antes de desplegar
+## Operación pendiente
 
-1. `npm run db:migrate` (0022 y 0023 de la fase 1; la fase 2 no añadió migraciones).
-2. `npm run db:ingest` para reindexar el corpus RAG corregido (6 archivos de `src/data/tax_docs` en la fase 2).
-3. Avisar a consumidores del API v1 (`tb-2026-09-24.4`) y de las rutas internas (`reportRef`, 422 nuevos, contrato
-   `informe-niif-2026-09-24.4`, versión v2): lista en *Operación* del informe.
-4. Registrar cada mes la usura certificada en `TASA_USURA_CERTIFICADA` (hoy sólo 2026-08; sin ella la mora es N/D).
-5. Revisión visual de un PDF y un Excel reales.
-6. Antes de desplegar la resolución del tenant por fase, confirmar en privado qué variable de secreto de
-   autenticación usa cada entorno (sólo el nombre); el motivo se entregó al dueño fuera del repositorio.
+1. `npm run db:migrate` (0024; y 0022 y 0023 si no se aplicaron). Hasta entonces `/api/privacidad/*` responde 503 y no
+   queda constancia de las autorizaciones.
+2. `npm run db:seed-tax-rules` (antes fallaba siempre), `npm run db:seed-calendar` y `npm run db:ingest`.
+3. Cifrado: con este código en **todos** los entornos, seguir `docs/security/CRIPTOGRAFIA_POSCUANTICA.md`. Respaldar la
+   semilla antes de usarla; perderla hace irrecuperable lo cifrado con ella. Esperar 30 horas antes de recifrar.
+4. Firma: confirmar el dominio público (`NEXT_PUBLIC_APP_URL`) y configurar `UTOPIA_SIGNING_SEED`.
+5. `UTOPIA_LEGAL_*` con los datos del responsable; revisión de la política por un abogado; alguien que atienda
+   `/admin/privacidad` cada día (no hay correos automáticos).
+6. Cuando la DIAN expida la UVT 2027: `UTOPIA_UVT_OFICIAL` y la entrada en
+   `escudo-survival/normative/catalog/leyes-reformas.ts`.
+7. Registrar cada mes la usura en `TASA_USURA_CERTIFICADA`.
+8. Revisar activos fijos con valor residual 0 y diferidos con categoría `other` modificados tras crearse: una edición
+   parcial antigua pudo reiniciar esos campos.
+9. Avisar a consumidores del API v1 y de las rutas internas: lista en *Operación* de la auditoría del 2026-09-24.
 
 ## Pendientes
 
-Ver la sección *Pendientes* del informe (cada uno con motivo y dueño). Los más relevantes: filas de dinero del
-dashboard de la Parte II sin ancla (exigen N/D en el contrato), límites del validador de prosa (inglés, redacciones
-fuera de sus listas), `/api/fiscal-audit-opinion` con la Parte IV como texto del cliente, reintentos de generación de
-las Partes IV/V que vuelven a correr los agentes, aislamiento probado sin sesión real, F10 del CCV mostrada como
-0,0 % cuando F02 ≤ 0 (la eficiencia ya es N/D), lecturas directas del nombre del secreto fuera de los resolutores
-(asserts de arranque y facturación) por alinear con `isAuthConfigured()`, `WorkspaceAuthRequiredError` sin traducir
-a 401 en las rutas, saldos acumulados
-de ERPs que sólo entregan movimientos, nómina de independientes, normas 2026 sin fuente primaria, y verificación con el
-LLM real y visual del PDF/Excel.
+- Cotejar la Ley 2646, los Decretos 1985 y 1986 de 2026 y el calendario 2027 con el texto oficial. Lo contradictorio
+  entre fuentes sigue en N/D.
+- **Los asistentes de Defensa DIAN, Devoluciones, Due Diligence e Inteligencia Financiera no envían al chat los datos del
+  formulario**: abren una consulta vacía.
+- `erp_account_mapping`, `agent_telemetry` y `macro_factors` están en el esquema y ninguna migración las crea.
+- 15 vulnerabilidades altas transitivas sin parche compatible (0 críticas); motivo en `docs/AUDITORIA_OWASP_2026-08.md`.
+- Contraste de la landing (`/`), lector de pantalla real y `/admin`, que es una maqueta.
+- Designar un contacto de seguridad y publicar `SECURITY.md` y `security.txt`.
+- Los de la auditoría del 2026-09-24 que siguen abiertos: filas del dashboard de la Parte II sin ancla, límites del
+  validador de prosa, `/api/fiscal-audit-opinion` con la Parte IV como texto del cliente y saldos de ERP que sólo
+  entregan movimientos.
 
 ## Próxima tarea recomendada
 
-Medición con el LLM real (requiere `OPENAI_API_KEY` y autorización para su costo) sobre el balance real del repo y los
-fixtures de tres cortes: correr `/niif` → `/strategy` → `/governance` → `/consolidate` → `/export` y `/html`, medir la
-tasa de sellos y de falsos positivos del validador de prosa, E21 y E27 sobre salidas reales, y revisar visualmente el
-PDF y el Excel producidos. Todo lo anterior se probó con salidas simuladas y un corpus sintético. Empezar por las filas
-"Validador de prosa" y "Aritmética y contrato NIIF" de `MAP.md`.
-
-**Sin acceso al LLM real**, la siguiente tarea ejecutable es la idempotencia de generación de las Partes IV/V: hoy
-reintentar `/financial-audit` o `/financial-quality` con la misma referencia vuelve a correr los agentes y crea otra
-fila, y `fetchJSONWithRetry` puede duplicar la meta-auditoría si se pierde la respuesta tras guardar. Reutilizar el
-resultado completo ya persistido para la misma versión (y para la Parte V, la misma Parte IV) salvo petición
-explícita de regenerar, con pruebas de reintento, concurrencia y respuesta perdida. Entradas: fila "Procedencia de
-las Partes IV/V" de `MAP.md`.
+Entregar al chat los datos y documentos de los cuatro asistentes (`src/components/workspace/intake/*Intake.tsx`,
+`handleSubmit`). Con `OPENAI_API_KEY` y autorización para su costo, medir antes el pipeline con el LLM real y revisar
+visualmente un PDF y un Excel.
 
 ## Cómo ahorrar contexto al continuar
 
