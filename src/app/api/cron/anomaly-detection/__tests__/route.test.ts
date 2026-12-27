@@ -17,7 +17,12 @@ vi.mock('@/lib/db/schema', () => ({
   accountingPeriods: { __t: 'periods' },
   reports: { __t: 'reports' },
 }));
-vi.mock('drizzle-orm', () => ({ eq: () => ({}), desc: () => ({}), or: () => ({}) }));
+vi.mock('drizzle-orm', () => ({
+  and: () => ({}),
+  eq: () => ({}),
+  desc: () => ({}),
+  sql: () => ({}),
+}));
 vi.mock('@/lib/db/client', () => {
   const rowsFor = (t: { __t: string }) =>
     t.__t === 'workspaces'

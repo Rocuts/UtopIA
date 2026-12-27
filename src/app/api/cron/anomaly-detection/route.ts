@@ -19,7 +19,7 @@
  */
 
 import type { NextRequest } from 'next/server';
-import { and, eq, desc, or, sql } from 'drizzle-orm';
+import { and, eq, desc, sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { workspaces, accountingPeriods, reports } from '@/lib/db/schema';
 import { runForensicScan } from '@/lib/agents/financial/audit/forensic';
