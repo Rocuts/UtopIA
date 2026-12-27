@@ -21,7 +21,9 @@ const es = {
   keyLine: 'Clave (kid): {kid} · Algoritmo: {alg} (híbrido, FIPS 204)',
   urlLine: 'Verificar en: {url}',
   contentLimit:
-    'La firma cubre la versión guardada por la plataforma, no este archivo: al verificar, compare la huella SHA-256 que se muestra con la impresa aquí. Si duda de las cifras, pida al emisor una descarga nueva del informe.',
+    'El código acredita la versión guardada por la plataforma, no este archivo: alguien pudo editarlo. Para comprobar el PDF o el Excel recibido, selecciónelo en esa página (no se sube): debe figurar como idéntico al emitido. Si no coincide, pida al emisor una descarga nueva.',
+  fileNotRegistered:
+    'La descarga se completó, pero no se pudo registrar la huella del archivo: un tercero no podrá comprobarlo en /verificar. Descárguelo de nuevo si lo va a entregar.',
   legalNature:
     'Es un sello de integridad del emisor (Ley 527 de 1999, art. 7; Decreto 2364 de 2012). No es una firma digital certificada por una entidad de certificación (Ley 527 de 1999, arts. 28 y ss.), ni la firma del representante legal, del contador o del revisor fiscal (Ley 222 de 1995, arts. 37 y 38).',
 };
@@ -39,9 +41,19 @@ const en: typeof es = {
   keyLine: 'Key (kid): {kid} · Algorithm: {alg} (hybrid, FIPS 204)',
   urlLine: 'Verify at: {url}',
   contentLimit:
-    'The signature covers the version stored by the platform, not this file: when verifying, compare the SHA-256 fingerprint shown with the one printed here. If you doubt the figures, ask the issuer for a fresh download of the report.',
+    'The code proves the version stored by the platform, not this file: someone may have edited it. To check the PDF or Excel file you received, select it on that page (it is not uploaded): it must show as identical to the one issued. If it does not match, ask the issuer for a fresh download.',
+  fileNotRegistered:
+    'The download completed, but the file fingerprint could not be registered: a third party will not be able to check it at /verificar. Download it again if you are going to hand it over.',
   legalNature:
     'It is an issuer integrity seal (Law 527 of 1999, art. 7; Decree 2364 of 2012). It is not a digital signature certified by a certification authority (Law 527 of 1999, arts. 28 ff.), nor the signature of the legal representative, the accountant or the statutory auditor (Law 222 of 1995, arts. 37 and 38).',
 };
 
 export const signatureTexts = { es, en };
+
+/** Cabecera con la que /export dice si la huella del archivo quedó registrada. Ausente sin firma. */
+export const FILE_RECEIPT_HEADER = 'X-Report-File-Receipt';
+
+/** Aviso tras una descarga cuyo archivo no quedó registrado; null si no hay nada que avisar. */
+export function fileReceiptNotice(headers: Headers, language: 'es' | 'en'): string | null {
+  return headers.get(FILE_RECEIPT_HEADER) === 'unavailable' ? signatureTexts[language].fileNotRegistered : null;
+}

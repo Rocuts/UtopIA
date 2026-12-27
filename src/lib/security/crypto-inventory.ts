@@ -273,6 +273,16 @@ export const CRYPTO_INVENTORY: readonly CryptoAsset[] = [
     harvestNowDecryptLater: false,
     action: 'Configurar UTOPIA_SIGNING_SEED en producción; ver docs/security/FIRMA_INFORMES.md.',
   },
+  {
+    id: 'recibo-archivos',
+    use: 'Huella y recibo firmado de cada PDF o Excel descargado, y su comprobación en /verificar',
+    purpose: 'autenticidad',
+    algorithm: 'SHA-256 de los bytes (WebCrypto en el navegador) y la firma híbrida de firma-informes',
+    files: ['src/lib/reports/file-receipt-store.ts', 'src/app/verificar/file-hash.ts'],
+    quantum: 'resistente',
+    harvestNowDecryptLater: false,
+    action: 'Ninguna.',
+  },
 
   // ── Huellas de integridad ─────────────────────────────────────────────────
   {

@@ -38,6 +38,8 @@ import {
 } from '@/lib/reports/persisted-report-request';
 import { rederivePreprocessedFromRows } from '@/lib/reports/preprocessed-integrity';
 import { resolveReportWorkspaceId } from '@/lib/reports/financial-report-store';
+import { registerIssuedFile } from '@/lib/reports/file-receipt-store';
+import { FILE_RECEIPT_HEADER } from '@/lib/reports/signature-texts';
 import { parseAuditResultRef } from '@/lib/reports/audit-result-version';
 import { loadBoundAuditResults } from '@/lib/reports/audit-result-store';
 import { versionLanguage } from '@/lib/reports/financial-report-version';
@@ -406,8 +408,12 @@ async function exportPersisted(
       appliedAdjustments: adjustments,
     });
     const pdfStamp = stampPdf(doc, stamp, language);
-    const stream = await renderEditorialReportToStream(doc);
-    return pdfResponse(stream, report.company.name, provenanceHeaders(pdfStamp));
+    // La huella es la de los bytes finales: el PDF se completa antes de responder.
+    const bytes = await readAll(await renderEditorialReportToStream(doc));
+    const receipt = await receiptHeaders(pdfStamp, 'pdf', bytes);
+    // En flujo aunque ya esté completo: una respuesta con el cuerpo entero tiene
+    // un tope de tamaño en la plataforma que el PDF puede superar.
+    return pdfResponse(Readable.from([bytes]), report.company.name, { ...provenanceHeaders(pdfStamp), ...receipt });
   }
 
   const buffer = await generateFinancialExcel({
@@ -417,7 +423,38 @@ async function exportPersisted(
     auditReport: bound?.audit ?? null,
     qualityReport: bound?.quality ?? null,
   });
-  return createExcelResponse(buffer, report.company.name, provenanceHeaders(stamp));
+  const receipt = await receiptHeaders(stamp, 'xlsx', buffer);
+  return createExcelResponse(buffer, report.company.name, { ...provenanceHeaders(stamp), ...receipt });
+}
+
+async function readAll(stream: Readable): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks);
+}
+
+/**
+ * Registra el recibo firmado del archivo que se entrega (file-receipt-store.ts)
+ * y lo declara en una cabecera. Cubre el archivo entero, con las Partes IV/V.
+ * Sin clave de firma no hay cabecera; si no quedó guardado, la descarga sigue y
+ * la cabecera dice `unavailable`.
+ */
+async function receiptHeaders(
+  p: ArtifactProvenance,
+  fileFormat: 'pdf' | 'xlsx',
+  bytes: Buffer,
+): Promise<Record<string, string>> {
+  if (p.kind !== 'verified') return {};
+  const { reportId, reportHash, signature } = p.provenance;
+  const outcome = await registerIssuedFile({
+    workspaceId: await resolveReportWorkspaceId(),
+    reportId,
+    reportHash,
+    fileFormat,
+    bytes,
+    draft: p.draft === true || signature?.status === 'borrador',
+  });
+  return outcome ? { [FILE_RECEIPT_HEADER]: outcome } : {};
 }
 
 /**

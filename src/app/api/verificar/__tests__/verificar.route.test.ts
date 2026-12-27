@@ -158,7 +158,8 @@ describe('export por reportRef conserva y muestra la firma', () => {
     for (const s of expected) expect(doc.appendix.integritySeal.lines.join('\n')).toContain(s);
     // La firma no se rotula como advertencia.
     expect(doc.appendix.validationWarnings.join('\n')).not.toContain(code);
-    expect(fake.rows).toHaveLength(1);
+    // Exportar no crea otra versión: sólo un recibo por archivo.
+    expect(fake.rows.map((r) => r.kind)).toEqual(['financial_report', 'financial_file_receipt', 'financial_file_receipt']);
   });
 
   it('una versión firmada con una clave que ya no se publica se exporta y lo dice', async () => {

@@ -4,6 +4,7 @@ import {
   verifyHybrid,
   type HybridKeyPair,
   type HybridPublicKey,
+  type HybridSignature,
   type PublishedKey,
 } from '@/lib/security/pqc/hybrid-signature';
 import { canonicalJson } from './canonical';
@@ -43,33 +44,61 @@ const declarationSchema = z.strictObject({
   status: z.enum(['sellado', 'borrador']),
 });
 
+export const declarationSignatureSchema = z.strictObject({
+  alg: z.literal(HYBRID_SIGNATURE_ALG),
+  kid: z.string().regex(/^[0-9a-f]{32}$/),
+  ed25519: z.string().max(100),
+  mlDsa65: z.string().max(5_000),
+});
+
 const signedDeclarationSchema = z.strictObject({
   declaration: declarationSchema,
-  signature: z.strictObject({
-    alg: z.literal(HYBRID_SIGNATURE_ALG),
-    kid: z.string().regex(/^[0-9a-f]{32}$/),
-    ed25519: z.string().max(100),
-    mlDsa65: z.string().max(5_000),
-  }),
+  signature: declarationSignatureSchema,
 });
 
 export type ReportDeclaration = z.infer<typeof declarationSchema>;
 export type SignedReportDeclaration = z.infer<typeof signedDeclarationSchema>;
 
+export interface Signed<D> {
+  declaration: D;
+  signature: HybridSignature;
+}
+
 /** Bytes que se firman: JSON canónico de algoritmo, clave y declaración. */
-export function declarationMessage(declaration: ReportDeclaration, kid: string): Uint8Array {
+function signedMessage(declaration: unknown, kid: string): Uint8Array {
   const text = canonicalJson({ alg: HYBRID_SIGNATURE_ALG, declaration, kid });
   return new Uint8Array(Buffer.from(text, 'utf8'));
 }
 
-export function signDeclaration(declaration: ReportDeclaration, signer: HybridKeyPair): SignedReportDeclaration {
+/** Firma una declaración (de versión o de archivo) en su propio contexto. */
+export function signInContext<D>(declaration: D, context: string, signer: HybridKeyPair): Signed<D> {
   return {
     declaration,
-    signature: signer.sign(
-      declarationMessage(declaration, signer.publicKey.kid),
-      REPORT_SIGNATURE_CONTEXT,
-    ),
+    signature: signer.sign(signedMessage(declaration, signer.publicKey.kid), context),
   };
+}
+
+type TrustedKey = HybridPublicKey & Partial<Pick<PublishedKey, 'status'>>;
+
+export type DeclarationCheck =
+  | { result: 'valid'; key: TrustedKey }
+  | { result: 'invalid' }
+  | { result: 'unknown_key' };
+
+/** Verifica una declaración, en su contexto, contra claves públicas de confianza. */
+export function checkInContext(
+  signed: Signed<unknown>,
+  context: string,
+  keys: readonly TrustedKey[],
+): DeclarationCheck {
+  const key = keys.find((k) => k.kid === signed.signature.kid);
+  if (!key) return { result: 'unknown_key' };
+  const ok = verifyHybrid(signed.signature, signedMessage(signed.declaration, key.kid), context, key);
+  return ok ? { result: 'valid', key } : { result: 'invalid' };
+}
+
+export function signDeclaration(declaration: ReportDeclaration, signer: HybridKeyPair): SignedReportDeclaration {
+  return signInContext(declaration, REPORT_SIGNATURE_CONTEXT, signer);
 }
 
 /** Declaración firmada con forma válida, o null. No comprueba las firmas. */
@@ -78,25 +107,11 @@ export function parseSignedDeclaration(value: unknown): SignedReportDeclaration 
   return parsed.success ? parsed.data : null;
 }
 
-export type DeclarationCheck =
-  | { result: 'valid'; key: HybridPublicKey & Partial<Pick<PublishedKey, 'status'>> }
-  | { result: 'invalid' }
-  | { result: 'unknown_key' };
-
-/** Verifica una declaración contra un conjunto de claves públicas de confianza. */
 export function checkSignedDeclaration(
   signed: SignedReportDeclaration,
-  keys: ReadonlyArray<HybridPublicKey & Partial<Pick<PublishedKey, 'status'>>>,
+  keys: readonly TrustedKey[],
 ): DeclarationCheck {
-  const key = keys.find((k) => k.kid === signed.signature.kid);
-  if (!key) return { result: 'unknown_key' };
-  const ok = verifyHybrid(
-    signed.signature,
-    declarationMessage(signed.declaration, signed.signature.kid),
-    REPORT_SIGNATURE_CONTEXT,
-    key,
-  );
-  return ok ? { result: 'valid', key } : { result: 'invalid' };
+  return checkInContext(signed, REPORT_SIGNATURE_CONTEXT, keys);
 }
 
 // ---------------------------------------------------------------------------

@@ -2,11 +2,14 @@ import { NextResponse } from 'next/server';
 import { checkRateLimitDynamic } from '@/lib/security/rate-limit';
 import { getPublishedKeys } from '@/lib/security/pqc/hybrid-signature';
 import { parseReportRef } from '@/lib/reports/report-ref';
+import { SHA256_HEX, checkSignedFileReceipt, parseSignedFileReceipt, type SignedFileReceipt } from '@/lib/reports/file-receipt';
+import { lookupFileReceipt } from '@/lib/reports/file-receipt-store';
 import { lookupReportSignature } from '@/lib/reports/report-signature-lookup';
 import {
   checkSignedDeclaration,
   decodeVerificationCode,
   parseSignedDeclaration,
+  type DeclarationCheck,
   type SignedReportDeclaration,
 } from '@/lib/reports/signed-declaration';
 
@@ -16,12 +19,16 @@ import {
 // Sin sesión: la usa quien recibió el documento. Acepta UNA de estas entradas:
 //   { code }                     código impreso en el PDF o el Excel
 //   { reportId, reportHash }     identificador y huella impresos
-//   { declaration, signature }   el JSON de verificación (no consulta la base)
+//   { fileSha256 }               huella del PDF o Excel recibido; el archivo se
+//                                queda en el navegador del tercero
+//   { declaration, signature }   el JSON de verificación, de una versión o de un
+//                                archivo (no consulta la base)
 //
 // Respuesta: { result } con
 //   valid        las dos firmas verifican; incluye el JSON de verificación,
-//                que no lleva nombre, NIT ni cifras
-//   invalid      no corresponde a ninguna versión emitida, o la firma no
+//                que no lleva nombre, NIT ni cifras. Sólo por `fileSha256`
+//                dice algo del archivo: es idéntico al emitido
+//   invalid      no corresponde a ninguna versión ni archivo registrado, o la firma no
 //                verifica (deliberadamente sin distinguir: un id existente con
 //                otra huella responde igual que uno inexistente)
 //   unsigned     la versión existe y nunca se firmó
@@ -51,8 +58,26 @@ const invalidRequest = () =>
 
 const respond = (body: Record<string, unknown>) => NextResponse.json(body, { headers: HEADERS });
 
-const valid = (document: SignedReportDeclaration, keyStatus: string) =>
+const valid = (document: SignedReportDeclaration | SignedFileReceipt, keyStatus: string) =>
   respond({ result: 'valid', keyStatus, document });
+
+const checked = (document: SignedReportDeclaration | SignedFileReceipt, check: DeclarationCheck) =>
+  check.result === 'valid' ? valid(document, check.key.status ?? 'active') : respond({ result: check.result });
+
+/** Respuesta a una consulta a la base, por versión o por archivo. */
+function answer(
+  found: Awaited<ReturnType<typeof lookupReportSignature>> | Awaited<ReturnType<typeof lookupFileReceipt>>,
+) {
+  if (!found.ok) {
+    if (found.reason === 'not_found') return respond({ result: 'invalid' });
+    return NextResponse.json(
+      { error: 'Verification unavailable.', code: 'VERIFY_UNAVAILABLE' },
+      { status: 503, headers: HEADERS },
+    );
+  }
+  const { stored } = found;
+  return stored.state === 'valid' ? valid(stored.signed, stored.keyStatus) : respond({ result: stored.state });
+}
 
 export async function POST(req: Request) {
   const rate = await checkRateLimitDynamic(`verificar:${edgeIp(req)}`, REQUESTS_PER_MINUTE);
@@ -76,11 +101,17 @@ export async function POST(req: Request) {
   const input = body as Record<string, unknown>;
 
   if ('declaration' in input || 'signature' in input) {
-    const signed = parseSignedDeclaration(input);
-    if (!signed) return respond({ result: 'invalid' });
-    const check = checkSignedDeclaration(signed, getPublishedKeys());
-    if (check.result === 'valid') return valid(signed, check.key.status ?? 'active');
-    return respond({ result: check.result });
+    const version = parseSignedDeclaration(input);
+    if (version) return checked(version, checkSignedDeclaration(version, getPublishedKeys()));
+    const receipt = parseSignedFileReceipt(input);
+    if (receipt) return checked(receipt, checkSignedFileReceipt(receipt, getPublishedKeys()));
+    return respond({ result: 'invalid' });
+  }
+
+  if ('fileSha256' in input) {
+    const sha = typeof input.fileSha256 === 'string' ? input.fileSha256.toLowerCase() : '';
+    if (!SHA256_HEX.test(sha)) return invalidRequest();
+    return answer(await lookupFileReceipt(sha));
   }
 
   let target: { reportId: string; hash: string };
@@ -94,15 +125,5 @@ export async function POST(req: Request) {
     target = { reportId: parsed.ref.reportId, hash: parsed.ref.reportHash };
   }
 
-  const found = await lookupReportSignature(target);
-  if (!found.ok) {
-    if (found.reason === 'not_found') return respond({ result: 'invalid' });
-    return NextResponse.json(
-      { error: 'Verification unavailable.', code: 'VERIFY_UNAVAILABLE' },
-      { status: 503, headers: HEADERS },
-    );
-  }
-  const { stored } = found;
-  if (stored.state === 'valid') return valid(stored.signed, stored.keyStatus);
-  return respond({ result: stored.state });
+  return answer(await lookupReportSignature(target));
 }
