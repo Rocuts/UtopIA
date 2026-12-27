@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
@@ -42,6 +43,11 @@ describe('modo sin base', () => {
     expect(primero).toContain('Ley 2277 de 2022');
     expect(primero).toMatch(/35\s*%/);
   }, 30_000);
+
+  it('el despliegue lleva los archivos de normas', () => {
+    expect(readFileSync('.vercelignore', 'utf8')).not.toMatch(/tax_docs/);
+    expect(readFileSync('next.config.ts', 'utf8')).toMatch(/'\/api\/chat': \['\.\/src\/data\/tax_docs/);
+  });
 
   it('los documentos subidos no se buscan: no se guardaron', async () => {
     expect(await searchDocuments('balance', 3, { docType: 'user_upload' })).not.toContain('[Resultado');
