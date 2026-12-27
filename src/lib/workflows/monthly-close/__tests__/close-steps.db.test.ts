@@ -176,10 +176,13 @@ describe.skipIf(!HAS_TEST_DB)('cierre mensual/anual — Postgres', () => {
     for (const c of counts) expect(c.n, c.ref).toBe('1');
     const amt = Object.fromEntries(counts.map((c) => [c.ref.split(':').pop(), c.amt]));
     // Base = 4.000.000 posteados (el borrador de 9.000.000 no cuenta).
-    expect(amt.prima).toBe('333332.00');
-    expect(amt.cesantias).toBe('333332.00');
+    // Prestaciones por fracción exacta, no por la tasa redondeada (contab-nomina-24):
+    // prima y cesantías 4.000.000 / 12 (Arts. 306 y 249 CST); vacaciones
+    // 4.000.000 × 15 / 360 (Art. 186 CST).
+    expect(amt.prima).toBe('333333.33');
+    expect(amt.cesantias).toBe('333333.33');
     expect(amt.intereses_cesantias).toBe('40000.00');
-    expect(amt.vacaciones).toBe('166668.00');
+    expect(amt.vacaciones).toBe('166666.67');
     expect(amt.pension).toBe('480000.00');
     expect(amt.caja).toBe('160000.00');
 

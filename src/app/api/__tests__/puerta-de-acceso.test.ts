@@ -14,6 +14,7 @@ const PUBLIC = [
   'system/capabilities',
   'v1/docs',
   'v1/openapi.json',
+  'verificar', // verificación de la firma por quien recibió el informe; límite por IP
 ];
 const GATE =
   /await requireAuthSession\(|withApiV1\(|checkCronAuth\(|timingSafeEqual\(|verifyUnsubscribeToken\(|(?:check|require|assert|is|verify)Admin\w*\(/;
