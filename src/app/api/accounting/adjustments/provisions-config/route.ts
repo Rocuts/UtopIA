@@ -9,6 +9,7 @@ import { getDb } from '@/lib/db/client';
 import { provisionsConfig } from '@/lib/db/schema';
 import { isAutoAdjustmentsEnabled } from '@/lib/accounting/adjustments';
 import {
+  assertAccountsOwned,
   errorResponse,
   ok,
   disabled503,
@@ -55,6 +56,10 @@ export async function POST(req: Request) {
   try {
     const ws = await getOrCreateWorkspace();
     const db = getDb();
+    await assertAccountsOwned(ws.id, [
+      parsed.data.expenseAccountId,
+      parsed.data.liabilityAccountId,
+    ]);
     const [row] = await db
       .insert(provisionsConfig)
       .values({

@@ -48,6 +48,7 @@ import {
   type ReverseEntryInput,
   type VoidDraftInput,
 } from '../types';
+import { idsOutsideWorkspace } from '../ownership';
 import { buildReversalLines, normalizeAmount, validateBalance } from './validate';
 import { pickPeriodForDate } from '@/lib/accounting/periods/ranges';
 
@@ -67,9 +68,10 @@ const BASE_BACKOFF_MS = 50;
 
 function isRetryableError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
-  // node-postgres surfaces SQLSTATE on `code`.
-  const code = (err as { code?: unknown }).code;
-  return code === '40001' || code === '40P01';
+  // Drizzle envuelve el error de pg (`Failed query: …`) y deja el SQLSTATE en
+  // `cause`: sin mirarlo, un conflicto de serialización no se reintentaba.
+  const { code, cause } = err as { code?: unknown; cause?: unknown };
+  return code === '40001' || code === '40P01' || (cause !== err && isRetryableError(cause));
 }
 
 async function retryOnSerialization<T>(fn: () => Promise<T>): Promise<T> {
@@ -245,6 +247,29 @@ async function validateAccounts(
         `${hint}: cuenta ${a.code} requiere centro de costo`,
       );
     }
+  }
+
+  // Los auxiliares también llegan del cliente: la FK no distingue empresas.
+  const foreignThirdParties = await idsOutsideWorkspace(
+    'thirdParty',
+    workspaceId,
+    lines.map((l) => l.thirdPartyId),
+    tx,
+  );
+  if (foreignThirdParties.length > 0) {
+    throw new DoubleEntryError(ERR.INVALID_LINES, 'Un tercero del asiento no existe en este workspace');
+  }
+  const foreignCostCenters = await idsOutsideWorkspace(
+    'costCenter',
+    workspaceId,
+    lines.map((l) => l.costCenterId),
+    tx,
+  );
+  if (foreignCostCenters.length > 0) {
+    throw new DoubleEntryError(
+      ERR.INVALID_LINES,
+      'Un centro de costo del asiento no existe en este workspace',
+    );
   }
 }
 

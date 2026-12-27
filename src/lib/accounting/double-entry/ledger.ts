@@ -150,8 +150,14 @@ export async function listLedgerLines(params: LedgerLinesParams): Promise<Ledger
       .from(journalLines)
       .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
       .innerJoin(accountingPeriods, eq(accountingPeriods.id, journalEntries.periodId))
-      .leftJoin(thirdParties, eq(thirdParties.id, journalLines.thirdPartyId))
-      .leftJoin(costCenters, eq(costCenters.id, journalLines.costCenterId))
+      .leftJoin(
+      thirdParties,
+      and(eq(thirdParties.id, journalLines.thirdPartyId), eq(thirdParties.workspaceId, params.workspaceId)),
+    )
+      .leftJoin(
+      costCenters,
+      and(eq(costCenters.id, journalLines.costCenterId), eq(costCenters.workspaceId, params.workspaceId)),
+    )
       .where(
         and(
           ...lineFilters(params),
@@ -194,8 +200,14 @@ export async function listLedgerLines(params: LedgerLinesParams): Promise<Ledger
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
     .innerJoin(chartOfAccounts, eq(chartOfAccounts.id, journalLines.accountId))
-    .leftJoin(thirdParties, eq(thirdParties.id, journalLines.thirdPartyId))
-    .leftJoin(costCenters, eq(costCenters.id, journalLines.costCenterId))
+    .leftJoin(
+      thirdParties,
+      and(eq(thirdParties.id, journalLines.thirdPartyId), eq(thirdParties.workspaceId, params.workspaceId)),
+    )
+    .leftJoin(
+      costCenters,
+      and(eq(costCenters.id, journalLines.costCenterId), eq(costCenters.workspaceId, params.workspaceId)),
+    )
     .where(and(...conds))
     .orderBy(
       asc(journalEntries.entryDate),
