@@ -58,7 +58,7 @@ firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
 - Partes IV/V idempotentes por versión, con `regenerate` explícito.
 - Datos personales: autorización, solicitudes con plazo, exportación y supresión con retención legal.
 - 401 uniforme, propiedad por objeto, guard de destinos salientes, límites reales de archivos, CI con auditoría y SBOM.
-- React 19 sin errores de lint, WCAG 2.2 en el workspace, límites de error y 404.
+- React 19 sin errores de lint; accesibilidad del workspace revisada con axe y teclado; límites de error y 404.
 
 ## Operación pendiente
 
