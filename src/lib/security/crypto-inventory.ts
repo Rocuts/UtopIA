@@ -286,6 +286,16 @@ export const CRYPTO_INVENTORY: readonly CryptoAsset[] = [
     action: 'Ninguna. Es una huella: la autoría la acredita la firma híbrida (firma-informes).',
   },
   {
+    id: 'constancia-privacidad',
+    use: 'Huella del texto de la política autorizada y radicado de las solicitudes',
+    purpose: 'identificador',
+    algorithm: 'SHA-256 y crypto.randomInt',
+    files: ['src/lib/privacy/consentimiento.ts', 'src/lib/privacy/solicitudes.ts'],
+    quantum: 'resistente',
+    harvestNowDecryptLater: false,
+    action: 'Ninguna.',
+  },
+  {
     id: 'reserva-auditoria',
     use: 'Identificador determinista y token de la reserva de las Partes IV/V',
     purpose: 'identificador',

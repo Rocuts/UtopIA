@@ -71,7 +71,7 @@ export const dict = {
     chat: {
       inputPlaceholder: 'Describa su caso contable o tributario...',
       demoTag: 'Versión de demostración',
-      confidential: 'Su consulta es privada y confidencial.',
+      confidential: 'Su consulta se trata según nuestra política de datos.',
       title: 'Iniciar Consulta',
       disclaimer: '1+1 es una herramienta de asistencia profesional potenciada por IA. No reemplaza el criterio profesional de un contador público. Toda recomendación debe ser validada por un profesional certificado.',
     },
@@ -81,7 +81,7 @@ export const dict = {
       errorMsg: 'Hubo un error al procesar su consulta. Por favor, intente nuevamente.',
       voiceDemo: 'Recibí un requerimiento ordinario de la DIAN por inconsistencias en mi declaración de renta del año gravable 2024.',
       disclaimerTitle: 'Aviso Profesional',
-      disclaimerText: '1+1 proporciona análisis y recomendaciones con fines de asistencia profesional y NO sustituye el criterio de un contador público certificado. Toda la información es procesada con cifrado de extremo a extremo. Cumplimos con la Ley 1581 de Protección de Datos.',
+      disclaimerText: '1+1 proporciona análisis y recomendaciones con fines de asistencia profesional y NO sustituye el criterio de un contador público certificado.',
       acceptBtn: 'Entiendo y Acepto',
       clear: 'Limpiar',
       voiceConnecting: 'Conectando...',
@@ -101,7 +101,7 @@ export const dict = {
       q2: '¿Qué tipo de requerimientos de la DIAN pueden analizar?',
       a2: 'Requerimientos ordinarios, especiales, pliegos de cargos, liquidaciones oficiales y emplazamientos por inconsistencias en IVA, renta, retenciones y facturación electrónica.',
       q3: '¿Cómo manejan la confidencialidad?',
-      a3: 'Toda la información es procesada con cifrado de extremo a extremo. No almacenamos datos sensibles de manera permanente y cumplimos con la Ley 1581 de Protección de Datos.',
+      a3: 'La información viaja cifrada. La procesan nuestros servidores y proveedores de IA y alojamiento. Vea /privacidad.',
       q4: '¿Pueden ayudarme con la devolución de saldos a favor?',
       a4: 'Sí. Preparamos el expediente técnico completo, validamos soportes y acompañamos el proceso ante la DIAN hasta la resolución favorable.',
       q5: '¿Qué diferencia hay entre 1+1 y un software contable?',
@@ -1087,7 +1087,7 @@ export const dict = {
       },
       security: {
         title: 'Almacenamiento de credenciales',
-        advisory: 'Las credenciales ERP se guardan actualmente en localStorage del navegador. Sprint 3 introducirá un vault cifrado en backend.',
+        advisory: 'Las credenciales ERP se guardan cifradas en el servidor; este navegador conserva una copia local de sus conexiones.',
         keysLabel: 'Claves activas en este navegador:',
         keys: {
           theme: 'Tema de UI',
@@ -1941,7 +1941,7 @@ export const dict = {
       errorMsg: 'There was an error processing your query. Please try again.',
       voiceDemo: 'I received an ordinary requirement from DIAN for inconsistencies in my income tax return for fiscal year 2024.',
       disclaimerTitle: 'Professional Notice',
-      disclaimerText: '1+1 provides analysis and recommendations for professional assistance purposes and is NOT a substitute for the judgment of a certified public accountant. All information is processed with end-to-end encryption. We comply with Law 1581 on Data Protection.',
+      disclaimerText: '1+1 provides analysis and recommendations for professional assistance purposes and is NOT a substitute for the judgment of a certified public accountant.',
       acceptBtn: 'I Understand and Agree',
       clear: 'Clear',
       voiceConnecting: 'Connecting...',
@@ -1961,7 +1961,7 @@ export const dict = {
       q2: 'What types of DIAN requirements can you analyze?',
       a2: 'Ordinary requirements, special requirements, charges briefs, official assessments, and citations for inconsistencies in VAT, income tax, withholdings, and electronic invoicing.',
       q3: 'How do you handle confidentiality?',
-      a3: 'All information is processed with end-to-end encryption. We do not permanently store sensitive data and we comply with Law 1581 on Data Protection.',
+      a3: 'Data travels encrypted. Our servers and AI and hosting providers process it. See /privacidad.',
       q4: 'Can you help me with tax refund recovery?',
       a4: 'Yes. We prepare the complete technical file, validate supporting documentation, and accompany the process before DIAN until a favorable resolution.',
       q5: 'What is the difference between 1+1 and accounting software?',
@@ -2946,7 +2946,7 @@ export const dict = {
       },
       security: {
         title: 'Credential storage',
-        advisory: 'ERP credentials are currently stored in browser localStorage. Sprint 3 will introduce an encrypted backend vault.',
+        advisory: 'ERP credentials are stored encrypted on the server; this browser keeps a local copy of your connections.',
         keysLabel: 'Active keys in this browser:',
         keys: {
           theme: 'UI theme',

@@ -28,6 +28,7 @@ const NAV = [
       { label: 'Iniciar sesión', href: '/login' },
       { label: 'Configuración', href: '/workspace/settings' },
       { label: 'Admin', href: '/admin' },
+      { label: 'Privacidad', href: '/privacidad' },
     ],
   },
 ];

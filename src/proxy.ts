@@ -141,6 +141,7 @@ const RATE_LIMITS: Record<string, number> = {
   '/api/repair-session': 30,
   '/api/rag': 30,
   '/api/web-search': 20,
+  '/api/privacidad': 20,
   '/api/tools/sanction': 30,
   '/api/tools/calendar': 30,
 

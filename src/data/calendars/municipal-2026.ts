@@ -43,12 +43,12 @@ const BOGOTA: CityCalendar = {
     { obligation: 'ICA Anual', period: 'Año gravable 2025', dueDate: '2026-03-20', regime: 'Simplificado', notes: 'Contribuyentes con ingresos < 3,500 UVT' },
 
     // ── Retención de ICA (ReteICA) — Bimestral ──
-    // Contrastado sólo el bimestre 6 (Resolución SDH-000195 de 2025).
-    { obligation: 'Retención de ICA', period: 'Bimestre 1', dueDate: '2026-03-18', notes: 'Agentes de retención de ICA' },
-    { obligation: 'Retención de ICA', period: 'Bimestre 2', dueDate: '2026-05-19' },
+    // Bimestres 1 a 6 contrastados con dos fuentes secundarias coincidentes.
+    { obligation: 'Retención de ICA', period: 'Bimestre 1', dueDate: '2026-03-20', notes: 'Agentes de retención de ICA' },
+    { obligation: 'Retención de ICA', period: 'Bimestre 2', dueDate: '2026-05-22' },
     { obligation: 'Retención de ICA', period: 'Bimestre 3', dueDate: '2026-07-17' },
     { obligation: 'Retención de ICA', period: 'Bimestre 4', dueDate: '2026-09-18' },
-    { obligation: 'Retención de ICA', period: 'Bimestre 5', dueDate: '2026-11-18' },
+    { obligation: 'Retención de ICA', period: 'Bimestre 5', dueDate: '2026-11-20' },
     { obligation: 'Retención de ICA', period: 'Bimestre 6', dueDate: '2027-01-15' },
 
     // ── Predial Unificado ──
@@ -59,7 +59,7 @@ const BOGOTA: CityCalendar = {
     { obligation: 'Predial Unificado', period: 'Cuota 4', dueDate: '2026-12-11' },
 
     // ── Vehículos ──
-    { obligation: 'Impuesto de Vehículos', period: 'Pago con descuento', dueDate: '2026-05-29', notes: 'Descuento ~10% por pronto pago' },
+    { obligation: 'Impuesto de Vehículos', period: 'Pago con descuento', dueDate: '2026-05-15', notes: 'Descuento ~10% por pronto pago' },
     { obligation: 'Impuesto de Vehículos', period: 'Plazo sin descuento', dueDate: '2026-07-24' },
 
     // ── Sobretasa Bomberil ──

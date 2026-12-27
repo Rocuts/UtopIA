@@ -31,6 +31,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { AvisoIA } from '@/components/privacy/AvisoIA';
 import { useRepairChat, type RepairToolInvocation } from './useRepairChat';
 import { AdjustmentCard } from './AdjustmentCard';
 import { ValidationStatusStrip } from './ValidationStatusStrip';
@@ -791,6 +792,7 @@ export function RepairChat({
               </motion.div>
             )}
           </AnimatePresence>
+          <AvisoIA idioma={language} />
         </div>
       </div>
     </motion.section>

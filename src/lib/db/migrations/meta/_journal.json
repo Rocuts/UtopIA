@@ -166,6 +166,14 @@
       "tag": "0023_wp10_puc_2650_alignment",
       "breakpoints": true,
       "hash": "wp10-puc-2650-alignment-manual"
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798329600000,
+      "tag": "0024_privacidad",
+      "breakpoints": true,
+      "hash": "privacidad-manual"
     }
   ]
 }

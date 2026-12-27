@@ -50,6 +50,7 @@
 
 import { valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
 import {
+  NOTA_CONDICION_114_1_2027,
   NOTA_VERIFICACION_LEY_2646,
   TOPE_IBC_SMMLV,
   anioDe,
@@ -207,6 +208,10 @@ export function costoEmpleado(
         ? 'empleador_no_beneficiario'
         : 'sin_confirmar';
   const exonerado = exoneracion114_1Estado === 'aplicada';
+  if (hayTarifaMarginal && (exonerado || exoneracion114_1Estado === 'parcial')) {
+    // La condición se declara sin año: la de 2026 podría no servir desde 2027.
+    notas.push(NOTA_CONDICION_114_1_2027);
+  }
   if (exoneracion114_1Estado === 'parcial') {
     notas.push(NOTA_VERIFICACION_LEY_2646);
     if (integral) {
@@ -228,6 +233,9 @@ export function costoEmpleado(
   const cesantiasCop = integral ? 0 : salario / 12;
   const interesesCesantiasCop = cesantiasCop * 0.12;
   const vacacionesCop = (salario * 15) / 360;
+  if (hayTarifaMarginal && (exonerado || exoneracion114_1Estado === 'sin_confirmar')) {
+    notas.push(NOTA_VERIFICACION_LEY_2646);
+  }
   let ahorroPotencial114_1Cop = 0;
   if (exoneracion114_1Estado === 'sin_confirmar') {
     const siFuera = aportesExonerables({ ...bases, beneficiario: true });

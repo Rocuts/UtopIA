@@ -27,6 +27,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
 import { MARKDOWN_SANITIZE_SCHEMA } from '@/lib/security/markdown-sanitize-schema';
 import { cn } from '@/lib/utils';
+import { AvisoIA } from '@/components/privacy/AvisoIA';
 import { consumeSSE } from '@/lib/sse/consume';
 import { DOCUMENT_MAX_CHARS } from '@/lib/validation/schemas';
 import type { FinancialReport, CompanyInfo } from '@/lib/agents/financial/types';
@@ -555,6 +556,7 @@ export function ReportFollowUpChat({
                   {isStreaming ? copy.sending : copy.sendLabel}
                 </button>
               </div>
+              <AvisoIA idioma={language} />
             </div>
           </motion.div>
         )}

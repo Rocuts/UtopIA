@@ -766,52 +766,46 @@ export async function seedTaxRulesCo2026(): Promise<void> {
   for (const rule of BUILT_IN_RULES) {
     const triggersJson = JSON.stringify(rule.applicableTriggers);
 
-    await db.execute(
-      sql`
-        INSERT INTO tax_rules (
-          workspace_id,
-          code,
-          tax_type,
-          description,
-          rate,
-          tax_account_code,
-          account_side,
-          is_deductible,
-          apply_threshold_uvt,
-          applicable_triggers,
-          valid_from,
-          valid_until,
-          is_active
-        )
-        VALUES (
-          NULL,
-          ${rule.code},
-          ${rule.taxType}::tax_type,
-          ${rule.description},
-          ${rule.rate},
-          ${rule.taxAccountCode},
-          ${rule.accountSide},
-          ${rule.isDeductible},
-          ${rule.applyThresholdUvt},
-          ${triggersJson}::jsonb,
-          ${rule.validFrom}::timestamptz,
-          ${rule.validUntil}::timestamptz,
-          true
-        )
-        ON CONFLICT ON CONSTRAINT tr_ws_code_uniq DO UPDATE
-          SET description         = EXCLUDED.description,
-              rate                = EXCLUDED.rate,
-              tax_account_code    = EXCLUDED.tax_account_code,
-              account_side        = EXCLUDED.account_side,
-              is_deductible       = EXCLUDED.is_deductible,
-              apply_threshold_uvt = EXCLUDED.apply_threshold_uvt,
-              applicable_triggers = EXCLUDED.applicable_triggers,
-              valid_from          = EXCLUDED.valid_from,
-              valid_until         = EXCLUDED.valid_until,
-              is_active           = EXCLUDED.is_active,
-              updated_at          = now()
-      `,
-    );
+    // UPDATE y, si no había fila, INSERT. `ON CONFLICT` no sirve aquí: el índice
+    // único es (workspace_id, code) y dos NULL no chocan, así que cada corrida
+    // duplicaría las reglas globales.
+    await db.transaction(async (tx) => {
+      const actualizada = await tx.execute(
+        sql`
+          UPDATE tax_rules
+             SET tax_type            = ${rule.taxType}::tax_type,
+                 description         = ${rule.description},
+                 rate                = ${rule.rate},
+                 tax_account_code    = ${rule.taxAccountCode},
+                 account_side        = ${rule.accountSide},
+                 is_deductible       = ${rule.isDeductible},
+                 apply_threshold_uvt = ${rule.applyThresholdUvt},
+                 applicable_triggers = ${triggersJson}::jsonb,
+                 valid_from          = ${rule.validFrom}::timestamptz,
+                 valid_until         = ${rule.validUntil}::timestamptz,
+                 is_active           = true,
+                 updated_at          = now()
+           WHERE workspace_id IS NULL
+             AND code = ${rule.code}
+        `,
+      );
+      if ((actualizada.rowCount ?? 0) > 0) return;
+      await tx.execute(
+        sql`
+          INSERT INTO tax_rules (
+            workspace_id, code, tax_type, description, rate, tax_account_code,
+            account_side, is_deductible, apply_threshold_uvt, applicable_triggers,
+            valid_from, valid_until, is_active
+          )
+          VALUES (
+            NULL, ${rule.code}, ${rule.taxType}::tax_type, ${rule.description},
+            ${rule.rate}, ${rule.taxAccountCode}, ${rule.accountSide},
+            ${rule.isDeductible}, ${rule.applyThresholdUvt}, ${triggersJson}::jsonb,
+            ${rule.validFrom}::timestamptz, ${rule.validUntil}::timestamptz, true
+          )
+        `,
+      );
+    });
     console.log(`[seed] Regla ${rule.code} OK`);
   }
 

@@ -80,6 +80,9 @@ export const ANIO_LEY_2646 = 2027;
 export const NOTA_VERIFICACION_LEY_2646 =
   'Ley 2646 de 2026: tarifas confirmadas en fuentes secundarias coincidentes, no en el Diario Oficial. Verifíquelas con su operador PILA antes de pagar.';
 
+export const NOTA_CONDICION_114_1_2027 =
+  'Desde 2027 el empleador persona natural sólo accede a la exoneración si tiene entre 2 y 5 trabajadores, según fuentes secundarias. Confirme que la condición declarada sigue vigente.';
+
 /* ─────────────── Exoneración de aportes — Art. 114-1 E.T. ─────────────── */
 
 /** Tarifas plenas a cargo del empleador (sin exoneración). */

@@ -34,6 +34,7 @@ import { RepairChat } from './repair/RepairChat';
 import { ReportDiff } from './ReportDiff';
 import { HtmlReportViewer } from './HtmlReportViewer';
 import { AuditReuseNotice } from './AuditReuseNotice';
+import { AvisoIA } from '@/components/privacy/AvisoIA';
 import type {
   ProvisionalFlag,
   Adjustment,
@@ -2568,6 +2569,7 @@ function ReportViewer({
 
         {/* Report content */}
         <div className="report-prose-root px-8 py-6 max-w-4xl mx-auto">
+          <AvisoIA idioma={language} />
           <div className="prose prose-sm max-w-none text-n-900 prose-headings:text-n-900 prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-gold-500 prose-strong:text-n-900 prose-table:border prose-table:border-n-200 prose-th:bg-n-50 prose-th:px-3 prose-th:py-2 prose-th:text-xs prose-th:font-medium prose-td:px-3 prose-td:py-2 prose-td:text-sm prose-td:border-t prose-td:border-n-100">
             {sections.length > 0 ? (
               sections.map((s) => (

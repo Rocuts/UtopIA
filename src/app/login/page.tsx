@@ -1,9 +1,13 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authClient } from '@/lib/auth/client';
+import { CasillaAutorizacion } from '@/components/privacy/CasillaAutorizacion';
+import { PasoAutorizacion } from '@/components/privacy/PasoAutorizacion';
+import { ENLACE, FOCO } from '@/components/privacy/estilos';
+import { autorizar, ErrorPrivacidad, estadoAutorizacion, versionVigente } from '@/lib/privacy/cliente';
 
 /**
  * Inicio de sesion con credenciales.
@@ -25,6 +29,9 @@ export async function signInWithCredentials(args: {
     rememberMe: args.rememberMe,
   });
 }
+
+/** Paso de autorización pendiente antes de entrar al workspace. */
+type Pendiente = { canal: 'registro' | 'ingreso'; version: string | null; actualizada?: boolean };
 
 function LoginContent() {
   const router = useRouter();
@@ -53,6 +60,23 @@ function LoginContent() {
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Autorización de datos: sin marcar por defecto y sólo exigida al registrarse.
+  const [autoriza, setAutoriza] = useState(false);
+  const [version, setVersion] = useState<string | null>(null);
+  const [pendiente, setPendiente] = useState<Pendiente | null>(null);
+
+  // Versión de la política enlazada en la casilla. Si no carga aquí, se vuelve a
+  // pedir al guardar.
+  useEffect(() => {
+    if (mode !== 'signup') return;
+    let vigente = true;
+    versionVigente()
+      .then((v) => vigente && setVersion(v))
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [mode]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -66,13 +90,44 @@ function LoginContent() {
         setLoading(false);
         return;
       }
+      // La fecha y la versión las pone el servidor. Si no se guarda, no se
+      // continúa en silencio: se muestra el fallo y se reintenta.
+      try {
+        await autorizar('registro', version ?? (await versionVigente()));
+      } catch (err) {
+        // Sin la migración no hay dónde guardar la constancia y reintentar no
+        // sirve. Se le pedirá en un ingreso posterior, cuando la tabla exista.
+        if (err instanceof ErrorPrivacidad && err.codigo === 'almacen_no_disponible') {
+          router.push(next);
+          return;
+        }
+        setPendiente({ canal: 'registro', version });
+        setLoading(false);
+        return;
+      }
       router.push(next);
       return;
     }
 
     const { error: err } = await signInWithCredentials({ email, password, rememberMe });
     if (err) {
-      setError(err.message ?? 'Credenciales incorrectas.');
+      setError(
+        err.status === 401
+          ? 'Correo o contraseña incorrectos.'
+          : (err.message ?? 'No se pudo iniciar sesión.'),
+      );
+      setLoading(false);
+      return;
+    }
+    // Usuario existente sin autorización vigente: se le pide, sin bloquearlo. Un
+    // fallo al consultar no impide entrar; la pedirá el próximo ingreso.
+    const estado = await estadoAutorizacion().catch(() => null);
+    if (estado?.pedir) {
+      setPendiente({
+        canal: 'ingreso',
+        version: estado.versionVigente,
+        actualizada: estado.estado === 'otorgada',
+      });
       setLoading(false);
       return;
     }
@@ -84,10 +139,11 @@ function LoginContent() {
   return (
     <div
       style={{
-        display: 'grid',
-        gridTemplateColumns: '1.05fr 0.95fr',
         minHeight: '100vh',
       }}
+      // Una columna cuando el panel de marca se oculta: con dos fijas, el
+      // formulario quedaba en media pantalla en el teléfono.
+      className="grid grid-cols-1 min-[861px]:grid-cols-[1.05fr_0.95fr]"
     >
       {/* ── BRAND SIDE ── */}
       <aside
@@ -95,13 +151,14 @@ function LoginContent() {
           position: 'relative',
           overflow: 'hidden',
           padding: '56px clamp(36px, 5vw, 72px)',
-          display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
           background: 'linear-gradient(160deg, #1A1611, #2F2A20)',
           color: '#FCFBF8',
         }}
-        className="max-[860px]:hidden"
+        // `display` va en la clase: en `style` le ganaba a `hidden` y el panel no se
+        // ocultaba en el teléfono.
+        className="flex max-[860px]:hidden"
       >
         {/* floating blob */}
         <div
@@ -155,7 +212,7 @@ function LoginContent() {
             textDecoration: 'none',
             marginTop: 24,
           }}
-          className="hover:text-[#FCFBF8] transition-colors"
+          className="hover:text-[#FCFBF8] transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7"/>
@@ -235,12 +292,23 @@ function LoginContent() {
             </span>
           </div>
 
+          {pendiente ? (
+            <PasoAutorizacion
+              canal={pendiente.canal}
+              version={pendiente.version}
+              actualizada={pendiente.actualizada}
+              onListo={() => router.push(next)}
+              onOmitir={pendiente.canal === 'ingreso' ? () => router.push(next) : undefined}
+            />
+          ) : (
+          <>
           {/* segmented tabs */}
           <div className="flex p-[3px] rounded-xl bg-n-100 border border-n-200 mb-7">
             <button
               type="button"
+              aria-pressed={isLogin}
               onClick={() => { setMode('login'); setError(null); }}
-              className={`flex-1 text-sm font-semibold py-2 rounded-lg transition-all ${
+              className={`${FOCO} flex-1 text-sm font-semibold py-2 rounded-lg transition-all ${
                 isLogin
                   ? 'bg-n-0 text-n-1000 shadow-sm'
                   : 'bg-transparent text-n-600 hover:text-n-800'
@@ -250,8 +318,9 @@ function LoginContent() {
             </button>
             <button
               type="button"
+              aria-pressed={!isLogin}
               onClick={() => { setMode('signup'); setError(null); }}
-              className={`flex-1 text-sm font-semibold py-2 rounded-lg transition-all ${
+              className={`${FOCO} flex-1 text-sm font-semibold py-2 rounded-lg transition-all ${
                 !isLogin
                   ? 'bg-n-0 text-n-1000 shadow-sm'
                   : 'bg-transparent text-n-600 hover:text-n-800'
@@ -352,7 +421,7 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="text-n-500 hover:text-n-800 transition-colors p-0 bg-transparent border-none cursor-pointer"
+                  className={`text-n-600 hover:text-n-1000 transition-colors p-1 bg-transparent border-none cursor-pointer ${FOCO}`}
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 >
                   {showPassword ? (
@@ -380,28 +449,35 @@ function LoginContent() {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="accent-gold-500 w-[15px] h-[15px]"
+                    className="accent-gold-600 w-[15px] h-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0"
                   />
                   Recordarme
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-sm text-gold-600 font-medium hover:text-gold-700 transition-colors"
+                  className={`text-sm ${ENLACE}`}
                 >
                   ¿Olvidó su contraseña?
                 </Link>
               </div>
             )}
 
-            {error && (
-              <p className="text-sm text-red-500 dark:text-red-400">{error}</p>
+            {!isLogin && (
+              <CasillaAutorizacion id="login-autorizacion" marcada={autoriza} onCambio={setAutoriza} />
             )}
+
+            {/* La región existe siempre: así el lector de pantalla anuncia el
+                error cuando aparece. */}
+            <div role="alert" id="login-error" className="text-sm text-danger">
+              {error}
+            </div>
 
             {/* submit */}
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 rounded-xl bg-gold-600 hover:bg-gold-700 disabled:opacity-60 flex items-center justify-center gap-2 text-sm font-semibold text-n-0 transition-colors mt-1"
+              aria-describedby="login-error"
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0 w-full h-12 rounded-xl bg-gold-600 hover:bg-gold-700 disabled:opacity-60 flex items-center justify-center gap-2 text-sm font-semibold text-n-0 transition-colors mt-1"
             >
               {!loading && (
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -476,7 +552,7 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => { setMode('signup'); setError(null); }}
-                  className="text-gold-600 font-medium hover:text-gold-700 transition-colors bg-transparent border-none cursor-pointer p-0"
+                  className={`${ENLACE} bg-transparent border-none cursor-pointer p-0`}
                 >
                   Cree una
                 </button>
@@ -487,18 +563,14 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => { setMode('login'); setError(null); }}
-                  className="text-gold-600 font-medium hover:text-gold-700 transition-colors bg-transparent border-none cursor-pointer p-0"
+                  className={`${ENLACE} bg-transparent border-none cursor-pointer p-0`}
                 >
                   Inicie sesión
                 </button>
               </>
             )}
           </p>
-
-          {!isLogin && (
-            <p className="text-xs text-n-500 mt-4 leading-snug">
-              Al crear una cuenta acepta nuestros Términos y la Política de Tratamiento de Datos (Ley 1581 de 2012).
-            </p>
+          </>
           )}
         </div>
       </main>

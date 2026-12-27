@@ -32,7 +32,9 @@
 //   Oficial no se genera asiento: si algún trabajador supera 3 SMMLV se omite
 //   con `ley_2646_marginal_rate_unconfirmed` (N/D).
 //
-// income_tax: ver income-tax.ts
+// income_tax: ver income-tax.ts. Desde 2027 se omite con
+//   `ley_2646_sobretasa_sin_confirmar` si el mes anualizado llega a 38.000 UVT y
+//   la tarifa configurada sigue en la general del 35 %.
 //
 // Algoritmo por provisión laboral:
 //   1. Base = saldo débito neto del período de las cuentas en
@@ -50,6 +52,8 @@ import type { AccountingPeriodRow, ProvisionsConfigRow } from '@/lib/db/schema';
 import type { CreateEntryInput, JournalLineInput } from '@/lib/accounting/types';
 import type { ProvisionLine, ProvisionsPreview } from '../types';
 import { reglaExoneracion114_1 } from '@/lib/payroll/normativa-laboral';
+import { exigirParametro, valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
+import { reglaBloqueadaPorReforma } from '@/lib/normativa/reformas/ley-2646-2026';
 import { computePretaxIncome } from './income-tax';
 
 // ---------------------------------------------------------------------------
@@ -197,6 +201,21 @@ export interface ProvisionsCalcInput {
   smmlvCop?: string | null;
 }
 
+/**
+ * Ley 2646 de 2026: sobretasa de renta para sociedades desde 38.000 UVT de renta
+ * gravable, sin cotejar con el Diario Oficial. La tarifa general (35 %) no cambia,
+ * así que sólo se omite cuando el mes, anualizado, alcanza el umbral y la
+ * configuración sigue en la general. Quien confirme la sobretasa sube la tarifa.
+ */
+function sobretasaPorConfirmar(anio: number, tarifa: string | number, baseMes: bigint): boolean {
+  if (!reglaBloqueadaPorReforma({ claveCalculo: 'renta_pj_tarifa', anioGravable: anio })) return false;
+  if (Number(tarifa) > 0.35) return false;
+  // Sin UVT oficial del año se usa la última expedida: es menor y el umbral
+  // resulta más estricto.
+  const uvt = valorParaLiquidar('UVT', anio) ?? exigirParametro('UVT', 2026);
+  return baseMes * BigInt(12) >= BigInt(uvt) * BigInt(38_000) * BigInt(100);
+}
+
 export function calculateProvisions(
   input: ProvisionsCalcInput,
 ): ProvisionsPreview {
@@ -239,6 +258,13 @@ export function calculateProvisions(
       }
       // Sobre pérdida no hay provisión de renta corriente.
       if (baseCentavos < ZERO) baseCentavos = ZERO;
+      if (sobretasaPorConfirmar(period.year, cfg.rate, baseCentavos)) {
+        skipped.push({
+          provisionType: cfg.provisionType,
+          reason: 'ley_2646_sobretasa_sin_confirmar',
+        });
+        continue;
+      }
       baseByCostCenter.set('', baseCentavos);
     } else {
       if (cfg.provisionType === 'parafiscales') {

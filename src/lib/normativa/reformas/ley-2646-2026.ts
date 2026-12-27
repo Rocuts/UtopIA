@@ -6,7 +6,8 @@
 // síntesis de fuentes SECUNDARIAS; ninguna medida se cotejó con el Diario
 // Oficial. Por eso ninguna lleva `verificacion: 'primaria'` y los calculadores
 // no liquidan con sus cifras: para el periodo afectado devuelven N/D o un aviso
-// visible, nunca la regla de 2026 en silencio.
+// visible, nunca la regla de 2026 en silencio. Excepción: la nómina sí liquida los
+// aportes de 2027 (fuentes coincidentes) y lo advierte en sus notas.
 //
 // Periodo: los impuestos de periodo se rigen por la ley vigente antes de
 // iniciarlo (Arts. 338 y 363 C.P.). El año gravable 2026, que se declara en
@@ -362,7 +363,7 @@ export const MEDIDAS_LEY_2646: readonly MedidaReforma[] = [
     },
     articulos: ['Art. 114-1 E.T.'],
     resumen:
-      'La exoneración de salud, SENA e ICBF baja de menos de 10 SMLMV a hasta 3 SMLMV. Las fuentes señalan que sobre el exceso se cotiza 15 % (salud), 5 % (ICBF) y 3 % (SENA).',
+      'La exoneración de salud, SENA e ICBF baja de menos de 10 SMLMV a hasta 3 SMLMV. Las fuentes señalan que sobre el exceso se cotiza 15 % (salud), 5 % (ICBF) y 3 % (SENA), y que la persona natural empleadora debe tener de 2 a 5 trabajadores.',
     vigenteDesde: ENERO_2027,
     periodoGravableDesde: 2027,
     periodoGravableHasta: null,

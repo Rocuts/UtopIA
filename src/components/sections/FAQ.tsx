@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ENLACE } from '@/components/privacy/estilos';
 
-const FAQS = [
+const FAQS: Array<{ q: string; a: ReactNode }> = [
   {
     q: '¿1+1 reemplaza a mi contador?',
     a: 'No. 1+1 potencia a su contador o firma con herramientas de IA para análisis más rápidos y fundamentados. El criterio profesional sigue siendo indispensable.',
@@ -15,7 +17,17 @@ const FAQS = [
   },
   {
     q: '¿Cómo manejan la confidencialidad?',
-    a: 'Toda la información se procesa con cifrado de extremo a extremo. Cumplimos con la Ley 1581 de Protección de Datos.',
+    a: (
+      <>
+        La información viaja cifrada y se separa por empresa. Para analizarla la procesan nuestros
+        servidores y proveedores de inteligencia artificial y de alojamiento fuera de Colombia. En la{' '}
+        <Link href="/privacidad" className={ENLACE}>
+          política de tratamiento de datos
+        </Link>{' '}
+        están los proveedores, las finalidades y cómo pedir la copia, la corrección o la supresión de
+        sus datos.
+      </>
+    ),
   },
   {
     q: '¿En qué se diferencia de un software contable?',

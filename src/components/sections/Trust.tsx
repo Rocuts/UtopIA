@@ -1,12 +1,13 @@
 'use client';
 
-import { BookMarked, Landmark, Scale, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
+import { BookMarked, Landmark, Scale } from 'lucide-react';
+import { ENLACE } from '@/components/privacy/estilos';
 
 const CHIPS = [
   { Icon: BookMarked, label: 'Estatuto Tributario' },
   { Icon: Landmark, label: 'Doctrina DIAN' },
   { Icon: Scale, label: 'Normas NIIF / NIC' },
-  { Icon: ShieldCheck, label: 'Ley 1581 de Protección de Datos' },
 ];
 
 export function Trust() {
@@ -33,7 +34,7 @@ export function Trust() {
             Fundamentado en normativa colombiana vigente.
           </h2>
           <p className="text-n-600 mt-3.5 leading-[1.65]" style={{ fontSize: '1.0625rem' }}>
-            Cada análisis se genera exclusivamente a partir de fuentes oficiales y regulación al día.
+            Los análisis parten del Estatuto Tributario, la doctrina de la DIAN y las NIIF. La búsqueda web también puede traer publicaciones especializadas: verifique siempre la fuente citada.
           </p>
         </div>
 
@@ -49,6 +50,14 @@ export function Trust() {
             </span>
           ))}
         </div>
+
+        <p className="mt-8 text-center text-sm text-n-700">
+          Sobre sus datos personales, consulte la{' '}
+          <Link href="/privacidad" className={ENLACE}>
+            política de tratamiento de datos
+          </Link>
+          .
+        </p>
       </div>
     </section>
   );

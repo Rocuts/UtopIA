@@ -25,11 +25,12 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { authClient } from '@/lib/auth/client';
+import { PrivacySection, usePrivacyNavLabel } from '@/components/settings/sections/PrivacySection';
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-type Panel = 'tema' | 'densidad' | 'idioma' | 'integraciones' | 'plan' | 'seguridad' | 'reset';
+type Panel = 'tema' | 'densidad' | 'idioma' | 'integraciones' | 'plan' | 'seguridad' | 'privacidad' | 'reset';
 type Theme = 'claro' | 'sistema' | 'oscuro';
 type Density = 'confortable' | 'compacto';
 type Lang = 'es' | 'en';
@@ -49,6 +50,7 @@ function useNavItems(): NavItem[] {
     { id: 'integraciones', label: s.navIntegraciones, icon: <Plug className="w-4 h-4" /> },
     { id: 'plan', label: s.navPlan, icon: <CreditCard className="w-4 h-4" /> },
     { id: 'seguridad', label: s.navSeguridad, icon: <Shield className="w-4 h-4" /> },
+    { id: 'privacidad', label: usePrivacyNavLabel(), icon: <Shield className="w-4 h-4" /> },
     { id: 'reset', label: s.navReset, icon: <RotateCcw className="w-4 h-4" /> },
   ];
 }
@@ -844,6 +846,7 @@ export default function SettingsPage() {
                 {activePanel === 'seguridad' && (
                   <SeguridadPanel />
                 )}
+                {activePanel === 'privacidad' && <PrivacySection />}
                 {activePanel === 'reset' && <ResetPanel />}
               </motion.div>
             </AnimatePresence>

@@ -8,6 +8,8 @@ import {
 } from '@/lib/payroll/prestaciones';
 import {
   cambiosLaboralesProximos,
+  NOTA_CONDICION_114_1_2027,
+  NOTA_VERIFICACION_LEY_2646,
   fechaISO,
   plazosCesantias,
   tarifaFondoSolidaridad,
@@ -46,7 +48,11 @@ describe('costoEmpleado 2027', () => {
     expect(b.arlCop).toBeCloseTo(10_062.83, 2); // 0,522 %
     expect(b.cajaCop).toBeCloseTo(77_109.84, 2); // 4 %
     expect(b.saludCop + b.senaCop + b.icbfCop).toBe(0);
-    expect(b.notas).toEqual([]);
+    // La condición declarada en 2026 no se da por vigente en silencio.
+    expect(b.notas).toEqual([NOTA_CONDICION_114_1_2027, NOTA_VERIFICACION_LEY_2646]);
+    expect(costoEmpleado(1_927_746, 1, { ...BENEF, fecha: '2026-12-31' }).notas).not.toContain(
+      NOTA_CONDICION_114_1_2027,
+    );
   });
 
   it('exonera HASTA 3 SMMLV ($5.783.238), incluido; un peso más paga sobre el exceso', () => {
@@ -76,6 +82,7 @@ describe('costoEmpleado 2027', () => {
   it('sin declarar: ahorro = tarifa plena menos la marginal, nunca negativo', () => {
     const b = costoEmpleado(8_000_000, 1, { fecha: ENERO });
     expect(b.exoneracion114_1Estado).toBe('sin_confirmar');
+    expect(b.notas).toContain(NOTA_VERIFICACION_LEY_2646);
     expect(b.ahorroPotencial114_1Cop).toBeCloseTo(1_080_000 - 509_855.26, 2);
     // Desde ≈7,3 SMMLV la tarifa marginal supera a la plena.
     expect(costoEmpleado(18_000_000, 1, { fecha: ENERO }).ahorroPotencial114_1Cop).toBe(0);

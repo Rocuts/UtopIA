@@ -165,3 +165,43 @@ describe('calculateProvisions — el asiento que se contabiliza', () => {
     expect(perdida.skipped[0]?.reason).toBe('zero_or_negative_base');
   });
 });
+
+// Umbral mensual con la UVT 2026: 38.000 × 52.374 / 12 = 165.851.000.
+describe('sobretasa de la Ley 2646 de 2026 sin confirmar', () => {
+  const provisionar = (year: number, pretaxIncome: string, rate = '0.350000') =>
+    calculateProvisions({
+      workspaceId: 'ws-test',
+      period: { id: 'p1', year, month: 1 } as never,
+      entryDate: new Date(`${year}-01-31`),
+      configs: [
+        {
+          provisionType: 'income_tax',
+          rate,
+          active: true,
+          baseAccountCodes: [],
+          expenseAccountId: 'acc-5405',
+          liabilityAccountId: 'acc-2404',
+          expenseAccountCode: '540505',
+          liabilityAccountCode: '240405',
+        } as never,
+      ],
+      periodBalances: [],
+      pretaxIncome,
+    });
+
+  it('desde el umbral no provisiona el 35 % en silencio', () => {
+    const p = provisionar(2027, '165851000.00');
+    expect(p.proposedEntries).toEqual([]);
+    expect(p.skipped).toEqual([
+      { provisionType: 'income_tax', reason: 'ley_2646_sobretasa_sin_confirmar' },
+    ]);
+  });
+
+  it('por debajo del umbral, en 2026 o con la tarifa ya subida sí provisiona', () => {
+    expect(provisionar(2027, '165850999.99').lines).toHaveLength(1);
+    expect(provisionar(2026, '2992000000.00').lines[0].provisionAmountCop).toBe('1047200000.00');
+    expect(provisionar(2027, '2992000000.00', '0.400000').lines[0].provisionAmountCop).toBe(
+      '1196800000.00',
+    );
+  });
+});
