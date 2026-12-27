@@ -70,7 +70,7 @@ export function SintetizadorCard({ data, loading, t, language = 'es' }: Sintetiz
         {...motionProps}
         className={cn(
           'relative overflow-hidden rounded-xl p-6 md:p-8',
-          'glass-elite-elevated glow-wine',
+          'glass-elite-elevated',
           'ring-1 ring-[rgb(168_56_56_/_0.4)]',
           'flex flex-col md:flex-row md:items-start gap-6 md:gap-8',
         )}
@@ -91,7 +91,7 @@ export function SintetizadorCard({ data, loading, t, language = 'es' }: Sintetiz
             <Sparkles className="h-6 w-6" strokeWidth={1.75} />
           </span>
           <div className="flex-1 min-w-0">
-            <p className="text-xs uppercase tracking-eyebrow text-area-escudo font-medium mb-1">
+            <p className="text-xs text-area-escudo font-medium mb-1">
               {t.title}
             </p>
 
@@ -122,7 +122,7 @@ export function SintetizadorCard({ data, loading, t, language = 'es' }: Sintetiz
                 {/* Acciones inmediatas */}
                 {data.data.accionesInmediatas.length > 0 && (
                   <div>
-                    <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium mb-2">
+                    <p className="text-xs text-n-600 font-medium mb-2">
                       {t.accionesLabel}
                     </p>
                     <ol role="list" className="flex flex-col gap-2">

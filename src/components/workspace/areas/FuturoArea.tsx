@@ -152,7 +152,7 @@ export function FuturoArea({
                     <Compass className="h-[18px] w-[18px]" strokeWidth={1.75} />
                   </span>
                   <span
-                    className="text-xs uppercase tracking-eyebrow font-bold"
+                    className="text-xs font-bold"
                     style={{ color: '#4A6F6A' }}
                   >
                     {language === 'es' ? 'IV · Prospectiva' : 'IV · Prospective'}
@@ -197,7 +197,7 @@ export function FuturoArea({
                 />
                 <div className="relative" style={{ zIndex: 1 }}>
                   <p
-                    className="uppercase font-semibold"
+                    className="font-semibold"
                     style={{
                       fontSize: '0.7rem',
                       letterSpacing: '0.12em',
@@ -226,7 +226,7 @@ export function FuturoArea({
                   <Link
                     href="/workspace/comando"
                     prefetch={false}
-                    className="inline-flex items-center gap-1 mt-4 text-xs font-semibold uppercase tracking-eyebrow text-white hover:underline"
+                    className="inline-flex items-center gap-1 mt-4 text-xs font-semibold text-white hover:underline"
                   >
                     {ds.goToCommandCenter}
                     <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
@@ -292,7 +292,7 @@ export function FuturoArea({
               <Link
                 href="/workspace/comando"
                 prefetch={false}
-                className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-eyebrow text-n-800 hover:text-n-1000"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-n-800 hover:text-n-1000"
               >
                 {ds.goToCommandCenter}
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />

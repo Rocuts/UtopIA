@@ -105,7 +105,7 @@ function RiskScoreGauge({
         </svg>
       </div>
       <span
-        className="text-xs font-bold uppercase tracking-wider"
+        className="text-xs font-bold"
         style={{ color }}
       >
         {label}
@@ -224,7 +224,7 @@ export function RiskScoreCard({ data, loading, error, t, language = 'es' }: Risk
           {/* Top 3 factores */}
           {data.data.factores.length > 0 && (
             <div>
-              <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium mb-2">
+              <p className="text-xs text-n-600 font-medium mb-2">
                 {t.topFactores}
               </p>
               <ul role="list" className="flex flex-col gap-2">

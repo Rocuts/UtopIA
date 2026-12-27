@@ -114,7 +114,7 @@ export function BookWorkspace({ bookId }: { bookId: string }) {
               <h1 className="font-serif-elite text-2xl md:text-3xl font-medium tracking-tight text-n-1000 leading-tight truncate">
                 {book.name}
               </h1>
-              <p className="text-xs font-mono uppercase tracking-wide text-n-600 mt-0.5">
+              <p className="text-xs font-mono text-n-600 mt-0.5">
                 {book.currency}
               </p>
             </div>

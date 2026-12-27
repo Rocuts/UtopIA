@@ -42,7 +42,7 @@ const GlassPanel = forwardRef<HTMLDivElement, GlassPanelProps>(
           className={cn(
             'glass-elite rounded-lg',
             {
-              'transition-[box-shadow,border-color] duration-200 hover:shadow-glow-gold-soft':
+              'transition-[box-shadow,border-color] duration-200':
                 hoverEffect,
               'shadow-e5': elevated,
             },

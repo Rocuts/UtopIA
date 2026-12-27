@@ -195,7 +195,7 @@ export function LedgerView() {
         <div>
           <label
             htmlFor="ledger-period"
-            className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1"
+            className="block text-xs-mono text-n-700 font-medium mb-1"
           >
             {ac.filterPeriod}
           </label>
@@ -224,7 +224,7 @@ export function LedgerView() {
         <div>
           <label
             htmlFor="ledger-account"
-            className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1"
+            className="block text-xs-mono text-n-700 font-medium mb-1"
           >
             {ac.filterAccount}
           </label>
@@ -253,7 +253,7 @@ export function LedgerView() {
         <div>
           <label
             htmlFor="ledger-tp"
-            className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1"
+            className="block text-xs-mono text-n-700 font-medium mb-1"
           >
             {ac.filterThirdParty}
           </label>
@@ -275,7 +275,7 @@ export function LedgerView() {
         <div>
           <label
             htmlFor="ledger-cc"
-            className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1"
+            className="block text-xs-mono text-n-700 font-medium mb-1"
           >
             {ac.filterCostCenter}
           </label>
@@ -352,49 +352,49 @@ export function LedgerView() {
                 <tr>
                   <th
                     scope="col"
-                    className="px-3 py-2 text-left text-xs-mono uppercase tracking-eyebrow font-medium text-n-600"
+                    className="px-3 py-2 text-left text-xs-mono font-medium text-n-600"
                   >
                     {ac.date}
                   </th>
                   <th
                     scope="col"
-                    className="px-3 py-2 text-right text-xs-mono uppercase tracking-eyebrow font-medium text-n-600"
+                    className="px-3 py-2 text-right text-xs-mono font-medium text-n-600"
                   >
                     {ac.number}
                   </th>
                   <th
                     scope="col"
-                    className="px-3 py-2 text-left text-xs-mono uppercase tracking-eyebrow font-medium text-n-600"
+                    className="px-3 py-2 text-left text-xs-mono font-medium text-n-600"
                   >
                     {ac.account}
                   </th>
                   <th
                     scope="col"
-                    className="px-3 py-2 text-left text-xs-mono uppercase tracking-eyebrow font-medium text-n-600"
+                    className="px-3 py-2 text-left text-xs-mono font-medium text-n-600"
                   >
                     {ac.thirdParty}
                   </th>
                   <th
                     scope="col"
-                    className="px-3 py-2 text-left text-xs-mono uppercase tracking-eyebrow font-medium text-n-600"
+                    className="px-3 py-2 text-left text-xs-mono font-medium text-n-600"
                   >
                     {ac.description}
                   </th>
                   <th
                     scope="col"
-                    className="px-3 py-2 text-right text-xs-mono uppercase tracking-eyebrow font-medium text-n-600"
+                    className="px-3 py-2 text-right text-xs-mono font-medium text-n-600"
                   >
                     {ac.debit}
                   </th>
                   <th
                     scope="col"
-                    className="px-3 py-2 text-right text-xs-mono uppercase tracking-eyebrow font-medium text-n-600"
+                    className="px-3 py-2 text-right text-xs-mono font-medium text-n-600"
                   >
                     {ac.credit}
                   </th>
                   <th
                     scope="col"
-                    className="px-3 py-2 text-right text-xs-mono uppercase tracking-eyebrow font-medium text-n-600"
+                    className="px-3 py-2 text-right text-xs-mono font-medium text-n-600"
                   >
                     {ac.balance}
                   </th>
@@ -416,7 +416,7 @@ export function LedgerView() {
                       <span className="font-mono">#{l.entryNumber}</span>
                       <span
                         className={cn(
-                          'ml-1 inline-block text-[10px] font-mono uppercase tracking-eyebrow',
+                          'ml-1 inline-block text-[10px] font-mono',
                           'rounded border px-1 py-0.5 align-middle',
                           STATUS_BADGE[displayEntryStatus(l)],
                         )}

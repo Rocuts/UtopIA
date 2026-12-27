@@ -223,7 +223,7 @@ export function ImportStatementDialog({
       {/* Header */}
       <div className="flex items-center justify-between border-b border-n-200 px-6 py-4 shrink-0">
         <div>
-          <p className="text-xs font-mono uppercase tracking-widest text-n-700">
+          <p className="text-xs font-mono text-n-700">
             Conciliación bancaria
           </p>
           <h2 id={titleId} className="mt-0.5 text-base font-semibold text-n-1000">

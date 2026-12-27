@@ -295,16 +295,12 @@ export default function FactibilidadPage() {
         {/* Hero */}
         <motion.div {...fade(1)} className="mb-8">
           <SectionHeader
-            eyebrow={isEs ? 'Estudios de Factibilidad' : 'Feasibility Studies'}
             title={futuro.submodules.factibilidad.title}
             subtitle={
               isEs
                 ? 'Metodología DNP · Ley 2069/2020 · VPN / TIR / IR · WACC Colombia · Incentivos ZOMAC y Zona Franca'
                 : 'DNP methodology · Law 2069/2020 · NPV / IRR / PI · Colombian WACC · ZOMAC & Free-Zone incentives'
             }
-            align="left"
-            accent="gold"
-            divider
           />
         </motion.div>
 
@@ -338,7 +334,7 @@ export default function FactibilidadPage() {
                 <CalculatorIcon className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <div className="flex flex-col">
-                <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
+                <span className="text-xs font-medium text-gold-700">
                   {isEs ? 'Calculadora' : 'Calculator'}
                 </span>
                 <h2 className="font-serif-elite text-xl leading-tight text-n-1000">
@@ -392,7 +388,7 @@ export default function FactibilidadPage() {
             {/* Years controls */}
             <div className="flex items-center justify-between gap-4">
               <div className="flex flex-col">
-                <span className="uppercase tracking-[0.14em] text-2xs font-medium text-n-600">
+                <span className="text-2xs font-medium text-n-600">
                   {isEs ? 'Horizonte de proyección' : 'Projection horizon'}
                 </span>
                 <span className="text-base text-n-700">
@@ -591,7 +587,7 @@ export default function FactibilidadPage() {
             <EliteCard variant="glass" padding="md">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div>
-                  <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
+                  <span className="text-xs font-medium text-gold-700">
                     {isEs ? 'Escenarios guardados' : 'Saved scenarios'}
                   </span>
                   <div className="text-sm text-n-600 mt-0.5">
@@ -650,7 +646,7 @@ export default function FactibilidadPage() {
                 <CheckCircle2 className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <div>
-                <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
+                <span className="text-xs font-medium text-gold-700">
                   {isEs ? 'Dimensiones DNP' : 'DNP dimensions'}
                 </span>
                 <h3 className="font-serif-elite text-xl leading-tight text-n-1000">
@@ -679,11 +675,10 @@ export default function FactibilidadPage() {
             padding="lg"
             className={cn(
               'lg:col-span-2 flex flex-col gap-4 justify-between',
-              'glow-gold-soft',
             )}
           >
             <div>
-              <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
+              <span className="text-xs font-medium text-gold-700">
                 {isEs ? 'Estudio profesional' : 'Professional study'}
               </span>
               <h3 className="font-serif-elite text-2xl leading-tight text-n-1000 mt-1 mb-2">
@@ -701,7 +696,6 @@ export default function FactibilidadPage() {
               size="lg"
               leftIcon={<Play className="h-4 w-4" strokeWidth={2.2} />}
               onClick={handleLaunchFeasibility}
-              glow
               className="w-full"
             >
               {isEs ? 'Iniciar estudio de factibilidad' : 'Start feasibility study'}
@@ -751,7 +745,7 @@ function LabeledNumberInput({
     <label className="flex flex-col gap-1.5">
       <span
         className={cn(
-          'uppercase tracking-[0.14em] text-2xs font-medium text-n-600',
+          'text-2xs font-medium text-n-600',
           dense ? '' : '',
         )}
       >
@@ -800,7 +794,7 @@ function ResultCard({ label, value, color, hint, icon: Icon }: ResultCardProps) 
   return (
     <div className="relative flex items-start justify-between gap-3 p-4 rounded-[12px] glass-elite-elevated border-elite-gold">
       <div className="flex flex-col gap-1 min-w-0">
-        <span className="uppercase tracking-eyebrow text-2xs font-medium text-n-600">
+        <span className="text-2xs font-medium text-n-600">
           {label}
         </span>
         <span

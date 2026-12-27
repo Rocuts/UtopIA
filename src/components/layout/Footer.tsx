@@ -77,7 +77,7 @@ export function Footer() {
           {NAV.map((group) => (
             <div key={group.heading}>
               <h5
-                className="text-n-600 font-bold uppercase mb-3.5"
+                className="text-n-600 font-bold mb-3.5"
                 style={{ fontSize: '0.625rem', letterSpacing: '0.2em' }}
               >
                 {group.heading}

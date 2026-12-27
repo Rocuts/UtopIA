@@ -88,7 +88,7 @@ interface FMetricPctProps {
 function FMetric(props: FMetricProps | FMetricPctProps) {
   return (
     <div className="flex flex-col gap-0.5 p-3 rounded-lg bg-[rgb(168_56_56_/_0.06)] ring-1 ring-[rgb(168_56_56_/_0.12)]">
-      <span className="text-[10px] uppercase tracking-eyebrow text-n-600 font-medium">
+      <span className="text-[10px] text-n-600 font-medium">
         {props.code}
       </span>
       <span className="text-xs font-medium text-n-700">{props.title}</span>
@@ -209,7 +209,7 @@ export function FiscalAnchorCard({ block, language, t }: FiscalAnchorCardProps) 
             <Shield className="h-5 w-5" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium mb-0.5">
+            <p className="text-xs text-n-600 font-medium mb-0.5">
               {eyebrow}
             </p>
             <h3 className="font-serif-elite text-xl leading-tight font-medium tracking-tight text-n-1000">
@@ -220,7 +220,7 @@ export function FiscalAnchorCard({ block, language, t }: FiscalAnchorCardProps) 
         <span
           className={cn(
             'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full',
-            'text-xs font-medium uppercase tracking-label',
+            'text-xs font-medium',
             'bg-[rgb(168_56_56_/_0.13)] text-area-escudo ring-1 ring-[rgb(168_56_56_/_0.35)]',
           )}
         >
@@ -260,7 +260,7 @@ export function FiscalAnchorCard({ block, language, t }: FiscalAnchorCardProps) 
       {/* Calendario DIAN */}
       {cal && cal.vencimientos.length > 0 && (
         <div className="flex flex-col gap-3">
-          <h4 className="text-xs uppercase tracking-eyebrow text-n-600 font-medium">
+          <h4 className="text-xs text-n-600 font-medium">
             {t.calendario.titulo}
           </h4>
           <ul role="list" className="flex flex-col gap-2">
@@ -308,7 +308,7 @@ export function FiscalAnchorCard({ block, language, t }: FiscalAnchorCardProps) 
       {/* Alertas */}
       {block.alertas.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h4 className="text-xs uppercase tracking-eyebrow text-n-600 font-medium">
+          <h4 className="text-xs text-n-600 font-medium">
             {language === 'es' ? 'Alertas fiscales' : 'Fiscal alerts'}
           </h4>
           <ul

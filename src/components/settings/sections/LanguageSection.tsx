@@ -21,7 +21,7 @@ function LanguageToggle() {
       onClick={() => setLanguage(next)}
       className={cn(
         'inline-flex items-center gap-2 px-3 py-2 rounded-md',
-        'font-mono text-xs-mono font-medium uppercase',
+        'font-mono text-xs-mono font-medium',
         'text-n-900 hover:text-n-1000 transition-colors',
         'border border-gold-500/25 hover:border-gold-500/60',
         'bg-n-100/40',

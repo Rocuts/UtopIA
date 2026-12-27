@@ -1749,7 +1749,7 @@ function StageNode({ index, state, label, sublabel, language }: {
         )}
         {isPending && <div className="w-3.5 h-3.5 rounded-full border border-n-300" />}
         <span className={cn(
-          'text-2xs font-bold font-mono uppercase',
+          'text-2xs font-bold font-mono',
           isComplete && 'text-success',
           isActive && 'text-gold-700',
           isPending && 'text-n-600',
@@ -1849,7 +1849,7 @@ function PipelineMonitor({ state, language }: { state: PipelineState; language: 
 
       {/* Phase 1: Agents */}
       <div className="px-6 py-4">
-        <h3 className="text-2xs font-bold text-n-700 uppercase tracking-wider mb-3 font-mono">
+        <h3 className="text-2xs font-bold text-n-700 mb-3 font-mono">
           {language === 'es' ? 'Fase 1 — Generacion de Reporte' : 'Phase 1 — Report Generation'}
         </h3>
         <div className="flex items-center gap-2 overflow-x-auto styled-scrollbar pb-2">
@@ -1872,7 +1872,7 @@ function PipelineMonitor({ state, language }: { state: PipelineState; language: 
 
       {/* Phase 2: Auditors */}
       <div className="px-6 py-4 border-t border-n-100">
-        <h3 className="text-2xs font-bold text-n-700 uppercase tracking-wider mb-3 font-mono">
+        <h3 className="text-2xs font-bold text-n-700 mb-3 font-mono">
           {language === 'es'
             ? 'Fase 2 — Auditoria (4 en paralelo)'
             : 'Phase 2 — Audit (4 in parallel)'}
@@ -1907,7 +1907,7 @@ function PipelineMonitor({ state, language }: { state: PipelineState; language: 
 
       {/* Phase 3: Quality */}
       <div className="px-6 py-4 border-t border-n-100">
-        <h3 className="text-2xs font-bold text-n-700 uppercase tracking-wider mb-2 font-mono">
+        <h3 className="text-2xs font-bold text-n-700 mb-2 font-mono">
           {language === 'es'
             ? 'Fase 3 — Meta-Auditoria de Calidad'
             : 'Phase 3 — Quality Meta-Audit'}
@@ -2307,7 +2307,7 @@ function ReportViewer({
       {/* Document navigation */}
       {sections.length > 0 && (
         <nav className="report-toc w-[200px] shrink-0 border-r border-n-200 overflow-y-auto styled-scrollbar py-4 hidden lg:block">
-          <h3 className="px-4 text-2xs font-bold text-n-700 uppercase tracking-wider mb-2 font-mono">
+          <h3 className="px-4 text-2xs font-bold text-n-700 mb-2 font-mono">
             {language === 'es' ? 'Contenido' : 'Contents'}
           </h3>
           <ul className="space-y-0.5">
@@ -4545,7 +4545,7 @@ export function PipelineWorkspace() {
       {/* Live streaming preview */}
       {streamedContent && (
         <div className="flex-1 border-t border-n-200 px-8 py-6 overflow-y-auto styled-scrollbar">
-          <h3 className="text-2xs font-bold text-n-700 uppercase tracking-wider mb-3 font-mono">
+          <h3 className="text-2xs font-bold text-n-700 mb-3 font-mono">
             {language === 'es' ? 'Vista previa en tiempo real' : 'Live preview'}
           </h3>
           <StreamingText isStreaming={isRunning}>

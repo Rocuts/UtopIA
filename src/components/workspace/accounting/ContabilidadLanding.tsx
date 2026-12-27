@@ -126,7 +126,7 @@ export function ContabilidadLanding() {
     <div className="mx-auto w-full max-w-7xl px-6 py-8 md:py-10">
       {/* Hero */}
       <header className="mb-10">
-        <p className="font-mono text-xs-mono uppercase tracking-eyebrow text-area-escudo font-medium">
+        <p className="font-mono text-xs-mono text-area-escudo font-medium">
           {isEs ? 'Módulo' : 'Module'} · {ac.title}
         </p>
         <h1 className="mt-2 font-serif-elite text-3xl md:text-4xl text-n-1000 tracking-tight">
@@ -138,7 +138,7 @@ export function ContabilidadLanding() {
             className={cn(
               'mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full',
               'border border-gold-500/25 bg-gold-500/5',
-              'text-xs-mono uppercase tracking-eyebrow text-gold-700 font-medium',
+              'text-xs-mono text-gold-700 font-medium',
             )}
           >
             <Calendar className="h-3 w-3" aria-hidden="true" />
@@ -192,13 +192,13 @@ export function ContabilidadLanding() {
         className="flex flex-col gap-3"
       >
         <header className="flex items-center justify-between">
-          <h2 className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium">
+          <h2 className="font-mono text-xs-mono text-n-600 font-medium">
             {ac.recentEntries}
           </h2>
           <Link
             href="/workspace/contabilidad/mayor"
             className={cn(
-              'inline-flex items-center gap-1 text-xs-mono uppercase tracking-eyebrow',
+              'inline-flex items-center gap-1 text-xs-mono',
               'text-gold-700 hover:text-n-1000 transition-colors',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded',
             )}
@@ -267,7 +267,7 @@ export function ContabilidadLanding() {
                     </p>
                     <span
                       className={cn(
-                        'inline-block text-[10px] font-mono uppercase tracking-eyebrow',
+                        'inline-block text-[10px] font-mono',
                         'rounded border px-1.5 py-0.5 mt-1',
                         STATUS_BADGE[displayEntryStatus(e)],
                       )}
@@ -279,7 +279,7 @@ export function ContabilidadLanding() {
                     <span className="block font-mono text-sm text-n-1000 tabular-nums">
                       {formatPesos(e.totalDebit)}
                     </span>
-                    <span className="block text-2xs text-n-600 uppercase tracking-eyebrow font-mono">
+                    <span className="block text-2xs text-n-600 font-mono">
                       {ac.debit} / {ac.credit}
                     </span>
                   </div>

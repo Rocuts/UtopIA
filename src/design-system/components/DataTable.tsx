@@ -72,7 +72,7 @@ export function DataTable<T extends Record<string, unknown>>({
               <th
                 key={col.key}
                 className={cn(
-                  'px-3 py-2 text-[10px] font-medium text-[#a3a3a3] uppercase tracking-wider font-[family-name:var(--font-geist-mono)]',
+                  'px-3 py-2 text-[10px] font-medium text-[#a3a3a3] font-[family-name:var(--font-geist-mono)]',
                   col.align === 'right' && 'text-right',
                   col.align === 'center' && 'text-center',
                   sortable && 'cursor-pointer hover:text-[#525252] select-none',

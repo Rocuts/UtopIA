@@ -7,7 +7,8 @@
  * `ExecutiveDashboard` and downstream area pages.
  */
 
-import type { AreaKey } from '@/components/workspace/AreaCard';
+/** Las cuatro áreas de análisis del espacio de trabajo. */
+export type AreaKey = 'escudo' | 'valor' | 'verdad' | 'futuro';
 
 export type AlertSeverity = 'info' | 'warn' | 'critical';
 export type AlertArea = AreaKey | 'global';
@@ -27,6 +28,15 @@ export interface Alert {
   createdAt: string;
   source: AlertSource;
   actionHref?: string;
+  /** Sólo en vencimientos: los datos sueltos, para agruparlos y ordenarlos. */
+  deadline?: {
+    obligation: string;
+    period: string;
+    /** YYYY-MM-DD, fecha civil de Colombia. */
+    dueDate: string;
+    nitDigit: number;
+    legalBasis: string;
+  };
 }
 
 export type ErpConnectionLite = {

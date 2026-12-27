@@ -1,20 +1,18 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import Script from 'next/script';
-import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
-import { Fraunces } from 'next/font/google';
+import { Archivo } from 'next/font/google';
 import './globals.css';
 import SmoothScroll from '@/components/layout/SmoothScroll';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { ThemeProvider, THEME_INIT_SCRIPT } from '@/components/providers/ThemeProvider';
 import { DensityProvider, DENSITY_INIT_SCRIPT } from '@/components/providers/DensityProvider';
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  style: ['normal', 'italic'],
-  axes: ['opsz', 'SOFT', 'WONK'],
-  variable: '--font-fraunces',
+const archivo = Archivo({
+  subsets: ['latin', 'latin-ext'],
+  axes: ['wdth'],
+  variable: '--font-archivo',
   display: 'swap',
 });
 
@@ -310,7 +308,7 @@ export default async function RootLayout({
   return (
     <html
       lang="es-CO"
-      className={`${GeistSans.variable} ${GeistMono.variable} ${fraunces.variable} antialiased`}
+      className={`${archivo.variable} ${GeistMono.variable} antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-screen font-sans">

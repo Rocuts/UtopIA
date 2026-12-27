@@ -88,13 +88,13 @@ export function InsightToast({ insight, onDismiss, onAction }: InsightToastProps
             <div className="flex items-start gap-3 p-4">
               <div className="flex flex-col items-center gap-1 shrink-0 pt-1">
                 <span className={cn('h-2.5 w-2.5 rounded-full', PILLAR_DOT[insight.pillar])} aria-hidden="true" />
-                <span className="font-mono text-[10px] uppercase tracking-eyebrow text-n-600 font-medium">
+                <span className="font-mono text-[10px] text-n-600 font-medium">
                   {capitalize(insight.pillar)}
                 </span>
               </div>
               <div className="flex-1 min-w-0">
                 <header className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-mono text-[10px] uppercase tracking-eyebrow text-n-700 font-semibold">
+                  <span className="font-mono text-[10px] text-n-700 font-semibold">
                     {SEVERITY_LABEL[insight.severity][language]}
                   </span>
                   <button

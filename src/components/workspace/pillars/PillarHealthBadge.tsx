@@ -84,13 +84,13 @@ export function PillarHealthBadge({
         data-testid={`pillar-health-card-${pillar}`}
       >
         <header className="flex items-center justify-between mb-3">
-          <span className={cn('font-mono text-xs-mono uppercase tracking-eyebrow font-medium', accent)}>
+          <span className={cn('font-mono text-xs-mono font-medium', accent)}>
             {label}
           </span>
           <span
             className={cn(
               'inline-flex items-center gap-1 rounded-full px-2 py-0.5',
-              'text-[10px] font-mono uppercase tracking-eyebrow',
+              'text-[10px] font-mono',
               colors.bg,
               // Tinta neutra: el color de estado no llega a 4.5:1 sobre su propio
               // fondo teñido; lo lleva el punto.
@@ -104,7 +104,7 @@ export function PillarHealthBadge({
         <div className={cn('font-mono text-5xl tabular-nums font-semibold', colors.fg)}>
           {score}
         </div>
-        <span className="font-mono text-[10px] uppercase tracking-eyebrow text-n-600 mt-0.5">
+        <span className="font-mono text-[10px] text-n-600 mt-0.5">
           {language === 'es' ? 'Health Score' : 'Health Score'}
         </span>
         {coverageLabel && (
@@ -126,7 +126,7 @@ export function PillarHealthBadge({
         )}
       >
         {score}
-        <span className="text-[10px] uppercase tracking-eyebrow text-n-600 font-normal">/100</span>
+        <span className="text-[10px] text-n-600 font-normal">/100</span>
       </span>
     );
   }
@@ -136,7 +136,7 @@ export function PillarHealthBadge({
     <span
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5',
-        'text-xs-mono uppercase tracking-eyebrow font-medium',
+        'text-xs-mono font-medium',
         'border',
         colors.bg,
         'text-n-800',

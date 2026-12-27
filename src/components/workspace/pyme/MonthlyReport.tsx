@@ -154,7 +154,7 @@ export function MonthlyReport({ bookId, currency = 'COP' }: MonthlyReportProps) 
       {/* Selectors + CTA */}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium uppercase tracking-eyebrow text-n-600">
+          <span className="text-xs font-medium text-n-600">
             {tt.select_month}
           </span>
           <select
@@ -172,7 +172,7 @@ export function MonthlyReport({ bookId, currency = 'COP' }: MonthlyReportProps) 
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium uppercase tracking-eyebrow text-n-600">
+          <span className="text-xs font-medium text-n-600">
             {tt.select_year}
           </span>
           <select
@@ -337,7 +337,7 @@ function ReportView({ payload, fmt, tt, reviewT, language }: ReportViewProps) {
       {/* Alerts */}
       {payload.alerts && payload.alerts.length > 0 && (
         <div>
-          <h4 className="text-xs font-medium uppercase tracking-eyebrow text-n-600 mb-2">
+          <h4 className="text-xs font-medium text-n-600 mb-2">
             {tt.alerts}
           </h4>
           <ul role="list" className="space-y-2">
@@ -351,7 +351,7 @@ function ReportView({ payload, fmt, tt, reviewT, language }: ReportViewProps) {
       {/* Narrative */}
       {payload.narrative && (
         <div>
-          <h4 className="text-xs font-medium uppercase tracking-eyebrow text-n-600 mb-2">
+          <h4 className="text-xs font-medium text-n-600 mb-2">
             {tt.narrative}
           </h4>
           <article className="rounded-xl glass-elite p-5 prose prose-workspace max-w-none">
@@ -388,7 +388,7 @@ function KpiCard({
   return (
     <div className="rounded-xl glass-elite p-4">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-xs font-medium uppercase tracking-eyebrow text-n-600">
+        <span className="text-xs font-medium text-n-600">
           {label}
         </span>
         {icon && (
@@ -514,7 +514,7 @@ function AlertRow({ alert }: { alert: MonthlyAlert }) {
         aria-hidden="true"
       />
       <div className="flex-1 min-w-0">
-        <span className={cn('inline-block px-2 py-0.5 rounded-full text-xs font-medium uppercase tracking-eyebrow mb-1', cfg.chip)}>
+        <span className={cn('inline-block px-2 py-0.5 rounded-full text-xs font-medium mb-1', cfg.chip)}>
           {alert.severity}
         </span>
         <p className="text-sm text-n-1000">{alert.message}</p>

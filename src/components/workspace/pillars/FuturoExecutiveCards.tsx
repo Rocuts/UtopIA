@@ -122,7 +122,7 @@ function ExecutiveCardTile({ card, language, density }: TileProps) {
               aria-hidden="true"
               className={`h-2 w-2 rounded-full ${accent.bar} shrink-0`}
             />
-            <span className="text-xs-mono uppercase tracking-eyebrow text-n-700 truncate">
+            <span className="text-xs-mono text-n-700 truncate">
               {label}
             </span>
           </div>

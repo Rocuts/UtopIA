@@ -102,7 +102,7 @@ export function FiscalAlertsPanel({ alertas, language }: FiscalAlertsPanelProps)
       className="flex flex-col gap-3"
     >
       <div className="flex items-center gap-2">
-        <span className="uppercase tracking-eyebrow text-xs font-medium text-n-600">
+        <span className="text-xs font-medium text-n-600">
           {language === 'es' ? 'Alertas fiscales' : 'Fiscal alerts'}
         </span>
         <span className="inline-flex items-center justify-center h-4 min-w-[16px] px-1 rounded-full bg-[rgb(168_56_56_/_0.18)] text-area-escudo text-[10px] font-bold">
@@ -167,7 +167,7 @@ function AlertCard({ alerta, language, isResolving, onResolve }: AlertCardProps)
             <div className="flex items-center gap-2 flex-wrap">
               <span
                 className={cn(
-                  'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border',
+                  'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border',
                   colors.badge,
                 )}
               >

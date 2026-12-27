@@ -178,26 +178,26 @@ export const dict = {
       expand: 'Expandir',
       previewEyebrow: 'Directorio Ejecutivo Digital',
       previewStatus: 'OPERATIVO',
-      previewTitle: 'Centro de Comando',
+      previewTitle: 'Indicadores',
       previewSubtitle: '4 pilares. Telemetría en vivo.',
       previewAlertCritical: '1 crítica · 4 totales',
       previewAlertItems: 'Declaración renta · Información exógena · IVA bimestral',
-      pillarEscudoEyebrow: 'I. Resiliencia',
-      pillarEscudoConcept: 'El Escudo',
+      pillarEscudoEyebrow: 'Impuestos',
+      pillarEscudoConcept: 'Impuestos',
       pillarEscudoSubtitle: 'Estrategia Tributaria y Legal',
       pillarEscudoFooter: '3 alertas activas',
       pillarValorEyebrow: 'II. Valor',
-      pillarValorConcept: 'El Valor',
+      pillarValorConcept: 'Valoración',
       pillarValorSubtitle: 'Ingeniería Financiera y Valoración',
-      pillarValorFooter: 'Entrar a El Valor',
+      pillarValorFooter: 'Ver valoración',
       pillarVerdadEyebrow: 'III. Integridad',
-      pillarVerdadConcept: 'La Verdad',
+      pillarVerdadConcept: 'Auditoría',
       pillarVerdadSubtitle: 'Aseguramiento y Dictamen',
       pillarVerdadFooter: '1 alerta activa',
       pillarFuturoEyebrow: 'IV. Futuro',
-      pillarFuturoConcept: 'El Futuro',
+      pillarFuturoConcept: 'Proyecciones',
       pillarFuturoSubtitle: 'Proyección Económica y Factibilidad',
-      pillarFuturoFooter: 'Entrar a El Futuro',
+      pillarFuturoFooter: 'Ver proyecciones',
       settings: {
         title: 'Configuración',
         subtitle: 'Personalice su workspace — apariencia, idioma, integraciones y seguridad.',
@@ -212,7 +212,7 @@ export const dict = {
         temaDesc: 'Claro es el tema principal. El oscuro permanece como modo elite.',
         temaClaro: 'Claro',
         temaSistema: 'Sistema',
-        temaOscuro: 'Oscuro · Elite',
+        temaOscuro: 'Oscuro',
         densidadTitle: 'Densidad',
         densidadDesc: 'Ajuste el espaciado de tablas y tarjetas.',
         densidadConfortable: 'Confortable',
@@ -280,18 +280,18 @@ export const dict = {
         'En un entorno de incertidumbre, la información no es suficiente; lo que separa al líder del resto es la claridad estratégica. 1+1 no es un software de consulta. Es el epicentro de mando donde la complejidad de los datos se transforma en la precisión de la toma de decisiones. No solo gestionamos su pasado contable; blindamos su presente y modelamos su futuro.',
       narrativePerspective:
         'La mayoría de las empresas operan mirando el retrovisor: ven lo que gastaron, lo que pagaron y lo que quedó. Con 1+1, cambiamos la perspectiva 180°. Hemos estructurado su ecosistema empresarial en cuatro pilares de alto impacto. No hablamos de contabilidad o impuestos; hablamos de Resiliencia, Valor, Integridad y Futuro.',
-      niifEliteCTA: 'Informe NIIF Elite',
-      niifEliteCTALong: 'Informe NIIF Elite en determinado periodo',
+      niifEliteCTA: 'Preparar informe NIIF',
+      niifEliteCTALong: 'Informe NIIF de un periodo',
       // Centro de Alertas (/workspace/alertas). Re-auditoría e2e-niif-15
       // (2026-09): sólo alertas reales del Centinela; nada de maquetas.
       alertCenter: {
         eyebrow: 'Sentinel · Centro de Alertas',
         title: 'Centro de Alertas',
         subtitle:
-          'Alertas activas registradas por el Centinela y El Escudo para su empresa (pendientes, pospuestas y escaladas), filtradas por área.',
+          'Alertas activas registradas en la revisión de los informes de su empresa (pendientes, pospuestas y escaladas), filtradas por área.',
         filters: {
           todas: 'Todas',
-          escudo: 'Escudo',
+          escudo: 'Impuestos',
           valor: 'Valor',
           verdad: 'Verdad',
           futuro: 'Futuro',
@@ -301,7 +301,7 @@ export const dict = {
         loading: 'Cargando alertas…',
         empty: 'Sin alertas activas',
         emptyBody:
-          'Las alertas aparecen cuando el Centinela o El Escudo detectan hallazgos en los informes de su empresa. No mostramos alertas de ejemplo.',
+          'Las alertas aparecen cuando la revisión encuentra hallazgos en los informes de su empresa. No mostramos alertas de ejemplo.',
         emptyFilter: 'No hay alertas activas en esta área.',
         error: 'No fue posible cargar las alertas. Intente de nuevo más tarde.',
         severity: {
@@ -332,7 +332,7 @@ export const dict = {
         backTo: 'Volver a',
         noCompanyData: 'Sin datos de su empresa — genere un Informe NIIF para ver cifras reales.',
         generateReport: 'Generar Informe',
-        goToCommandCenter: 'Ver en el Centro de Mando',
+        goToCommandCenter: 'Ver en el tablero de Indicadores',
         valor: {
           exitValueLabel: 'Valor de salida (patrimonio)',
           exitValueReason:
@@ -358,10 +358,10 @@ export const dict = {
         futuro: {
           runwayLabel: 'Runway de caja · escenario base',
           runwayReason:
-            'Se calcula desde el libro mayor en el Centro de Mando; esta vista no tiene una proyección de su empresa.',
+            'Se calcula desde el libro mayor en el tablero de Indicadores; esta vista no tiene una proyección de su empresa.',
           monteCarloTitle: 'Simulación Monte Carlo',
           monteCarloEmpty:
-            'Sin simulación ejecutada sobre sus datos. El escenario simulado se calcula en el Centro de Mando con su balance.',
+            'Sin simulación ejecutada sobre sus datos. El escenario simulado se calcula en el tablero de Indicadores con su balance.',
         },
         escenarios: {
           subtitle: 'Escenarios deterministas ilustrativos · Base / Optimista / Pesimista · entradas editables',
@@ -374,10 +374,10 @@ export const dict = {
           cumulativeLabel: 'EBITDA − capex acumulado (5 años)',
         },
         macro: {
-          eyebrow: 'El Futuro — Macroeconomía',
+          eyebrow: 'Economía',
           title: 'Macroeconomía',
           lede: 'Indicadores oficiales de Colombia con su fuente y fecha de vigencia. Sin dato verificado se muestra N/D.',
-          back: 'Volver a El Futuro',
+          back: 'Volver a Proyecciones',
           trm: 'TRM (COP por USD)',
           ipc: 'Inflación anual (IPC)',
           tasa: 'Tasa de intervención BanRep',
@@ -408,7 +408,7 @@ export const dict = {
       },
       areas: {
         escudo: {
-          concept: 'El Escudo',
+          concept: 'Impuestos',
           subtitle: 'Estrategia Tributaria y Legal',
           tagline: 'Protección del patrimonio y cumplimiento optimizado',
           narrative:
@@ -433,7 +433,7 @@ export const dict = {
               description: 'Ingeniería de saldos a favor.',
             },
             supervivencia: {
-              title: 'Modo Supervivencia Élite',
+              title: 'Caja y contingencias',
               description: 'Análisis fiscal-patrimonial en tiempo real.',
             },
             agenteFiscal: {
@@ -443,7 +443,7 @@ export const dict = {
           },
           modes: {
             supervivenciaElite: {
-              title: 'Modo Supervivencia Élite',
+              title: 'Caja y contingencias',
               subtitle: 'Optimización fiscal y protección patrimonial en tiempo real',
               intro: 'Cinco análisis paralelos sobre tu balance bajo la normativa tributaria colombiana 2026.',
               blockedReasonsTitle: 'Motivos por los que el balance no se puede usar',
@@ -457,7 +457,7 @@ export const dict = {
                 preprocessing: 'Procesando balance',
                 fiscal_anchor: 'Bloque âncora fiscal',
                 tet: 'Calculando TET',
-                retention: 'Escudo de retenciones',
+                retention: 'Retenciones a favor',
                 antiDian: 'Auditoría preventiva',
                 reserve: 'Reserva de contingencia',
                 dividend: 'Optimización de dividendos',
@@ -471,7 +471,7 @@ export const dict = {
                   norma: 'Art. 240 E.T.',
                 },
                 retention: {
-                  title: 'Escudo de Retenciones',
+                  title: 'Retenciones a favor',
                   metric: 'Saldo a favor (requiere declaración)',
                   norma: 'Art. 670 E.T.',
                 },
@@ -501,7 +501,7 @@ export const dict = {
                 cancel: 'Cancelar',
               },
               submodule: {
-                title: 'Modo Supervivencia Élite',
+                title: 'Caja y contingencias',
                 description: 'Análisis fiscal-patrimonial en tiempo real',
               },
             },
@@ -578,7 +578,7 @@ export const dict = {
               ICA_ESTIMACION_SIN_CIIU: 'ICA estimado sin CIIU verificado — Decreto 352/2002',
             },
           },
-          // ─── Capa 5 — Auto-cableado NIIF → El Escudo ───────────────────────
+          // ─── Capa 5 — Auto-cableado NIIF → Impuestos ───────────────────────
           autowire: {
             scoreDian: {
               title: 'Score de Riesgo DIAN',
@@ -605,7 +605,7 @@ export const dict = {
             },
             emptyState: {
               title: 'Sin datos fiscales aún',
-              description: 'Genera un Informe NIIF para que El Escudo se pueble automáticamente con las cifras fiscales reales de tu empresa.',
+              description: 'Genera un Informe NIIF para llenar esta pantalla con las cifras fiscales de su empresa.',
               cta: 'Generar Informe NIIF',
             },
             contextBlock: {
@@ -728,7 +728,7 @@ export const dict = {
                   norma: 'Razón contable (impuesto/UAI)',
                 },
                 retention: {
-                  title: 'Escudo de Retenciones',
+                  title: 'Retenciones a favor',
                   metric: 'F03 acumulado',
                   norma: 'Art. 670 E.T.',
                 },
@@ -759,7 +759,7 @@ export const dict = {
           },
         },
         valor: {
-          concept: 'El Valor',
+          concept: 'Valoración',
           subtitle: 'Ingeniería Financiera y Valoración',
           tagline: 'Maximización del valor corporativo y liquidez',
           narrative:
@@ -782,7 +782,7 @@ export const dict = {
           },
         },
         verdad: {
-          concept: 'La Verdad',
+          concept: 'Auditoría',
           subtitle: 'Aseguramiento y Dictamen',
           tagline: 'Transparencia, fe pública y cumplimiento normativo',
           narrative:
@@ -805,7 +805,7 @@ export const dict = {
           },
         },
         futuro: {
-          concept: 'El Futuro',
+          concept: 'Proyecciones',
           subtitle: 'Proyección Económica y Factibilidad',
           tagline: 'Análisis de entorno y viabilidad de nuevos proyectos',
           narrative:
@@ -1062,7 +1062,7 @@ export const dict = {
     },
     settings: {
       title: 'Configuración',
-      eyebrow: 'Centro de Comando',
+      eyebrow: 'Indicadores',
       sections: {
         theme: 'Tema',
         density: 'Densidad',
@@ -2084,24 +2084,24 @@ export const dict = {
       expand: 'Expand',
       previewEyebrow: 'Digital Executive Board',
       previewStatus: 'LIVE',
-      previewTitle: 'Command Center',
+      previewTitle: 'Indicators',
       previewSubtitle: '4 pillars. Live telemetry.',
       previewAlertCritical: '1 critical · 4 total',
       previewAlertItems: 'Income tax · Exogenous reporting · Bimonthly VAT',
-      pillarEscudoEyebrow: 'I. Resilience',
-      pillarEscudoConcept: 'The Shield',
+      pillarEscudoEyebrow: 'Taxes',
+      pillarEscudoConcept: 'Taxes',
       pillarEscudoSubtitle: 'Tax & Legal Strategy',
       pillarEscudoFooter: '3 active alerts',
       pillarValorEyebrow: 'II. Value',
-      pillarValorConcept: 'The Value',
+      pillarValorConcept: 'Valuation',
       pillarValorSubtitle: 'Financial Engineering & Valuation',
       pillarValorFooter: 'Enter The Value',
       pillarVerdadEyebrow: 'III. Integrity',
-      pillarVerdadConcept: 'The Truth',
+      pillarVerdadConcept: 'Audit',
       pillarVerdadSubtitle: 'Assurance & Audit Opinion',
       pillarVerdadFooter: '1 active alert',
       pillarFuturoEyebrow: 'IV. Future',
-      pillarFuturoConcept: 'The Future',
+      pillarFuturoConcept: 'Projections',
       pillarFuturoSubtitle: 'Economic Projection & Feasibility',
       pillarFuturoFooter: 'Enter The Future',
       settings: {
@@ -2118,7 +2118,7 @@ export const dict = {
         temaDesc: 'Light is the primary theme. Dark mode remains the elite mode.',
         temaClaro: 'Light',
         temaSistema: 'System',
-        temaOscuro: 'Dark · Elite',
+        temaOscuro: 'Dark',
         densidadTitle: 'Density',
         densidadDesc: 'Adjust spacing for tables and cards.',
         densidadConfortable: 'Comfortable',
@@ -2186,18 +2186,18 @@ export const dict = {
         'In an environment of uncertainty, information is not enough — strategic clarity is what separates the leader from the rest. 1+1 is not consulting software. It is the command center where data complexity becomes decision precision. We do not just manage your accounting past; we shield your present and model your future.',
       narrativePerspective:
         'Most companies operate looking in the rear-view mirror: what was spent, what was paid, what remained. With 1+1, we flip the perspective 180°. We have structured your business ecosystem into four high-impact pillars. We do not talk about accounting or taxes; we talk about Resilience, Value, Integrity, and the Future.',
-      niifEliteCTA: 'IFRS Elite Report',
-      niifEliteCTALong: 'IFRS Elite Report for a specific period',
+      niifEliteCTA: 'Prepare IFRS report',
+      niifEliteCTALong: 'IFRS report for one period',
       // Alert Center (/workspace/alertas). Re-audit e2e-niif-15 (2026-09):
       // only real Sentinel alerts; no mock-ups.
       alertCenter: {
         eyebrow: 'Sentinel · Alert Center',
         title: 'Alert Center',
         subtitle:
-          'Active alerts recorded by the Sentinel and the Shield for your company (pending, snoozed and escalated), filtered by area.',
+          'Active alerts recorded while reviewing your company reports (pending, snoozed and escalated), filtered by area.',
         filters: {
           todas: 'All',
-          escudo: 'Shield',
+          escudo: 'Taxes',
           valor: 'Value',
           verdad: 'Truth',
           futuro: 'Future',
@@ -2207,7 +2207,7 @@ export const dict = {
         loading: 'Loading alerts…',
         empty: 'No active alerts',
         emptyBody:
-          'Alerts appear when the Sentinel or the Shield detect findings in your company reports. We do not show sample alerts.',
+          'Alerts appear when the review finds issues in your company reports. We do not show sample alerts.',
         emptyFilter: 'No active alerts in this area.',
         error: 'Alerts could not be loaded. Please try again later.',
         severity: {
@@ -2238,7 +2238,7 @@ export const dict = {
         backTo: 'Back to',
         noCompanyData: 'No data from your company — generate an IFRS Report to see real figures.',
         generateReport: 'Generate Report',
-        goToCommandCenter: 'View in the Command Center',
+        goToCommandCenter: 'View in Indicators',
         valor: {
           exitValueLabel: 'Exit value (equity)',
           exitValueReason:
@@ -2264,10 +2264,10 @@ export const dict = {
         futuro: {
           runwayLabel: 'Cash runway · base scenario',
           runwayReason:
-            'It is computed from the ledger in the Command Center; this view has no projection for your company.',
+            'It is computed from the ledger on the Indicators page; this view has no projection for your company.',
           monteCarloTitle: 'Monte Carlo simulation',
           monteCarloEmpty:
-            'No simulation has been run on your data. The simulated scenario is computed in the Command Center from your trial balance.',
+            'No simulation has been run on your data. The simulated scenario is computed on the Indicators page from your trial balance.',
         },
         escenarios: {
           subtitle: 'Illustrative deterministic scenarios · Base / Optimistic / Pessimistic · editable inputs',
@@ -2314,7 +2314,7 @@ export const dict = {
       },
       areas: {
         escudo: {
-          concept: 'The Shield',
+          concept: 'Taxes',
           subtitle: 'Tax & Legal Strategy',
           tagline: 'Wealth protection and optimized compliance',
           narrative:
@@ -2339,7 +2339,7 @@ export const dict = {
               description: 'Engineering of favorable balances.',
             },
             supervivencia: {
-              title: 'Elite Survival Mode',
+              title: 'Cash and contingencies',
               description: 'Real-time fiscal and asset protection analysis.',
             },
             agenteFiscal: {
@@ -2349,7 +2349,7 @@ export const dict = {
           },
           modes: {
             supervivenciaElite: {
-              title: 'Elite Survival Mode',
+              title: 'Cash and contingencies',
               subtitle: 'Real-time tax optimization and asset protection',
               intro: 'Five parallel analyses of your balance sheet under Colombian 2026 tax regulations.',
               blockedReasonsTitle: 'Why the trial balance cannot be used',
@@ -2377,7 +2377,7 @@ export const dict = {
                   norma: 'Art. 240 E.T.',
                 },
                 retention: {
-                  title: 'Retention Shield',
+                  title: 'Withholding credits',
                   metric: 'Credit balance (requires tax return)',
                   norma: 'Art. 670 E.T.',
                 },
@@ -2407,7 +2407,7 @@ export const dict = {
                 cancel: 'Cancel',
               },
               submodule: {
-                title: 'Elite Survival Mode',
+                title: 'Cash and contingencies',
                 description: 'Real-time fiscal and asset protection analysis',
               },
             },
@@ -2484,7 +2484,7 @@ export const dict = {
               ICA_ESTIMACION_SIN_CIIU: 'ICA estimated without verified CIIU code — Decree 352/2002',
             },
           },
-          // ─── Layer 5 — NIIF → Shield Auto-wire ─────────────────────────────
+          // ─── Layer 5 — NIIF → Taxes Auto-wire ─────────────────────────────
           autowire: {
             scoreDian: {
               title: 'DIAN Risk Score',
@@ -2511,7 +2511,7 @@ export const dict = {
             },
             emptyState: {
               title: 'No fiscal data yet',
-              description: "Generate an IFRS Report so The Shield auto-populates with your company's real tax figures.",
+              description: "Generate an IFRS Report to fill this page with your company's tax figures.",
               cta: 'Generate IFRS Report',
             },
             contextBlock: {
@@ -2634,7 +2634,7 @@ export const dict = {
                   norma: 'Accounting ratio (tax/PBT)',
                 },
                 retention: {
-                  title: 'Withholding Shield',
+                  title: 'Withholding credits',
                   metric: 'Accumulated F03',
                   norma: 'Art. 670 T.S.',
                 },
@@ -2665,7 +2665,7 @@ export const dict = {
           },
         },
         valor: {
-          concept: 'The Value',
+          concept: 'Valuation',
           subtitle: 'Financial Engineering & Valuation',
           tagline: 'Corporate value and liquidity maximization',
           narrative:
@@ -2688,7 +2688,7 @@ export const dict = {
           },
         },
         verdad: {
-          concept: 'The Truth',
+          concept: 'Audit',
           subtitle: 'Assurance & Opinion',
           tagline: 'Transparency, public trust, and regulatory compliance',
           narrative:
@@ -2711,7 +2711,7 @@ export const dict = {
           },
         },
         futuro: {
-          concept: 'The Future',
+          concept: 'Projections',
           subtitle: 'Economic Projection & Feasibility',
           tagline: 'Market analysis and viability of new projects',
           narrative:
@@ -2967,7 +2967,7 @@ export const dict = {
     },
     settings: {
       title: 'Settings',
-      eyebrow: 'Command Center',
+      eyebrow: 'Indicators',
       sections: {
         theme: 'Theme',
         density: 'Density',

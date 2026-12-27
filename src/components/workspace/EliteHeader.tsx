@@ -1,188 +1,85 @@
 'use client';
 
 /**
- * EliteHeader — Sticky top header of the Centro de Comando.
- *
- * Layout (64px):
- *   [Brand "1+1" serif]  [Search (Cmd+K)]  [AreaNav — always visible]
- *   [NiifEliteButton | Lang ES/EN | ThemeToggle | User]
- *
- * - Brand in font-serif-elite, gold accent, click → /workspace (home dashboard)
- * - Cmd+K search trigger is ALWAYS visible from lg+ so the command palette is
- *   discoverable. Clicking it fires a synthesized keydown that the shell's
- *   global listener (src/app/workspace/layout.tsx) catches and toggles on.
- * - AreaNav is always visible (including on /workspace home) — matches handoff.
- *
- * Subcomponents:
- *   - BrandMark: wordmark 1+1 with gold-accented "+"
- *   - SearchTrigger: visible Cmd+K button with kbd glyph
- *   - LanguageToggle: ES/EN pill
- *   - UserMenu: initials avatar → dropdown (settings, logout stubs)
- *
- * Accessibility:
- *   - role="banner" on header
- *   - AreaNav has its own aria-label
- *   - All interactive elements have focus-visible
+ * Franja superior: marca, ecuación patrimonial del último informe, avisos y
+ * cuenta. Es oscura en los dos temas porque es el sello del producto.
  */
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'motion/react';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
-import {
-  User as UserIcon,
-  Settings,
-  LogOut,
-  FileText,
-  ChevronDown,
-  Search,
-} from 'lucide-react';
+import { ChevronDown, FileText, LogOut, Menu, Settings, User as UserIcon, X } from 'lucide-react';
+import { InsightInboxButton } from '@/components/notifications/InsightInboxButton';
+import { useTheme, type Theme } from '@/components/providers/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
-import { useIsMac } from '@/hooks/useIsMac';
 import { useMenuKeys } from '@/hooks/useMenuKeys';
-import { cn } from '@/lib/utils';
-import { AreaNav } from './AreaNav';
-import { NiifEliteButton } from './NiifEliteButton';
-import { ThemeToggle } from './ThemeToggle';
-import { InsightInboxButton } from '@/components/notifications/InsightInboxButton';
 import { authClient } from '@/lib/auth/client';
+import { cn } from '@/lib/utils';
+import { EquationBar } from './shell/EquationBar';
 
-// ─── Brand ───────────────────────────────────────────────────────────────────
+const BAR_FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-bar-gold';
 
-function BrandMark({ compact = false }: { compact?: boolean }) {
+// ─── Idioma y tema, dentro del menú de la cuenta ─────────────────────────────
+
+function Choice<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
   return (
-    <Link
-      href="/workspace"
-      prefetch={false}
-      className={cn(
-        'group flex items-center gap-2 rounded-md px-1.5 py-1',
-        'transition-colors hover:bg-gold-500/6',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
-      )}
-    >
-      <span
-        className={cn(
-          'font-serif-elite leading-none tracking-tight text-n-900',
-          compact ? 'text-xl' : 'text-2xl md:text-3xl',
-        )}
-      >
-        1
-        <span
-          className="bg-clip-text text-transparent"
-          style={{
-            backgroundImage:
-              'linear-gradient(135deg, var(--color-gold-500) 0%, var(--color-gold-600) 50%, var(--color-gold-500) 100%)',
-          }}
-        >
-          +
-        </span>
-        1
-      </span>{' '}
-      <span
-        className={cn(
-          'hidden lg:inline-block h-5 w-px bg-gold-500/35',
-          compact ? 'hidden' : '',
-        )}
-        aria-hidden="true"
-      />
-      <span
-        className={cn(
-          'hidden lg:inline font-mono text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium',
-          compact ? 'hidden' : '',
-        )}
-      >
-        Command
-      </span>
-    </Link>
-  );
-}
-
-// ─── Search Trigger (Cmd+K) ─────────────────────────────────────────────────
-
-function SearchTrigger() {
-  const { language } = useLanguage();
-  const isMac = useIsMac();
-
-  const handleClick = useCallback(() => {
-    // The shell listens for Cmd+K on window; synthesize the event so the
-    // trigger is a discoverable visual surface without duplicating state.
-    const event = new KeyboardEvent('keydown', {
-      key: 'k',
-      code: 'KeyK',
-      bubbles: true,
-      cancelable: true,
-      ...(isMac ? { metaKey: true } : { ctrlKey: true }),
-    } as KeyboardEventInit);
-    window.dispatchEvent(event);
-  }, [isMac]);
-
-  return (
-    <button
-      type="button"
-      onClick={handleClick}
-      // Sin aria-label: el texto visible ya lo nombra (WCAG 2.5.3).
-      aria-haspopup="dialog"
-      className={cn(
-        'hidden lg:flex items-center gap-2 w-72 px-3 h-9 rounded-md',
-        'bg-n-50 border border-n-200 text-n-700 text-sm',
-        'hover:border-gold-500/40 hover:text-n-900 transition-colors',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
-      )}
-    >
-      <Search className="w-4 h-4 shrink-0" />
-      <span className="truncate min-w-0 flex-1 text-left">
-        {language === 'es' ? 'Buscar caso, cliente, norma…' : 'Search case, client, norm…'}
-      </span>
-      <kbd
-        suppressHydrationWarning
-        className={cn(
-          'shrink-0 whitespace-nowrap font-mono text-xs-mono px-1.5 py-0.5 rounded-xs',
-          'bg-n-100 text-n-800 border border-n-300',
-        )}
-      >
-        {isMac ? '⌘K' : 'Ctrl+K'}
-      </kbd>
-    </button>
-  );
-}
-
-// ─── Language Toggle ─────────────────────────────────────────────────────────
-
-function LanguageToggle() {
-  const { language, setLanguage } = useLanguage();
-  return (
-    <div
-      role="group"
-      aria-label="Idioma / Language"
-      className={cn(
-        'inline-flex items-center p-0.5 rounded-sm',
-        'border border-n-200',
-      )}
-    >
-      {(['es', 'en'] as const).map((lang) => {
-        const selected = language === lang;
-        return (
+    <div role="group" aria-label={label} className="px-3 py-2">
+      <p aria-hidden="true" className="mb-1.5 text-xs text-n-600">{label}</p>
+      <div className="flex rounded-md border border-n-300">
+        {options.map((o) => (
           <button
-            key={lang}
+            key={o.value}
             type="button"
-            onClick={() => setLanguage(lang)}
-            aria-pressed={selected}
-            aria-label={lang === 'es' ? 'ES — Español' : 'EN — English'}
+            role="menuitemradio"
+            aria-checked={value === o.value}
+            onClick={() => onChange(o.value)}
             className={cn(
-              'px-2 py-1 rounded-xs font-mono text-xs-mono font-semibold uppercase',
-              'transition-colors',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
-              selected
-                ? 'bg-n-900 text-n-0'
-                : 'bg-transparent text-n-600 hover:text-n-900',
+              'h-8 flex-1 px-2.5 text-xs font-medium transition-colors first:rounded-l-xs last:rounded-r-xs',
+              'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
+              value === o.value ? 'bg-n-900 text-n-0' : 'text-n-700 hover:bg-n-100 hover:text-n-1000',
             )}
           >
-            {lang.toUpperCase()}
+            {o.label}
           </button>
-        );
-      })}
+        ))}
+      </div>
     </div>
+  );
+}
+
+function Preferences() {
+  const { language, setLanguage } = useLanguage();
+  const { theme, setTheme } = useTheme();
+  const es = language === 'es';
+  return (
+    <>
+      <Choice
+        label={es ? 'Idioma' : 'Language'}
+        value={language}
+        options={[{ value: 'es', label: 'Español' }, { value: 'en', label: 'English' }] as const}
+        onChange={setLanguage}
+      />
+      <Choice<Theme>
+        label={es ? 'Tema' : 'Theme'}
+        value={theme}
+        options={[
+          { value: 'light', label: es ? 'Claro' : 'Light' },
+          { value: 'dark', label: es ? 'Oscuro' : 'Dark' },
+          { value: 'system', label: es ? 'Sistema' : 'System' },
+        ]}
+        onChange={setTheme}
+      />
+    </>
   );
 }
 
@@ -195,7 +92,6 @@ function UserMenu() {
   const rootRef = useRef<HTMLDivElement>(null);
   useMenuKeys(rootRef, open, () => setOpen(false));
   const router = useRouter();
-  const prefersReduced = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
@@ -248,15 +144,14 @@ function UserMenu() {
         aria-expanded={open}
         className={cn(
           'flex items-center gap-1.5 rounded-md pl-1 pr-2 py-1',
-          'hover:bg-gold-500/8 transition-colors',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
+          'transition-colors hover:bg-white/10',
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-bar-gold',
         )}
       >
         <span
           className={cn(
-            'inline-flex items-center justify-center w-7 h-7 rounded-full',
-            'bg-gradient-to-br from-gold-500 to-area-escudo text-n-0',
-            'font-mono text-xs-mono font-bold',
+            'inline-flex h-7 w-7 items-center justify-center rounded-md',
+            'bg-bar-gold text-xs font-bold text-black',
           )}
         >
           {initials}
@@ -265,24 +160,18 @@ function UserMenu() {
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            'w-3 h-3 text-n-500 transition-transform',
-            open ? 'rotate-180' : '',
+            'h-3 w-3 text-bar-muted',
+            open && 'rotate-180',
           )}
         />
       </button>
 
-      <AnimatePresence>
         {open && (
-          <motion.div
+          <div
             role="menu"
             aria-label={labels.menu}
-            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            transition={{ duration: 0.15 }}
-            className={cn(
-              'absolute right-0 top-full mt-2 min-w-[220px] py-1 z-[60]',
-              'glass-elite-elevated',
+                        className={cn(
+              'absolute right-0 top-full z-[60] mt-2 min-w-60 rounded-xl border border-n-300 bg-n-0 py-1.5 shadow-e4',
             )}
           >
             {lastCompletedReport && (
@@ -296,39 +185,40 @@ function UserMenu() {
                   router.push('/workspace');
                 }}
                 className={cn(
-                  'w-full flex items-center gap-2 px-3 py-2 text-left text-xs',
-                  'text-n-800 hover:bg-gold-500/8 transition-colors',
+                  'w-full flex items-center gap-2 px-3 py-2 text-left text-sm',
+                  'text-n-800 hover:bg-n-100 transition-colors',
                 )}
               >
-                <FileText className="w-3.5 h-3.5 text-gold-500" />
+                <FileText className="w-3.5 h-3.5 text-n-600" />
                 <span className="flex-1 min-w-0">
                   <span className="block font-medium truncate">{labels.lastReport}</span>
-                  <span className="block text-2xs text-n-700 truncate">
+                  <span className="block text-xs text-n-700 truncate">
                     {lastCompletedReport.company.name}
                   </span>
                 </span>
               </button>
             )}
+            <Preferences />
             <Link
               href="/workspace/settings"
               prefetch={false}
               role="menuitem"
               onClick={() => setOpen(false)}
               className={cn(
-                'flex items-center gap-2 px-3 py-2 text-xs',
-                'text-n-800 hover:bg-gold-500/8 transition-colors',
+                'flex items-center gap-2 px-3 py-2 text-sm',
+                'text-n-800 hover:bg-n-100 transition-colors',
               )}
             >
-              <Settings className="w-3.5 h-3.5 text-n-500" />
+              <Settings className="w-3.5 h-3.5 text-n-600" />
               <span>{labels.settings}</span>
             </Link>
             <div
-              className="my-1 mx-2 h-px bg-gold-500/18"
+              className="my-1 mx-2 h-px bg-n-200"
               aria-hidden="true"
             />
             {sessionUser ? (
               <>
-                <div className="px-3 py-2 text-2xs text-n-600 truncate" aria-hidden="true">
+                <div className="px-3 py-2 text-xs text-n-600 truncate" aria-hidden="true">
                   {sessionUser.email}
                 </div>
                 <button
@@ -337,16 +227,16 @@ function UserMenu() {
                   onClick={handleSignOut}
                   className={cn(
                     'w-full flex items-center gap-2 px-3 py-2 text-xs text-left',
-                    'text-n-800 hover:bg-gold-500/8 transition-colors',
+                    'text-n-800 hover:bg-n-100 transition-colors',
                   )}
                 >
-                  <LogOut className="w-3.5 h-3.5 text-n-500" />
+                  <LogOut className="w-3.5 h-3.5 text-n-600" />
                   <span>{labels.signOut}</span>
                 </button>
               </>
             ) : (
               <>
-                <div className="px-3 py-2 text-2xs text-n-600" aria-hidden="true">
+                <div className="px-3 py-2 text-xs text-n-600" aria-hidden="true">
                   {labels.anonymous}
                 </div>
                 <Link
@@ -355,77 +245,63 @@ function UserMenu() {
                   role="menuitem"
                   onClick={() => setOpen(false)}
                   className={cn(
-                    'flex items-center gap-2 px-3 py-2 text-xs',
-                    'text-n-800 hover:bg-gold-500/8 transition-colors',
+                    'flex items-center gap-2 px-3 py-2 text-sm',
+                    'text-n-800 hover:bg-n-100 transition-colors',
                   )}
                 >
-                  <UserIcon className="w-3.5 h-3.5 text-n-500" />
+                  <UserIcon className="w-3.5 h-3.5 text-n-600" />
                   <span>{labels.signIn}</span>
                 </Link>
               </>
             )}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
     </div>
   );
 }
 
-// ─── Main Component ──────────────────────────────────────────────────────────
+// ─── Franja ──────────────────────────────────────────────────────────────────
 
 export interface EliteHeaderProps {
-  className?: string;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
 }
 
-export function EliteHeader({ className }: EliteHeaderProps) {
-  const prefersReduced = useReducedMotion();
-  const compact = false;
+export function EliteHeader({ menuOpen, onToggleMenu }: EliteHeaderProps) {
+  const { language } = useLanguage();
+  const es = language === 'es';
 
   return (
-    <motion.header
+    <header
       role="banner"
-      aria-label="1+1"
-      initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 30 }}
-      className={cn(
-        'sticky top-0 z-50 w-full h-16 shrink-0',
-        'flex items-center gap-3 px-4 md:px-6',
-        'glass-elite',
-        'border-b border-gold-500/18',
-        className,
-      )}
+      className="relative z-50 flex h-13 shrink-0 items-center gap-4 bg-bar px-3 text-bar-fg md:px-5"
     >
-      {/* Brand — left */}
-      <div className="flex items-center shrink-0">
-        <BrandMark compact={compact} />
-      </div>
+      <button
+        type="button"
+        onClick={onToggleMenu}
+        aria-expanded={menuOpen}
+        aria-controls="menu-principal"
+        aria-label={menuOpen ? (es ? 'Cerrar menú' : 'Close menu') : es ? 'Abrir menú' : 'Open menu'}
+        className={cn('inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-white/10 lg:hidden', BAR_FOCUS)}
+      >
+        {menuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+      </button>
 
-      {/* Search (Cmd+K) — visible on lg+, between brand and nav */}
-      <div className="shrink-0">
-        <SearchTrigger />
-      </div>
+      <Link
+        href="/workspace"
+        prefetch={false}
+        className={cn('font-heading shrink-0 rounded-sm text-xl leading-none lg:w-52', BAR_FOCUS)}
+      >
+        1<span className="text-bar-gold">+</span>1
+      </Link>
 
-      {/* AreaNav — center; always visible (matches handoff) */}
-      <div className="flex-1 flex items-center justify-center min-w-0">
-        <div className="overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <AreaNav />
-        </div>
-      </div>
+      <EquationBar />
 
-      {/* Actions cluster — right */}
-      <div className="flex items-center gap-2 md:gap-3 shrink-0">
-        <NiifEliteButton size="md" compact />
-        <span
-          className="hidden md:inline-block h-6 w-px bg-gold-500/22"
-          aria-hidden="true"
-        />
-        <InsightInboxButton />
-        <LanguageToggle />
-        <ThemeToggle />
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <InsightInboxButton className="text-bar-muted hover:bg-white/10 hover:text-bar-fg focus-visible:ring-bar-gold" />
         <UserMenu />
       </div>
-    </motion.header>
+    </header>
   );
 }
 

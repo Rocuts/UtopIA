@@ -191,7 +191,7 @@ export function EscudoTrendBars({ series, language, density }: EscudoTrendBarsPr
       {/* Toggle de métrica */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
+          <span className="font-mono text-xs-mono text-n-600">
             {isEs ? 'Tendencia · Pilar Escudo' : 'Trend · Shield Pillar'}
           </span>
           {hasInterpolated && (

@@ -188,7 +188,7 @@ function AdjustmentCardImpl({
       <div className="flex items-center justify-between gap-2">
         <div
           className={cn(
-            'flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wide',
+            'flex items-center gap-1.5 text-2xs font-semibold',
             status === 'proposed' && 'text-warning',
             status === 'applied' && 'text-success',
             status === 'rejected' && 'text-n-600',

@@ -151,7 +151,7 @@ export function FuturoMicroDashboard({
 
       <Link
         href="/workspace/futuro"
-        className="inline-flex items-center gap-1 text-xs-mono uppercase tracking-eyebrow text-area-futuro hover:underline self-start"
+        className="inline-flex items-center gap-1 text-xs-mono text-area-futuro hover:underline self-start"
       >
         {isEs ? 'Drill-down a El Futuro' : 'Drill-down to Future'}
         <ArrowRight className="h-3 w-3" aria-hidden="true" />

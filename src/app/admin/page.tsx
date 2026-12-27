@@ -109,7 +109,7 @@ export default function AdminPage() {
                     {['Hora', 'Actor', 'Acción', 'Estado'].map((h) => (
                       <th
                         key={h}
-                        className="text-left text-[10px] uppercase tracking-widest text-n-500 font-bold px-3.5 pb-3 pt-3"
+                        className="text-left text-[10px] text-n-500 font-bold px-3.5 pb-3 pt-3"
                       >
                         {h}
                       </th>
@@ -174,7 +174,7 @@ interface StatCardProps {
 function StatCard({ label, value, unit, detail, detailColor }: StatCardProps) {
   return (
     <div className="bg-n-0 border border-n-200 rounded-xl p-5">
-      <div className="text-[10px] uppercase tracking-widest text-n-500 font-semibold">{label}</div>
+      <div className="text-[10px] text-n-500 font-semibold">{label}</div>
       <div className="font-mono font-semibold text-3xl text-n-1000 mt-2 leading-none">
         {value}
         {unit && <span className="text-sm text-n-500 ml-1">{unit}</span>}

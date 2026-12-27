@@ -181,7 +181,7 @@ export function GlassModal({
             tabIndex={-1}
             className={cn(
               'relative w-full outline-none',
-              'glass-elite-elevated glow-gold-soft',
+              'glass-elite-elevated',
               'text-n-1000',
               SIZE_CLASSES[size],
               'max-h-[90vh] flex flex-col',

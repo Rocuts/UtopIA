@@ -174,7 +174,7 @@ export function AlertCenterView({ status, alerts, filter, onFilter }: AlertCente
                           <p className="text-xs text-n-700 mt-0.5 leading-snug">{a.hallazgo}</p>
                         )}
                         <div className="flex flex-wrap items-center gap-2.5 mt-2 text-xs">
-                          <span className="font-bold uppercase tracking-wide rounded-full px-2 py-0.5" style={{ color }}>
+                          <span className="font-bold rounded-full px-2 py-0.5" style={{ color }}>
                             {ac.severity[a.severity]}
                           </span>
                           <span className="text-n-600">{ac.filters[a.pillar]}</span>

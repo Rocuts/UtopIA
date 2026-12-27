@@ -60,7 +60,7 @@ export function SynthesisHeaderCard({ data, loading, t, language = 'es' }: Synth
         {...motionProps}
         className={cn(
           'relative overflow-hidden rounded-xl p-6 md:p-8',
-          'glass-elite-elevated glow-wine',
+          'glass-elite-elevated',
           'ring-1 ring-[rgb(168_56_56_/_0.4)]',
           'flex flex-col md:flex-row md:items-start gap-6 md:gap-8',
         )}
@@ -83,7 +83,7 @@ export function SynthesisHeaderCard({ data, loading, t, language = 'es' }: Synth
             <Sparkles className="h-6 w-6" strokeWidth={1.75} />
           </span>
           <div>
-            <p className="text-xs uppercase tracking-eyebrow text-area-escudo font-medium mb-1">
+            <p className="text-xs text-area-escudo font-medium mb-1">
               {t.title}
             </p>
             {loading ? (

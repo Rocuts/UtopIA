@@ -9,7 +9,6 @@ import { use } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Camera } from 'lucide-react';
 
-import { AreaFX } from '@/components/workspace/AreaFX';
 import { PhotoUploader } from '@/components/workspace/pyme/PhotoUploader';
 
 interface PageProps {
@@ -30,7 +29,6 @@ export default function PymeUploadPage({ params }: PageProps) {
         ].join(', '),
       }}
     >
-      <AreaFX area="pyme" />
 
       <div className="relative z-[2] mx-auto w-full max-w-3xl px-6 md:px-10 py-8">
         {/* Back link */}
@@ -51,7 +49,7 @@ export default function PymeUploadPage({ params }: PageProps) {
             >
               <Camera className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             </span>
-            <span className="text-xs font-medium text-n-600 tracking-wide uppercase">
+            <span className="text-xs font-medium text-n-600">
               Contabilidad Pyme — Foto de Factura
             </span>
           </div>

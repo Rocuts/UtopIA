@@ -145,7 +145,7 @@ export function ReconciliationView({
       <div className="rounded-xl border border-n-200 bg-n-50 px-6 py-5">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-mono uppercase tracking-widest text-n-700">
+            <p className="text-xs font-mono text-n-700">
               Cuenta bancaria
             </p>
             <p className="mt-0.5 text-lg font-semibold text-n-1000 leading-tight">
@@ -193,7 +193,7 @@ export function ReconciliationView({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* Saldo libro mayor */}
             <div className="rounded-xl border border-n-200 bg-n-50 px-5 py-4">
-              <p className="text-xs text-n-700 uppercase tracking-widest font-mono">
+              <p className="text-xs text-n-700 font-mono">
                 Saldo libro mayor
               </p>
               <p className="mt-2 text-2xl font-semibold text-n-1000 tabular-nums">
@@ -202,7 +202,7 @@ export function ReconciliationView({
             </div>
             {/* Saldo banco */}
             <div className="rounded-xl border border-n-200 bg-n-50 px-5 py-4">
-              <p className="text-xs text-n-700 uppercase tracking-widest font-mono">
+              <p className="text-xs text-n-700 font-mono">
                 Saldo extracto
               </p>
               <p className="mt-2 text-2xl font-semibold text-n-1000 tabular-nums">
@@ -221,7 +221,7 @@ export function ReconciliationView({
             </div>
             {/* Diferencia */}
             <div className="rounded-xl border border-n-200 bg-n-50 px-5 py-4">
-              <p className="text-xs text-n-700 uppercase tracking-widest font-mono">
+              <p className="text-xs text-n-700 font-mono">
                 Diferencia
               </p>
               <p
@@ -408,7 +408,7 @@ export function ConciliacionClientShell() {
       {/* ── Sidebar izquierdo ── */}
       <aside className="rounded-xl border border-n-200 bg-n-50 p-4">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-n-700 font-mono">
+          <h2 className="text-xs font-semibold text-n-700 font-mono">
             Cuentas
           </h2>
           <button
@@ -495,7 +495,7 @@ export function ConciliacionClientShell() {
           <div className="mb-5 flex items-center gap-3">
             <label
               htmlFor="period-select"
-              className="text-xs text-n-700 uppercase tracking-widest font-mono shrink-0"
+              className="text-xs text-n-700 font-mono shrink-0"
             >
               Período
             </label>

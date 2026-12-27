@@ -139,7 +139,7 @@ function DiffLine({ segment, isAffected, affectedLabel }: DiffLineProps) {
           {display}
         </span>
         {isAffected && (
-          <span className="shrink-0 text-2xs font-mono uppercase text-gold-700 bg-gold-300/20 border border-gold-500/30 rounded px-1.5 py-0.5">
+          <span className="shrink-0 text-2xs font-mono text-gold-700 bg-gold-300/20 border border-gold-500/30 rounded px-1.5 py-0.5">
             {affectedLabel}
           </span>
         )}
@@ -160,7 +160,7 @@ function DiffLine({ segment, isAffected, affectedLabel }: DiffLineProps) {
           {display}
         </span>
         {isAffected && (
-          <span className="shrink-0 text-2xs font-mono uppercase text-gold-700 bg-gold-300/20 border border-gold-500/30 rounded px-1.5 py-0.5">
+          <span className="shrink-0 text-2xs font-mono text-gold-700 bg-gold-300/20 border border-gold-500/30 rounded px-1.5 py-0.5">
             {affectedLabel}
           </span>
         )}
@@ -181,7 +181,7 @@ function DiffLine({ segment, isAffected, affectedLabel }: DiffLineProps) {
         {display}
       </span>
       {isAffected && (
-        <span className="shrink-0 text-2xs font-mono uppercase text-gold-700 bg-gold-300/20 border border-gold-500/30 rounded px-1.5 py-0.5">
+        <span className="shrink-0 text-2xs font-mono text-gold-700 bg-gold-300/20 border border-gold-500/30 rounded px-1.5 py-0.5">
           {affectedLabel}
         </span>
       )}

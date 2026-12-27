@@ -56,7 +56,7 @@ export function SecuritySection() {
           </div>
 
           <div>
-            <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium mb-3">
+            <p className="text-xs text-n-600 font-medium mb-3">
               {t.settings.security.keysLabel}
             </p>
             <ul className="flex flex-col gap-1.5">

@@ -67,7 +67,7 @@ export function AlertIndicator({ level, language = 'es' }: AlertIndicatorProps) 
     <span
       className={cn(
         'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full',
-        'text-xs font-medium uppercase tracking-label',
+        'text-xs font-medium',
         cfg.bg,
         cfg.text,
         cfg.ring,
@@ -238,7 +238,7 @@ export function SurvivalCard({
         <>
           {/* Primary metric */}
           <div>
-            <span className="block text-xs uppercase tracking-eyebrow text-n-600 mb-1">
+            <span className="block text-xs text-n-600 mb-1">
               {primaryMetric.label}
             </span>
             <span className={cn('font-serif-elite font-normal num leading-[1]', 'text-4xl md:text-5xl', alertCfg.text)}>

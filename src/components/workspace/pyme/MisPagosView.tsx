@@ -254,7 +254,7 @@ export function MisPagosView() {
           className="pointer-events-none absolute -right-10 -top-10 h-[170px] w-[170px] rounded-full bg-white/[0.06]"
         />
         <div className="relative z-[1]">
-          <div className="text-xs font-bold uppercase tracking-eyebrow text-white/75">
+          <div className="text-xs font-bold text-white/75">
             Su próximo vencimiento DIAN
           </div>
           <div className="mb-2 mt-2.5 font-mono text-[clamp(2.6rem,6vw,3.4rem)] font-semibold leading-none tabular-nums">
@@ -509,7 +509,7 @@ export function MisPagosView() {
 
           {advertencias.length > 0 && (
             <div className="mt-3.5 rounded-xl border border-n-200 bg-n-0 px-5 py-3.5">
-              <div className="text-xs font-bold uppercase tracking-wide text-n-600">
+              <div className="text-xs font-bold text-n-600">
                 {pt.advertencias}
               </div>
               <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs leading-snug text-n-700">
@@ -575,7 +575,7 @@ export function MisPagosView() {
             <div className="text-sm font-semibold text-n-1000">{b.title}</div>
             <div className="mt-0.5 text-xs text-n-600">{b.desc}</div>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-area-pyme/12 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#2A5E1F] dark:text-area-pyme">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-area-pyme/12 px-2.5 py-1 text-[10px] font-bold text-[#2A5E1F] dark:text-area-pyme">
             Próximamente
           </span>
         </div>

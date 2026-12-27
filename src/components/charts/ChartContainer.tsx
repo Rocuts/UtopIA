@@ -57,7 +57,7 @@ export function ChartContainer({
           )}
         </div>
         {badge && (
-          <div className="shrink-0 font-mono text-xs-mono uppercase tracking-eyebrow text-gold-700">
+          <div className="shrink-0 font-mono text-xs-mono text-gold-700">
             {badge}
           </div>
         )}

@@ -33,7 +33,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
-import { WorkspaceFX } from '@/components/workspace/WorkspaceFX';
 import type { CaseType } from '@/types/platform';
 
 // ─── Áreas ───────────────────────────────────────────────────────────────────
@@ -84,7 +83,6 @@ export function IntakeCasesPage() {
 
   return (
     <div className="relative min-h-full w-full">
-      <WorkspaceFX />
 
       <div className="relative z-[2] mx-auto w-full max-w-5xl px-4 pt-5 pb-16 sm:px-6 lg:px-8">
         {/* Back link */}
@@ -102,7 +100,7 @@ export function IntakeCasesPage() {
             <span className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-sm bg-gradient-to-br from-gold-500 to-gold-600 text-white">
               <FolderPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <span className="text-xs uppercase tracking-eyebrow">Intake · Nuevo caso</span>
+            <span className="text-xs">Intake · Nuevo caso</span>
           </div>
           <h1 className="font-serif-elite text-[clamp(2rem,3.6vw,2.6rem)] font-medium leading-tight tracking-tight text-n-1000">
             ¿Qué caso necesita abrir?
@@ -151,7 +149,7 @@ export function IntakeCasesPage() {
                 <div className="text-[15px] font-semibold text-n-1000">{c.title}</div>
                 <div className="mt-1 text-sm leading-snug text-n-600">{c.desc}</div>
                 <div
-                  className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-n-700"
+                  className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-bold text-n-700"
                 >
                   <span
                     aria-hidden="true"

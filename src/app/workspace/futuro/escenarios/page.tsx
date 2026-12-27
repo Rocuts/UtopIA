@@ -278,12 +278,8 @@ export default function EscenariosPage() {
         {/* Hero */}
         <motion.div {...fade(1)} className="mb-8">
           <SectionHeader
-            eyebrow={isEs ? 'Modelado de Escenarios' : 'Scenario Modeling'}
             title={futuro.submodules.escenarios.title}
             subtitle={esc.subtitle}
-            align="left"
-            accent="gold"
-            divider
           />
         </motion.div>
 
@@ -319,7 +315,7 @@ export default function EscenariosPage() {
                   <Sliders className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <div>
-                  <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
+                  <span className="text-xs font-medium text-gold-700">
                     {isEs ? 'Variables globales' : 'Global variables'}
                   </span>
                   <h2 className="font-serif-elite text-xl leading-tight text-n-1000">
@@ -403,7 +399,7 @@ export default function EscenariosPage() {
           <EliteCard variant="glass" padding="lg">
             <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
               <div>
-                <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
+                <span className="text-xs font-medium text-gold-700">
                   {isEs ? 'Proyección combinada' : 'Combined projection'}
                 </span>
                 <h3 className="font-serif-elite text-xl leading-tight text-n-1000 mt-0.5">
@@ -447,7 +443,7 @@ export default function EscenariosPage() {
                   <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <div className="flex-1">
-                  <div className="uppercase tracking-eyebrow text-xs font-medium text-gold-700 mb-1 inline-flex items-center gap-1.5">
+                  <div className="text-xs font-medium text-gold-700 mb-1 inline-flex items-center gap-1.5">
                     <Sparkles className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                     {isEs ? 'Simulación personalizada' : 'Custom simulation'}
                   </div>
@@ -470,7 +466,6 @@ export default function EscenariosPage() {
                 size="lg"
                 onClick={handleLaunchChat}
                 rightIcon={<ArrowRight className="h-4 w-4" strokeWidth={2} />}
-                glow
                 className="md:ml-auto shrink-0"
               >
                 {isEs ? 'Diseñar escenario en chat' : 'Design scenario in chat'}
@@ -510,7 +505,7 @@ function SliderControl({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="uppercase tracking-[0.14em] text-2xs font-medium text-n-600 inline-flex items-center gap-1.5">
+        <span className="text-2xs font-medium text-n-600 inline-flex items-center gap-1.5">
           <Icon className="h-3 w-3 text-gold-600" strokeWidth={2} aria-hidden="true" />
           {label}
         </span>
@@ -611,7 +606,7 @@ function ScenarioColumn({
             className="inline-block h-2 w-2 rounded-full shrink-0"
             style={{ backgroundColor: s.dotColor }}
           />
-          <span className="uppercase tracking-eyebrow text-2xs font-medium text-n-600">
+          <span className="text-2xs font-medium text-n-600">
             {label}
           </span>
         </div>
@@ -654,7 +649,7 @@ function ScenarioColumn({
 
       {/* Mini revenue bars */}
       <div className="relative pt-2 border-t border-[rgb(var(--color-gold-500-rgb)_/_0.14)]">
-        <div className="text-2xs uppercase tracking-[0.14em] text-n-600 mb-2">
+        <div className="text-2xs text-n-600 mb-2">
           {isEs ? 'Ingresos por año' : 'Revenue by year'}
         </div>
         <RevenueBars points={output.revenueByYear} color={s.lineColor} />

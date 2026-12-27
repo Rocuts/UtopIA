@@ -168,7 +168,7 @@ export function VerdadArea({
                     <Scale className="h-[18px] w-[18px]" strokeWidth={1.75} />
                   </span>
                   <span
-                    className="text-xs uppercase tracking-eyebrow font-bold"
+                    className="text-xs font-bold"
                     style={{ color: '#315869' }}
                   >
                     {language === 'es' ? 'III · Rigor' : 'III · Rigor'}
@@ -215,7 +215,7 @@ export function VerdadArea({
                 />
                 <div className="relative" style={{ zIndex: 1 }}>
                   <p
-                    className="uppercase font-semibold"
+                    className="font-semibold"
                     style={{
                       fontSize: '0.7rem',
                       letterSpacing: '0.12em',

@@ -65,19 +65,19 @@ export function NotificationLogList({ items }: Props) {
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-n-200 bg-n-50">
-            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-n-700">
               Fecha
             </th>
-            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-n-700">
               Evento
             </th>
-            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-n-700">
               Canal
             </th>
-            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-n-700">
               Destinatario
             </th>
-            <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-n-700">
+            <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-n-700">
               Estado
             </th>
           </tr>

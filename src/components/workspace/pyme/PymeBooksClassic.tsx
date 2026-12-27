@@ -72,7 +72,7 @@ export function PymeBooksClassic() {
       {/* Header */}
       <div className="flex items-start justify-between gap-6 mb-10">
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-eyebrow text-acento-vino mb-3">
+          <span className="inline-flex items-center gap-2 text-xs font-medium text-acento-vino mb-3">
             <span
               aria-hidden="true"
               className="inline-block h-1 w-6 rounded-full bg-acento-vino"
@@ -169,7 +169,7 @@ function BookCard({
         <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-n-100 text-acento-vino">
           <BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <span className="text-xs font-mono uppercase tracking-wide text-n-600">
+        <span className="text-xs font-mono text-n-600">
           {book.currency}
         </span>
       </div>
@@ -184,7 +184,7 @@ function BookCard({
         </p>
       )}
 
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-eyebrow text-acento-vino group-hover:gap-2 transition-all">
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-acento-vino group-hover:gap-2 transition-all">
         <span>{openLabel}</span>
         <ArrowRight
           className="h-3 w-3 transition-transform group-hover:translate-x-0.5"

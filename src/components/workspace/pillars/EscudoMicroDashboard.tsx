@@ -97,7 +97,7 @@ export function EscudoMicroDashboard({ metrics, liquidity, escudoTrend, density 
 
       <Link
         href="/workspace/escudo"
-        className="inline-flex items-center gap-1 text-xs-mono uppercase tracking-eyebrow text-area-escudo hover:underline self-start"
+        className="inline-flex items-center gap-1 text-xs-mono text-area-escudo hover:underline self-start"
       >
         {isEs ? 'Drill-down a El Escudo' : 'Drill-down to Shield'}
         <ArrowRight className="h-3 w-3" aria-hidden="true" />

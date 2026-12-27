@@ -1,55 +1,11 @@
 'use client';
 
 /**
- * Workspace Layout — Centro de Comando Elite
+ * Espacio de trabajo: franja con la ecuación patrimonial arriba, menú a la
+ * izquierda, contenido en el centro y asistente a la derecha cuando se pide.
  *
- * Arquitectura:
- *
- *   <WorkspaceProvider>
- *     <ToastProvider>
- *       <div data-lenis-prevent>
- *         <EliteHeader />                    ← sticky top 64px, brand + AreaNav + NiifEliteButton
- *         <div className="flex">
- *           <ChatSidebar />                  ← izquierda persistente, colapsable (320/56px)
- *           <main id="main-content">
- *             {children}                     ← dashboard o ventana activa
- *           </main>
- *         </div>
- *         <CommandPalette />                 ← Cmd/Ctrl+K (preservado)
- *         <IntakeModal />                    ← abierto por NiifEliteButton u otros (preservado)
- *       </div>
- *     </ToastProvider>
- *   </WorkspaceProvider>
- *
- * Decisiones de refactor (documentadas aquí porque el shell es el contrato
- * que consumen todos los demás agentes E–H):
- *
- *   1. Tema (light/dark/system) aplicado por `ThemeProvider` en <html> vía
- *      `data-theme="light|dark"`. El landing `/` respeta la misma preferencia.
- *   2. `data-lenis-prevent` preservado en el shell — crítico para el
- *      wheel scroll (ver CLAUDE.md "Layout Gotchas"). NO removerlo.
- *   3. StatusBar legacy — ELIMINADO. Su contenido útil (caseId, riskLevel,
- *      documentCount, toggles) queda absorbido por el EliteHeader (user menu,
- *      language toggle) y por cada ventana individual que mostrará su case
- *      info en su propio header. El toggle de AnalysisPanel ya no aplica
- *      porque el panel se deprecia en este shell (ver punto 5).
- *   4. Sidebar legacy (`src/components/workspace/Sidebar.tsx`) — NO se monta
- *      en este layout. Queda huérfano pero el archivo se deja intacto por
- *      si alguna vista aislada quiere usarlo como navegador full de casos
- *      históricos. El nuevo ChatSidebar ya integra: (a) chat general
- *      persistente, (b) historial de conversaciones en el tab "Historial".
- *   5. AnalysisPanel legacy — NO se monta aquí. El panel de análisis con
- *      risk meter + findings + citations era relevante para el flujo chat
- *      monolítico anterior. En el Centro de Comando Elite, cada ventana
- *      (Escudo/Valor/Verdad/Futuro) muestra su propio análisis contextual.
- *      El `riskAssessment` y `uploadedDocuments` en WorkspaceContext siguen
- *      expuestos para quien los necesite. Cero regresiones — sólo deja de
- *      mostrarse el panel lateral derecho.
- *   6. CommandPalette (Cmd+K) — preservado con la misma lógica de acciones.
- *   7. IntakeModal — preservado; el NiifEliteButton lo abre para niif_report.
- *   8. WorkspaceContext — NO se modifica. Todas las APIs existentes siguen
- *      disponibles para los agentes C/E/F/G/H que consumen activeCase,
- *      activeCaseType, activeMode, openIntakeForType, etc.
+ * `data-lenis-prevent` en la raíz es obligatorio: sin él, el desplazamiento con
+ * la rueda muere dentro del contenido (ver CLAUDE.md, "Layout gotcha").
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -64,6 +20,7 @@ import { CommandPalette } from '@/components/workspace/CommandPalette';
 import { IntakeModal } from '@/components/workspace/intake/IntakeModal';
 import { ChatSidebar } from '@/components/workspace/ChatSidebar';
 import { EliteHeader } from '@/components/workspace/EliteHeader';
+import { SideNav } from '@/components/workspace/shell/SideNav';
 import { WindowBridge } from '@/components/system/WindowBridge';
 import { exportConversationPDF } from '@/lib/export/pdf-export';
 import {
@@ -91,6 +48,9 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
   } = useWorkspace();
 
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   // Global Cmd+K / Ctrl+K to open the command palette.
   // Runs at the shell level so it works regardless of which page/area is active.
@@ -159,11 +119,7 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-lenis-prevent
-      className="h-screen w-full text-n-900 flex flex-col relative overflow-hidden"
-      style={{
-        background:
-          'radial-gradient(1000px 600px at 78% -8%, rgb(212 184 118 / .055), transparent 60%), var(--color-n-0)',
-      }}
+      className="relative flex h-screen w-full flex-col overflow-hidden bg-n-0 text-n-900"
     >
       {/* Skip-to-content link — visible on focus, compliant with WCAG 2.1 */}
       <a
@@ -180,10 +136,15 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
         {language === 'es' ? 'Saltar al contenido principal' : 'Skip to main content'}
       </a>
 
-      <EliteHeader />
+      <EliteHeader menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)} />
 
-      <div className="flex-1 flex overflow-hidden relative z-10">
-        <ChatSidebar />
+      <div className="flex min-h-0 flex-1">
+        <SideNav
+          open={menuOpen}
+          onClose={closeMenu}
+          onSearch={() => setCommandPaletteOpen(true)}
+          onAsk={() => setAssistantOpen(true)}
+        />
         <main
           id="main-content"
           role="main"
@@ -193,6 +154,7 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
         >
           {children}
         </main>
+        <ChatSidebar open={assistantOpen} onOpenChange={setAssistantOpen} />
       </div>
 
       {/* Intake Modal — opens for niif_report + other case types */}

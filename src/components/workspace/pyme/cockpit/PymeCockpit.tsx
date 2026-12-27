@@ -103,10 +103,10 @@ function PymeCockpitInner() {
           {/* Texto neutro n-700 (no gold): cumple AA en claro y oscuro sin
               depender del valor del token gold por modo; el acento gold queda
               en el borde + fondo tenue. */}
-          <span className="inline-flex items-center rounded-full border border-area-pyme/25 bg-area-pyme/5 px-2.5 py-1 font-mono text-xs-mono uppercase tracking-eyebrow font-medium text-n-700">
+          <span className="inline-flex items-center rounded-full border border-area-pyme/25 bg-area-pyme/5 px-2.5 py-1 font-mono text-xs-mono font-medium text-n-700">
             {isRST ? c.regime_rst : c.regime_ordinario}
           </span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs-mono uppercase tracking-eyebrow font-medium text-n-700">
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs-mono font-medium text-n-700">
             <span
               aria-hidden="true"
               className={cn(
@@ -118,12 +118,9 @@ function PymeCockpitInner() {
           </span>
         </div>
         <SectionHeader
-          eyebrow={`${c.module_label} · ${mockUser.businessName}`}
           title={c.summary_title.replace('{month}', mockUser.month)}
           subtitle={`${greeting}, ${mockUser.displayName} · ${mockUser.city}`}
-          accent="pyme"
           titleAs="h1"
-          divider
         />
       </motion.div>
 
@@ -137,7 +134,6 @@ function PymeCockpitInner() {
           variant="hero"
           accent="pyme"
           severity="good"
-          glow
           icon={Wallet}
           label={c.kpi_profit}
           value={cop(mockMetrics.monthlyProfit)}
@@ -194,7 +190,7 @@ function PymeCockpitInner() {
 
       {/* Accesos */}
       <motion.section {...fade(4)} className="mt-8">
-        <h2 className="mb-4 font-mono text-xs-mono uppercase tracking-eyebrow font-medium text-n-600">
+        <h2 className="mb-4 font-mono text-xs-mono font-medium text-n-600">
           {c.accesos_title}
         </h2>
         <div className="grid grid-cols-1 @md:grid-cols-2 @4xl:grid-cols-3 gap-4">

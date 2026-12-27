@@ -41,13 +41,13 @@ export function FactCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-n-600">{kindLabel}</span>
+            <span className="text-[10px] font-mono text-n-600">{kindLabel}</span>
             {fact.fiscalPeriod && (
               <span className="text-[10px] font-mono text-n-600">· {fact.fiscalPeriod}</span>
             )}
             <span
               className={cn(
-                'inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-full',
+                'inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full',
                 isActive ? 'bg-gold-500/10 text-n-900' : 'bg-n-100 text-n-700',
               )}
             >
@@ -100,7 +100,7 @@ export function FactCard({
         <button
           type="button"
           onClick={() => onToggleHistory(fact)}
-          className="mt-2 text-[10px] font-mono uppercase tracking-wider text-n-600 hover:text-n-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded"
+          className="mt-2 text-[10px] font-mono text-n-600 hover:text-n-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded"
           aria-expanded={historyOpen}
         >
           {historyOpen ? '▾' : '▸'} {t('Historial de versiones', 'Version history')} ({historyCount})

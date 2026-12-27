@@ -52,7 +52,7 @@ export function RiskMeter({ score, level, animated = true, className }: RiskMete
   return (
     <div className={cn('w-full', className)}>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-medium text-[#525252] uppercase tracking-wide">
+        <span className="text-xs font-medium text-[#525252]">
           Nivel de Riesgo
         </span>
         <div className="flex items-center gap-2">

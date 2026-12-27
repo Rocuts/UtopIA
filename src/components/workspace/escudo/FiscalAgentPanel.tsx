@@ -132,7 +132,7 @@ function ModeButton({ mode, selectedMode, label, onClick }: ModeButtonProps) {
       onClick={() => onClick(mode)}
       aria-pressed={selectedMode === mode}
       className={cn(
-        'px-3 py-1.5 rounded-md text-xs font-semibold uppercase tracking-wider transition-all duration-150',
+        'px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-150',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-area-escudo focus-visible:ring-offset-2',
         selectedMode === mode
           ? 'bg-area-escudo text-n-0 ring-1 ring-[rgb(168_56_56_/_0.5)]'
@@ -251,7 +251,7 @@ export function FiscalAgentPanel() {
 
             {/* Mode selector */}
             <div className="mb-6">
-              <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium mb-2">
+              <p className="text-xs text-n-600 font-medium mb-2">
                 {fiscal.selectMode}
               </p>
               <div className="flex flex-wrap gap-2">
@@ -287,7 +287,7 @@ export function FiscalAgentPanel() {
             {/* Company + instructions */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="fiscal-company-name" className="text-xs uppercase tracking-eyebrow text-n-600 font-medium">
+                <label htmlFor="fiscal-company-name" className="text-xs text-n-600 font-medium">
                   {language === 'es' ? 'Nombre de la empresa (opcional)' : 'Company name (optional)'}
                 </label>
                 <input
@@ -306,7 +306,7 @@ export function FiscalAgentPanel() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="fiscal-company-nit" className="text-xs uppercase tracking-eyebrow text-n-600 font-medium">
+                <label htmlFor="fiscal-company-nit" className="text-xs text-n-600 font-medium">
                   NIT (opcional)
                 </label>
                 <input
@@ -328,7 +328,7 @@ export function FiscalAgentPanel() {
 
             {/* Instrucciones libres */}
             <div className="flex flex-col gap-1.5 mb-4">
-              <label htmlFor="fiscal-instructions" className="text-xs uppercase tracking-eyebrow text-n-600 font-medium">
+              <label htmlFor="fiscal-instructions" className="text-xs text-n-600 font-medium">
                 {language === 'es' ? 'Instrucciones adicionales (opcional)' : 'Additional instructions (optional)'}
               </label>
               <textarea
@@ -350,7 +350,7 @@ export function FiscalAgentPanel() {
             {/* DIAN text — visible solo en modo defensa_dian */}
             {selectedMode === 'defensa_dian' && (
               <div className="flex flex-col gap-1.5 mb-4">
-                <label htmlFor="fiscal-dian-text" className="text-xs uppercase tracking-eyebrow text-n-600 font-medium">
+                <label htmlFor="fiscal-dian-text" className="text-xs text-n-600 font-medium">
                   {language === 'es' ? 'Texto del requerimiento DIAN' : 'DIAN requirement text'}
                 </label>
                 <textarea
@@ -373,7 +373,7 @@ export function FiscalAgentPanel() {
             {/* Saldo a favor declarado (Formulario 110) — modos con Módulo 6 */}
             {muestraSaldoDeclarado && (
               <div className="flex flex-col gap-1.5 mb-4 max-w-md">
-                <label htmlFor="fiscal-saldo-declarado" className="text-xs uppercase tracking-eyebrow text-n-600 font-medium">
+                <label htmlFor="fiscal-saldo-declarado" className="text-xs text-n-600 font-medium">
                   {fiscal.saldoDeclarado.label}
                 </label>
                 <input

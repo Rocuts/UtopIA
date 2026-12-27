@@ -39,14 +39,14 @@ export function AccountingModuleInPreparation({
     <div className="mx-auto w-full max-w-3xl px-6 py-8 md:py-10" data-module-status="in-preparation">
       <Link
         href="/workspace/contabilidad"
-        className="inline-flex items-center gap-1.5 mb-6 text-xs font-mono uppercase tracking-widest text-n-600 hover:text-n-1000 transition-colors"
+        className="inline-flex items-center gap-1.5 mb-6 text-xs font-mono text-n-600 hover:text-n-1000 transition-colors"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         {ac.backToOverview}
       </Link>
 
       <header className="space-y-2 mb-8">
-        <p className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-gold-700 font-medium">
+        <p className="flex items-center gap-2 text-xs font-mono text-gold-700 font-medium">
           <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           {ac.title}
         </p>

@@ -188,7 +188,7 @@ export function OpeningBalanceUploader() {
       <div className={cn('rounded-xl border border-gold-500/20 bg-n-0 p-5')}>
         <label
           htmlFor="opening-balance-period"
-          className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-2"
+          className="block text-xs-mono text-n-700 font-medium mb-2"
         >
           {ac.period}
         </label>
@@ -394,7 +394,7 @@ export function OpeningBalanceUploader() {
           </div>
           {result.warnings && result.warnings.length > 0 && (
             <div>
-              <p className="text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium mb-1">
+              <p className="text-xs-mono text-n-600 font-medium mb-1">
                 {ac.warnings}
               </p>
               <ul className="text-sm text-n-700 list-disc pl-5 space-y-0.5">

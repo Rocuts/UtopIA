@@ -48,7 +48,7 @@ export function PymeDeadlinesCard({ alerts }: { alerts: PymeAlert[] }) {
               <span className="min-w-0 flex-1 truncate text-sm text-n-800">
                 {a.text}
               </span>
-              <span className="shrink-0 font-mono text-xs-mono uppercase tracking-eyebrow text-n-600 tabular-nums">
+              <span className="shrink-0 font-mono text-xs-mono text-n-600 tabular-nums">
                 {a.dueLabel}
               </span>
             </li>

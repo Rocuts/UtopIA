@@ -101,7 +101,7 @@ function StageIndicator({
         {label}
       </span>
       {status === 'started' && (
-        <span aria-label="Analizando" className="ml-auto text-[10px] text-warning uppercase tracking-wider">
+        <span aria-label="Analizando" className="ml-auto text-[10px] text-warning">
           ···
         </span>
       )}
@@ -244,7 +244,7 @@ export function SurvivalModePanel({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="survival-company-name"
-                  className="text-xs uppercase tracking-eyebrow text-n-600 font-medium"
+                  className="text-xs text-n-600 font-medium"
                 >
                   {language === 'es' ? 'Nombre de la empresa (opcional)' : 'Company name (optional)'}
                 </label>
@@ -267,7 +267,7 @@ export function SurvivalModePanel({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="survival-company-nit"
-                  className="text-xs uppercase tracking-eyebrow text-n-600 font-medium"
+                  className="text-xs text-n-600 font-medium"
                 >
                   NIT (opcional)
                 </label>
@@ -290,7 +290,7 @@ export function SurvivalModePanel({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="survival-entity-type"
-                  className="text-xs uppercase tracking-eyebrow text-n-600 font-medium"
+                  className="text-xs text-n-600 font-medium"
                 >
                   {language === 'es' ? 'Tipo societario (opcional)' : 'Entity type (optional)'}
                 </label>

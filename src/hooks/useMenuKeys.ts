@@ -18,7 +18,7 @@ export function useMenuKeys(
   useEffect(() => {
     const node = root.current;
     if (!open || !node) return;
-    const items = () => Array.from(node.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const items = () => Array.from(node.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
     items()[0]?.focus();
 
     const onKey = (e: KeyboardEvent) => {

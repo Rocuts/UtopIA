@@ -94,7 +94,7 @@ export function AntiDianCard({ data, loading, error, t, language = 'es' }: AntiD
     >
       {data && violations.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium text-n-600 uppercase tracking-eyebrow">
+          <p className="text-xs font-medium text-n-600">
             {language === 'es'
               ? `${violations.length} pago(s) no deducible(s)`
               : `${violations.length} non-deductible payment(s)`}

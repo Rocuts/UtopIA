@@ -151,7 +151,7 @@ export function InsightInbox({ open, onClose }: Props) {
             aria-pressed={filter === tab.id}
             onClick={() => setFilter(tab.id)}
             className={cn(
-              'rounded-full px-3 py-1 text-xs-mono uppercase tracking-eyebrow',
+              'rounded-full px-3 py-1 text-xs-mono',
               'border transition-colors',
               filter === tab.id
                 ? 'bg-gold-500/15 border-gold-500/40 text-gold-700'
@@ -184,7 +184,7 @@ export function InsightInbox({ open, onClose }: Props) {
               <span className={cn('mt-1.5 h-2.5 w-2.5 rounded-full shrink-0', PILLAR_DOT[a.pillar])} aria-hidden="true" />
               <div className="flex-1 min-w-0">
                 <header className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-mono text-[10px] uppercase tracking-eyebrow text-n-600 font-semibold">
+                  <span className="font-mono text-[10px] text-n-600 font-semibold">
                     {capitalize(a.pillar)} · {a.severity}
                   </span>
                   <time className="text-[10px] text-n-600 font-mono">{formatRelative(a.createdAt, isEs)}</time>

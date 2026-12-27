@@ -175,7 +175,7 @@ export function MiHistoricoView() {
                   title={`${labels.egresos} ${m.label}: ${COP(m.egresos)}`}
                 />
               </div>
-              <span className="text-[10px] text-n-600 font-medium uppercase">{m.label}</span>
+              <span className="text-[10px] text-n-600 font-medium">{m.label}</span>
             </div>
           ))}
         </div>
@@ -196,7 +196,7 @@ export function MiHistoricoView() {
 function KpiChip({ label, value, positive }: { label: string; value: string; positive: boolean }) {
   return (
     <div className="rounded-xl p-3" style={{ background: 'var(--color-n-0)', border: '1px solid rgba(53,122,40,.12)' }}>
-      <p className="text-[10px] font-medium uppercase tracking-wide text-n-600 mb-0.5">{label}</p>
+      <p className="text-[10px] font-medium text-n-600 mb-0.5">{label}</p>
       <p className={cn('font-semibold text-sm num', positive ? 'text-[#2A5E1F]' : 'text-[#A83838]')}>{value}</p>
     </div>
   );
@@ -241,7 +241,7 @@ export function MonthRow({ data, labels }: { data: MonthData; labels: HistoricoL
         {positive
           ? <TrendingUp className="h-4 w-4 text-[#357A28]" strokeWidth={2} aria-hidden />
           : <TrendingDown className="h-4 w-4 text-[#A83838]" strokeWidth={2} aria-hidden />}
-        <span className="text-sm font-semibold text-n-1000 uppercase">{data.label}</span>
+        <span className="text-sm font-semibold text-n-1000">{data.label}</span>
       </div>
       {data.loading ? (
         <span className="text-xs text-n-600 animate-pulse">{labels.cargando}</span>

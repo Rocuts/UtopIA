@@ -81,7 +81,7 @@ export function VerdadMicroDashboard({ metrics, gapAttribution, density, verdadT
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card variant="glass" padding={density === 'compact' ? 'sm' : 'md'} className="text-center">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium">
+          <span className="font-mono text-xs-mono text-n-600 font-medium">
             {isEs ? 'ADN Contable' : 'Accounting DNA'}
           </span>
           <div className="mt-2 flex items-end justify-center gap-1 font-mono">
@@ -111,7 +111,7 @@ export function VerdadMicroDashboard({ metrics, gapAttribution, density, verdadT
 
       {gapAttribution && (
         <Card variant="glass" padding={density === 'compact' ? 'sm' : 'md'} className="border-l-2 border-l-danger">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-danger font-medium">
+          <span className="font-mono text-xs-mono text-danger font-medium">
             {isEs ? 'Cuenta atípica detectada · Curator R3' : 'Atypical account detected · Curator R3'}
           </span>
           <p className="mt-2 text-sm text-n-1000">
@@ -134,7 +134,7 @@ export function VerdadMicroDashboard({ metrics, gapAttribution, density, verdadT
 
       <Link
         href="/workspace/verdad"
-        className="inline-flex items-center gap-1 text-xs-mono uppercase tracking-eyebrow text-area-verdad hover:underline self-start"
+        className="inline-flex items-center gap-1 text-xs-mono text-area-verdad hover:underline self-start"
       >
         {isEs ? 'Drill-down a La Verdad' : 'Drill-down to Truth'}
         <ArrowRight className="h-3 w-3" aria-hidden="true" />

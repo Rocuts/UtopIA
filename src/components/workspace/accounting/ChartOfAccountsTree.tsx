@@ -442,7 +442,7 @@ function TreeRow({
 
         <span
           className={cn(
-            'shrink-0 text-[10px] font-mono uppercase tracking-eyebrow',
+            'shrink-0 text-[10px] font-mono',
             'rounded border px-1.5 py-0.5',
             TYPE_BADGE[node.type] ?? 'bg-n-100 text-n-700 border-n-300',
           )}
@@ -453,7 +453,7 @@ function TreeRow({
         {node.isPostable ? (
           <span
             className={cn(
-              'shrink-0 text-[10px] font-mono uppercase tracking-eyebrow',
+              'shrink-0 text-[10px] font-mono',
               'rounded border px-1.5 py-0.5',
               'bg-gold-500/10 text-gold-700 border-gold-500/30',
             )}

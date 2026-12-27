@@ -266,7 +266,7 @@ export function EntryReview({ bookId, refreshKey }: EntryReviewProps) {
       >
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-n-0/95 backdrop-blur">
-            <tr className="text-left text-xs font-medium uppercase tracking-eyebrow text-n-600">
+            <tr className="text-left text-xs font-medium text-n-600">
               <th scope="col" className="px-3 py-2.5 font-medium">{tt.col_date}</th>
               <th scope="col" className="px-3 py-2.5 font-medium min-w-[160px]">
                 {tt.col_description}

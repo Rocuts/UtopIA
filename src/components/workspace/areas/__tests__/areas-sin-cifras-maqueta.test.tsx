@@ -169,7 +169,7 @@ describe('FuturoArea', () => {
     for (const m of MOCK) expect(t).not.toContain(m);
     expect(t).not.toMatch(/\b28\s+meses/);
     expect(t).toContain('N/D');
-    expect(t).toContain('Centro de Mando');
+    expect(t).toContain('tablero de Indicadores');
   });
 });
 

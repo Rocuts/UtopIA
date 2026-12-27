@@ -399,7 +399,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                       className="py-2"
                     >
                       {/* Section header */}
-                      <div id={`cmd-section-${section.key}`} role="presentation" className="px-4 pb-1.5 pt-1 text-2xs uppercase tracking-eyebrow text-n-700 font-mono font-medium select-none">
+                      <div id={`cmd-section-${section.key}`} role="presentation" className="px-4 pb-1.5 pt-1 text-2xs text-n-700 font-mono font-medium select-none">
                         {section.label}
                       </div>
 

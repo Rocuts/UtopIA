@@ -88,7 +88,7 @@ function ScenarioCard({ escenario, isRecommended, language }: ScenarioCardProps)
     >
       {/* Recommended badge */}
       {isRecommended && (
-        <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gold-500 text-black text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+        <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gold-500 text-black text-[10px] font-bold whitespace-nowrap">
           <CheckCircle2 className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
           {language === 'es' ? 'Recomendado' : 'Recommended'}
         </span>
@@ -101,7 +101,7 @@ function ScenarioCard({ escenario, isRecommended, language }: ScenarioCardProps)
 
       {/* Ahorro hero */}
       <div>
-        <span className="block text-xs uppercase tracking-eyebrow text-n-600 mb-0.5">
+        <span className="block text-xs text-n-600 mb-0.5">
           {language === 'es' ? 'Ahorro estimado' : 'Est. savings'}
         </span>
         <span className="font-serif-elite text-2xl font-bold num text-success">
@@ -123,7 +123,7 @@ function ScenarioCard({ escenario, isRecommended, language }: ScenarioCardProps)
       {/* Riesgo badge */}
       <span
         className={cn(
-          'inline-flex self-start items-center gap-1 px-2 py-0.5 rounded text-xs font-medium uppercase tracking-label',
+          'inline-flex self-start items-center gap-1 px-2 py-0.5 rounded text-xs font-medium',
           riesgo.bg, riesgo.text, riesgo.ring,
         )}
       >
@@ -225,7 +225,7 @@ export function PlaneacionCard({ data, loading, error, t, language = 'es' }: Pla
           {/* Reason for recommendation */}
           {data.data.razonRecomendacion && (
             <div className="rounded-md p-3 bg-[rgb(var(--color-gold-500-rgb)_/_0.08)] ring-1 ring-[rgb(var(--color-gold-500-rgb)_/_0.2)]">
-              <p className="text-xs text-n-600 uppercase tracking-eyebrow font-medium mb-1">
+              <p className="text-xs text-n-600 font-medium mb-1">
                 {t.razonRecomendacion}
               </p>
               <p className="text-sm leading-relaxed text-n-800">

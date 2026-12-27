@@ -7,7 +7,6 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/workspace/pyme',
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('@/components/workspace/AreaFX', () => ({ AreaFX: () => null }));
 vi.mock('@/hooks/pyme/useSyncStatus', () => ({
   useSyncStatus: () => ({ isOnline: true, pending: 0, syncing: false, label: () => 'ok' }),
 }));

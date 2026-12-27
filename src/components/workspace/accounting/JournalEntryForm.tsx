@@ -340,7 +340,7 @@ export function JournalEntryForm({
         <div>
           <label
             htmlFor={`${formId}-period`}
-            className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1"
+            className="block text-xs-mono text-n-700 font-medium mb-1"
           >
             {ac.period}
           </label>
@@ -369,7 +369,7 @@ export function JournalEntryForm({
         <div>
           <label
             htmlFor={`${formId}-date`}
-            className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1"
+            className="block text-xs-mono text-n-700 font-medium mb-1"
           >
             {ac.date}
           </label>
@@ -390,7 +390,7 @@ export function JournalEntryForm({
         <div>
           <label
             htmlFor={`${formId}-desc`}
-            className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1"
+            className="block text-xs-mono text-n-700 font-medium mb-1"
           >
             {ac.description}
           </label>
@@ -427,37 +427,37 @@ export function JournalEntryForm({
               <tr>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-left text-xs-mono uppercase tracking-eyebrow font-medium text-n-600 w-[28%]"
+                  className="px-3 py-2 text-left text-xs-mono font-medium text-n-600 w-[28%]"
                 >
                   {ac.account}
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-left text-xs-mono uppercase tracking-eyebrow font-medium text-n-600 w-[12%]"
+                  className="px-3 py-2 text-left text-xs-mono font-medium text-n-600 w-[12%]"
                 >
                   {ac.thirdParty}
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-left text-xs-mono uppercase tracking-eyebrow font-medium text-n-600 w-[12%]"
+                  className="px-3 py-2 text-left text-xs-mono font-medium text-n-600 w-[12%]"
                 >
                   {ac.costCenter}
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-left text-xs-mono uppercase tracking-eyebrow font-medium text-n-600 w-[18%]"
+                  className="px-3 py-2 text-left text-xs-mono font-medium text-n-600 w-[18%]"
                 >
                   {ac.description}
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-right text-xs-mono uppercase tracking-eyebrow font-medium text-n-600 w-[12%]"
+                  className="px-3 py-2 text-right text-xs-mono font-medium text-n-600 w-[12%]"
                 >
                   {ac.debit}
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-right text-xs-mono uppercase tracking-eyebrow font-medium text-n-600 w-[12%]"
+                  className="px-3 py-2 text-right text-xs-mono font-medium text-n-600 w-[12%]"
                 >
                   {ac.credit}
                 </th>
@@ -625,7 +625,7 @@ export function JournalEntryForm({
                   )}
                   aria-label={ac.totals + ' ' + ac.debit}
                 >
-                  <span className="block text-2xs uppercase tracking-eyebrow text-n-600 font-medium">
+                  <span className="block text-2xs text-n-600 font-medium">
                     {ac.totals}
                   </span>
                   {formatCOP(totals.debit)}
@@ -637,7 +637,7 @@ export function JournalEntryForm({
                   )}
                   aria-label={ac.totals + ' ' + ac.credit}
                 >
-                  <span className="block text-2xs uppercase tracking-eyebrow text-n-600 font-medium">
+                  <span className="block text-2xs text-n-600 font-medium">
                     {ac.totals}
                   </span>
                   {formatCOP(totals.credit)}
@@ -678,7 +678,7 @@ export function JournalEntryForm({
               {ac.unbalanced}: {formatCOP(totals.diff)}
             </span>
           ) : (
-            <span className="text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium">
+            <span className="text-xs-mono text-n-600 font-medium">
               {language === 'es'
                 ? 'Ingrese al menos dos líneas'
                 : 'Enter at least two lines'}

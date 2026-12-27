@@ -319,7 +319,7 @@ export function FuturoTrendBars({ series, language, density, balance, workspaceI
       {/* Encabezado */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
+          <span className="font-mono text-xs-mono text-n-600">
             {isEs ? 'Tendencia · Pilar Futuro' : 'Trend · Future Pillar'}
           </span>
           <span className="text-xs text-n-600">
@@ -347,7 +347,7 @@ export function FuturoTrendBars({ series, language, density, balance, workspaceI
       {/* ── Selector Crecimiento Estimado + Botón Eventos de Futuro ─────────── */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
+          <span className="font-mono text-xs-mono text-n-600">
             {isEs ? 'Crecimiento Estimado' : 'Estimated Growth'}
           </span>
 

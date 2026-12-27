@@ -1,12 +1,9 @@
 @import "tailwindcss";
 
 /* ============================================================
-   UtopIA Design System — Token Foundation
-   North stars: Mercury (warm premium) + Aladdin (institutional dense).
-   Paleta: warm off-white + champagne gold (light) / warm espresso +
-   luminous gold (dark). Fuentes: Geist Sans (UI) + Geist Mono
-   (numbers/tabular) + Fraunces variable (display editorial).
-   Tailwind v4 CSS-first. Phase 0 token foundation — do not hardcode.
+   Tokens de diseño 1+1. Contrato: docs/spec/diseno-interfaz.md
+   Paleta cálida (neutros n-*, dorado, vino, verde, petróleo) con
+   una sola familia: Archivo. Sin brillos, vidrio ni degradados.
    ============================================================ */
 
 /* ---- Custom variant so components can use `dark:` prefix ---- */
@@ -77,50 +74,65 @@
   --color-area-escudo: #A83838;  /* bordeaux — defensa DIAN */
   --color-area-pyme:   #357A28;  /* verde tendero — Contabilidad Pyme (señalética de pertenencia, AA-safe como texto) */
 
-  /* ---- Radius scale (confident but not extreme) ---- */
-  --radius-xs:   4px;
-  --radius-sm:   6px;
-  --radius-md:   8px;
-  --radius-lg:  12px;
-  --radius-xl:  16px;
-  --radius-2xl: 20px;
+  /* ---- Franja de la ecuación patrimonial (oscura en los dos temas) ---- */
+  --color-bar:       #1A1611;
+  --color-bar-fg:    #FCFBF8;
+  --color-bar-muted: #D1C9B8;
+  --color-bar-gold:  #E6D19A;
+  --color-bar-ok:    #35502F;
+  --color-bar-bad:   #A83838;
+
+  /* ---- Selección de filas y avisos ---- */
+  --color-selected:  #F0E2BC;
+  --color-notice:    #F3E3DF;
+
+  /* ---- Radios: controles 4px, superficies flotantes 6px ---- */
+  --radius-xs:   2px;
+  --radius-sm:   3px;
+  --radius-md:   4px;
+  --radius-lg:  4px;
+  --radius-xl:  6px;
+  --radius-2xl: 6px;
   --radius-full: 9999px;
 
   /* ---- Elevation (shadows warm-tinted, stone-colored shadow) ---- */
   --shadow-e0: none;
-  --shadow-e1: 0 1px 2px 0 rgb(47 42 32 / 0.04);
-  --shadow-e2: 0 1px 3px 0 rgb(47 42 32 / 0.08), 0 1px 2px -1px rgb(47 42 32 / 0.04);
-  --shadow-e3: 0 4px 6px -1px rgb(47 42 32 / 0.08), 0 2px 4px -2px rgb(47 42 32 / 0.04);
+  --shadow-e1: none;
+  --shadow-e2: none;
+  --shadow-e3: 0 2px 6px 0 rgb(47 42 32 / 0.08);
   --shadow-e4: 0 10px 15px -3px rgb(47 42 32 / 0.10), 0 4px 6px -4px rgb(47 42 32 / 0.06);
   --shadow-e5: 0 20px 25px -5px rgb(47 42 32 / 0.12), 0 8px 10px -6px rgb(47 42 32 / 0.08);
 
   /* ---- Signature: gold glow (brand moment) ---- */
-  --shadow-glow-gold:      0 0 40px rgb(184 147 74 / 0.28);
-  --shadow-glow-gold-soft: 0 0 22px rgb(184 147 74 / 0.18);
+  --shadow-glow-gold:      none;
+  --shadow-glow-gold-soft: none;
 
   /* ---- Pyme green glow (Contabilidad Pyme — "cuarto verde") ---- */
-  --shadow-glow-pyme:      0 0 40px rgb(53 122 40 / 0.26);
-  --shadow-glow-pyme-soft: 0 0 22px rgb(53 122 40 / 0.16);
+  --shadow-glow-pyme:      none;
+  --shadow-glow-pyme-soft: none;
 
   /* ---- Typography: families ---- */
-  --font-sans:    var(--font-geist-sans), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  --font-mono:    var(--font-geist-mono), 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  --font-display: var(--font-fraunces), 'Playfair Display', Georgia, serif;
-  --font-serif:   var(--font-fraunces), 'Playfair Display', Georgia, serif;
+  --font-sans:    var(--font-archivo), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-display: var(--font-archivo), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  /* `font-mono` marca cifras y códigos de cuenta: misma familia, dígitos tabulares.
+     El código de verdad usa `font-code`. */
+  --font-mono:    var(--font-archivo), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-mono--font-feature-settings: "tnum", "lnum";
+  --font-code:    var(--font-geist-mono), ui-monospace, Menlo, monospace;
 
   /* ---- Typography: scale (dashboard-density, financial pro) ---- */
-  --text-2xs:       0.625rem;   /* 10px — micro labels (donut slices, chart ticks) */
-  --text-xs-mono:   0.6875rem;  /* 11px — tabular cells densos */
-  --text-xs:        0.75rem;    /* 12px — captions, legal footnotes */
-  --text-sm:        0.8125rem;  /* 13px — meta, labels */
-  --text-base:      0.875rem;   /* 14px — body UI (Bloomberg/Aladdin density) */
+  --text-2xs:       0.75rem;    /* 12px — mínimo legible: ticks, notas */
+  --text-xs-mono:   0.8125rem;  /* 13px — celdas densas */
+  --text-xs:        0.8125rem;  /* 13px — encabezados de tabla, notas */
+  --text-sm:        0.875rem;   /* 14px — cuerpo de tabla y descripciones */
+  --text-base:      0.875rem;   /* 14px — cuerpo de la interfaz */
   --text-md:        0.9375rem;  /* 15px — buttons, nav labels, chat prose */
   --text-lg:        1.0625rem;  /* 17px — section headings inline */
   --text-xl:        1.25rem;    /* 20px — page titles */
   --text-2xl:       1.5rem;     /* 24px — report section headings */
   --text-3xl:       1.875rem;   /* 30px — KPI hero numbers */
-  --text-4xl:       2.5rem;     /* 40px — landing hero */
-  --text-5xl:       3.5rem;     /* 56px — display / Fraunces moments */
+  --text-4xl:       2.125rem;   /* 34px — título de pantalla */
+  --text-5xl:       3.5rem;     /* 56px — portada */
   --text-6xl:       4.5rem;     /* 72px — landing monumental */
 
   /* Coupled line-heights (applied via utility or inline) */
@@ -135,10 +147,10 @@
   --tracking-tight:   -0.02em;
   --tracking-snug:    -0.01em;
   --tracking-normal:   0em;
-  --tracking-wide:     0.08em;
-  --tracking-wider:    0.16em;
-  --tracking-eyebrow:  0.16em;
-  --tracking-label:    0.20em;
+  --tracking-wide:     0em;
+  --tracking-wider:    0em;
+  --tracking-eyebrow:  0em;
+  --tracking-label:    0em;
 
   /* ---- Motion: durations ---- */
   --duration-instant:   80ms;
@@ -196,19 +208,14 @@
   --gold-700: var(--color-gold-700);
 
   /* ---- Area glows (used by AreaCard, EliteHeader, etc.) ---- */
-  --area-verdad-glow: rgb(61 107 126 / 0.18);
-  --area-valor-glow:  rgb(184 147 74 / 0.18);
-  --area-futuro-glow: rgb(90 127 122 / 0.18);
-  --area-escudo-glow: rgb(168 56 56 / 0.18);
-  --area-pyme-glow:   rgb(53 122 40 / 0.18);
+  --area-verdad-glow: transparent;
+  --area-valor-glow:  transparent;
+  --area-futuro-glow: transparent;
+  --area-escudo-glow: transparent;
+  --area-pyme-glow:   transparent;
 
   /* ---- Gold shimmer gradient (KPI hero, AI-thinking signature) ---- */
-  --shimmer-gold: linear-gradient(
-    135deg,
-    var(--color-gold-500) 0%,
-    var(--color-gold-400) 50%,
-    var(--color-gold-500) 100%
-  );
+  --shimmer-gold: linear-gradient(var(--color-gold-500), var(--color-gold-500));
 
   /* ---- Legacy: colors ---- */
   --background:          var(--color-n-0);
@@ -230,7 +237,7 @@
   --accent-wine:         var(--color-danger);
   --accent-wine-hover:   #BF4343;
   --accent-wine-light:   rgb(168 56 56 / 0.12);
-  --accent-wine-glow:    0 0 32px rgb(168 56 56 / 0.28);
+  --accent-wine-glow:    none;
 
   /* ---- Legacy: status ---- */
   --success: var(--color-success);
@@ -254,14 +261,14 @@
   --text-tertiary:   var(--color-n-500);
 
   /* ---- Legacy: font (points to Fraunces for old Instrument-Serif refs) ---- */
-  --font-instrument-serif: var(--font-fraunces);
+  --font-instrument-serif: var(--font-archivo);
 
   /* ---- Legacy: workspace layout ---- */
   --workspace-sidebar-width:     260px;
   --workspace-sidebar-collapsed:  48px;
   --workspace-panel-width:       360px;
   --workspace-statusbar-height:   48px;
-  --workspace-header-h:           64px;
+  --workspace-header-h:           52px;
   --chat-reading-width:          760px;
   --content-width:               72rem;
   --content-width-narrow:        48rem;
@@ -285,6 +292,10 @@
 [data-theme="dark"],
 [data-theme="elite"] {
   color-scheme: dark;
+
+  --color-bar:      #1C1915;
+  --color-selected: #3A2F18;
+  --color-notice:   #38201E;
 
   /* Neutrals: warm espresso black, never #000 pure */
   --color-n-0:    #0A0907;
@@ -329,12 +340,12 @@
   --shadow-e5: 0 32px 64px -16px rgb(0 0 0 / 0.7), 0 1px 0 0 rgb(255 255 255 / 0.08) inset;
 
   /* Gold glow adjusted to luminous gold */
-  --shadow-glow-gold:      0 0 40px rgb(212 184 118 / 0.28);
-  --shadow-glow-gold-soft: 0 0 22px rgb(212 184 118 / 0.22);
+  --shadow-glow-gold:      none;
+  --shadow-glow-gold-soft: none;
 
   /* Pyme green glow adjusted to luminous green */
-  --shadow-glow-pyme:      0 0 40px rgb(123 201 91 / 0.30);
-  --shadow-glow-pyme-soft: 0 0 22px rgb(123 201 91 / 0.22);
+  --shadow-glow-pyme:      none;
+  --shadow-glow-pyme-soft: none;
 
   /* ---- Legacy aliases that don't auto-update via var() chain ---- */
   --accent-glow:       rgb(212 184 118 / 0.08);
@@ -342,24 +353,19 @@
   --accent-gold-glow:  rgb(212 184 118 / 0.28);
   --accent-wine-hover: #E08383;
   --accent-wine-light: rgb(214 107 107 / 0.15);
-  --accent-wine-glow:  0 0 32px rgb(214 107 107 / 0.35);
+  --accent-wine-glow:  none;
 
   /* Area glows: dark-mode luminance */
-  --area-verdad-glow: rgb(107 155 176 / 0.22);
-  --area-valor-glow:  rgb(212 184 118 / 0.22);
-  --area-futuro-glow: rgb(122 160 155 / 0.22);
-  --area-escudo-glow: rgb(214 107 107 / 0.22);
-  --area-pyme-glow:   rgb(123 201 91 / 0.22);
+  --area-verdad-glow: transparent;
+  --area-valor-glow:  transparent;
+  --area-futuro-glow: transparent;
+  --area-escudo-glow: transparent;
+  --area-pyme-glow:   transparent;
 }
 
 /* ============================================================
    Keyframes
    ============================================================ */
-@keyframes gold-shimmer {
-  0%   { background-position:   0% 50%; }
-  100% { background-position: 200% 50%; }
-}
-
 @keyframes elite-fade-in {
   from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -368,23 +374,6 @@
 @keyframes skeleton-pulse {
   0%, 100% { opacity: 1; }
   50%      { opacity: 0.6; }
-}
-
-@keyframes scrolldot {
-  0%   { opacity: 0; transform: translate(-50%, 0); }
-  30%  { opacity: 1; }
-  70%  { opacity: 1; transform: translate(-50%, 9px); }
-  100% { opacity: 0; transform: translate(-50%, 9px); }
-}
-
-/* Ambient background blobs — workspace */
-@keyframes blobA {
-  from { transform: translate(0, 0) scale(1); }
-  to   { transform: translate(-9vmax, 7vmax) scale(1.18); }
-}
-@keyframes blobB {
-  from { transform: translate(0, 0) scale(1); }
-  to   { transform: translate(8vmax, -6vmax) scale(1.12); }
 }
 
 @keyframes pymeScan {
@@ -405,7 +394,6 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .shimmer-gold,
   .animate-elite-fade { animation: none; }
 }
 
@@ -418,7 +406,7 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-normal);
-  font-feature-settings: "cv11", "ss01", "ss03";
+  font-variant-numeric: lining-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -490,10 +478,10 @@ body {
   border-radius: var(--radius-sm);
   padding: 1rem;
   overflow-x: auto;
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
 }
 .prose code {
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   font-size: 0.875em;
   background: var(--color-n-100);
   padding: 2px 5px;
@@ -538,7 +526,7 @@ body {
 .prose-chat strong { color: var(--color-n-900); font-weight: 600; }
 .prose-chat em { color: var(--color-n-800); }
 .prose-chat code {
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   font-size: 0.9em;
   background: var(--color-n-100);
   padding: 2px 5px;
@@ -583,97 +571,21 @@ body {
   border-color: var(--color-n-300);
 }
 
-.glass-elite {
-  background: rgb(252 251 248 / 0.90);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid rgb(184 147 74 / 0.30);
-  border-radius: var(--radius-lg);
-  box-shadow:
-    inset 0 0 0 0.5px rgb(184 147 74 / 0.15),
-    0 20px 40px -20px rgb(120 95 40 / 0.08),
-    0 2px 10px -3px rgb(184 147 74 / 0.10);
-}
-[data-theme="dark"] .glass-elite,
-[data-theme="elite"] .glass-elite {
-  background: rgb(28 25 21 / 0.72);
-  border-color: rgb(212 184 118 / 0.22);
-  box-shadow:
-    inset 0 0 0 0.5px rgb(212 184 118 / 0.10),
-    0 30px 60px -30px rgb(0 0 0 / 0.7);
-}
-
+.glass-elite,
 .glass-elite-elevated {
-  background: rgb(252 251 248 / 0.94);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  border: 1px solid rgb(184 147 74 / 0.34);
+  background: var(--color-n-0);
+  border: 1px solid var(--color-n-200);
+  border-radius: var(--radius-lg);
+}
+.glass-elite-elevated {
+  border-color: var(--color-n-300);
   border-radius: var(--radius-xl);
-  box-shadow:
-    0 0 50px -10px rgb(184 147 74 / 0.16),
-    0 30px 60px -30px rgb(120 95 40 / 0.12),
-    0 4px 18px -4px rgb(184 147 74 / 0.14);
 }
-[data-theme="dark"] .glass-elite-elevated,
-[data-theme="elite"] .glass-elite-elevated {
-  background: rgb(28 25 21 / 0.85);
-  border-color: rgb(212 184 118 / 0.28);
-  box-shadow:
-    0 0 50px -10px rgb(212 184 118 / 0.14),
-    0 40px 80px -30px rgb(0 0 0 / 0.9);
-}
-
-/* Elite gradient border — keeps inside transparent via mask-composite */
-.border-elite-gold {
-  position: relative;
-  background-clip: padding-box;
-}
-.border-elite-gold::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    rgb(184 147 74 / 0.55),
-    rgb(168 56 56 / 0.30) 60%,
-    rgb(184 147 74 / 0.25)
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask-composite: exclude;
-  pointer-events: none;
-}
-[data-theme="dark"] .border-elite-gold::before,
-[data-theme="elite"] .border-elite-gold::before {
-  background: linear-gradient(
-    135deg,
-    rgb(212 184 118 / 0.60),
-    rgb(214 107 107 / 0.30) 60%,
-    rgb(212 184 118 / 0.30)
-  );
-}
-
-/* ============================================================
-   Glow utilities
-   ============================================================ */
-.glow-gold      { box-shadow: var(--shadow-glow-gold); }
-.glow-gold-soft { box-shadow: var(--shadow-glow-gold-soft); }
-.glow-wine      { box-shadow: 0 0 32px rgb(168 56 56 / 0.32); }
-[data-theme="dark"] .glow-wine,
-[data-theme="elite"] .glow-wine { box-shadow: 0 0 32px rgb(214 107 107 / 0.35); }
 
 /* ============================================================
    Signature animations
    ============================================================ */
-.shimmer-gold {
-  background: var(--shimmer-gold);
-  background-size: 200% 100%;
-  animation: gold-shimmer 4s ease-in-out infinite alternate;
-}
+.shimmer-gold { background: var(--color-gold-500); }
 
 .animate-elite-fade {
   animation: elite-fade-in 420ms var(--ease-enter);
@@ -684,15 +596,26 @@ body {
 }
 
 /* ============================================================
-   Display serif (legacy .font-serif-elite — now Fraunces with
-   optical sizing handled automatically by the variable axis)
+   Títulos: Archivo algo más estrecha y firme. `font-serif-elite` es el nombre
+   heredado de la misma clase.
    ============================================================ */
+.font-heading,
 .font-serif-elite {
   font-family: var(--font-display);
-  font-optical-sizing: auto;
-  font-weight: 500;
+  font-stretch: 92%;
+  font-weight: 700;
   letter-spacing: var(--tracking-tight);
 }
+
+/* Tabla de cifras: encabezado tenue, renglones de 1px, totales con línea firme. */
+.tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-sm); font-variant-numeric: tabular-nums lining-nums; }
+.tabla th, .tabla td { padding: 0.5625rem 0.75rem 0.5625rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--color-n-200); }
+.tabla thead th { padding-block: 0.4375rem; font-size: var(--text-xs); font-weight: 500; color: var(--color-n-600); border-bottom-color: var(--color-n-900); }
+.tabla tbody th { font-weight: 400; color: var(--color-n-1000); }
+.tabla .cifra { text-align: right; white-space: nowrap; }
+.tabla th:last-child, .tabla td:last-child { padding-right: 0; }
+.tabla .total > * { font-weight: 700; color: var(--color-n-1000); border-top: 1px solid var(--color-n-900); }
+.tabla .activa > * { background: var(--color-selected); }
 
 /* ============================================================
    Text gradient (legacy — collapsed to solid per Novaforge
@@ -824,7 +747,7 @@ body {
   --color-text-success:         var(--color-success);
   --color-text-danger:          var(--color-danger);
   --color-text-warning:         var(--color-warning);
-  --font-sans:                  var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:                  var(--font-archivo), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --border-radius-md:           var(--radius-md, 0.5rem);
   --border-radius-lg:           var(--radius-lg, 0.75rem);
 }

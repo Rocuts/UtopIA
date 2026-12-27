@@ -112,7 +112,7 @@ function Chip({ label, value, total }: { label: string; value: string; total?: b
           : 'border-n-200 bg-n-50',
       )}
     >
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-n-500">{label}</div>
+      <div className="text-[10px] font-semibold text-n-500">{label}</div>
       <div
         className={cn(
           'mt-1 text-sm font-semibold',
@@ -156,7 +156,7 @@ function EmpleadoDetail({ item, onChanged }: { item: EmpleadoWire; onChanged: ()
         )}
         {d.notas.length > 0 && (
           <div className="rounded-md border border-n-200 bg-n-50 px-3.5 py-2.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-n-600">
+            <div className="text-[10px] font-semibold text-n-600">
               {et.notasTitle}
             </div>
             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-n-700">
@@ -272,7 +272,7 @@ const EMPTY_FORM: FormState = {
 const INPUT_CLS =
   'h-11 w-full rounded-md border border-n-200 bg-n-0 px-3.5 text-sm text-n-900 placeholder:text-n-400 focus:outline-none focus:border-area-pyme focus:ring-2 focus:ring-area-pyme/15';
 const LABEL_CLS =
-  'mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-n-600';
+  'mb-1.5 block text-[10px] font-semibold text-n-600';
 
 function AddForm({
   onCreated,

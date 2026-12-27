@@ -167,7 +167,7 @@ export function PeriodsManagementView() {
     <div className="mx-auto w-full max-w-7xl px-6 py-8 md:py-10">
       {/* Hero */}
       <header className="mb-8">
-        <p className="font-mono text-xs-mono uppercase tracking-eyebrow text-area-escudo font-medium">
+        <p className="font-mono text-xs-mono text-area-escudo font-medium">
           {isEs ? 'Contabilidad' : 'Accounting'} · 1+1
         </p>
         <h1 className="mt-2 font-serif-elite text-3xl md:text-4xl text-n-1000 tracking-tight">
@@ -184,7 +184,7 @@ export function PeriodsManagementView() {
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 mb-6">
         <label className="flex items-center gap-2 text-sm text-n-700">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
+          <span className="font-mono text-xs-mono text-n-600">
             {isEs ? 'Año' : 'Year'}
           </span>
           <select
@@ -334,7 +334,7 @@ export function PeriodsManagementView() {
                             </>
                           )}
                           {p.status === 'locked' && (
-                            <span className="inline-flex items-center gap-1 text-xs-mono uppercase tracking-eyebrow text-n-600">
+                            <span className="inline-flex items-center gap-1 text-xs-mono text-n-600">
                               <Lock className="h-3 w-3" aria-hidden="true" />
                               {isEs ? 'Terminal' : 'Terminal'}
                             </span>
@@ -380,7 +380,7 @@ function Th({ children, align = 'left' }: { children: React.ReactNode; align?: '
     <th
       scope="col"
       className={cn(
-        'px-4 py-2.5 font-mono text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium',
+        'px-4 py-2.5 font-mono text-xs-mono text-n-600 font-medium',
         align === 'right' ? 'text-right' : 'text-left',
       )}
     >

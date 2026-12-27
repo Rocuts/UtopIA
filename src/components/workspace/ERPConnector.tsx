@@ -891,7 +891,7 @@ export function ERPConnector() {
       <div>
         <div className="flex items-center gap-2 mb-3">
           <Shield className="w-4 h-4 text-gold-500" />
-          <h3 className="text-xs font-bold text-n-900 uppercase tracking-wider">ERPs Colombianos</h3>
+          <h3 className="text-xs font-bold text-n-900">ERPs Colombianos</h3>
           <span className="text-2xs text-n-600 font-[family-name:var(--font-geist-mono)]">PUC + DIAN</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -912,7 +912,7 @@ export function ERPConnector() {
       <div>
         <div className="flex items-center gap-2 mb-3">
           <Globe className="w-4 h-4 text-n-600" />
-          <h3 className="text-xs font-bold text-n-900 uppercase tracking-wider">ERPs Internacionales</h3>
+          <h3 className="text-xs font-bold text-n-900">ERPs Internacionales</h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {INTERNATIONAL_PROVIDERS.map(p => (

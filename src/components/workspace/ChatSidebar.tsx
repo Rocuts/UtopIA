@@ -1,26 +1,23 @@
 'use client';
 
 /**
- * ChatSidebar — Barra lateral IZQUIERDA persistente, global en /workspace/*.
- *
- * "Mantener el Chat General como una barra lateral persistente (como un
- *  asistente que siempre está ahí)". — visión del documento.
+ * ChatSidebar — asistente general, global en /workspace/*. Panel a la DERECHA
+ * que se abre sólo cuando se pide (menú, hotkey `C` o una pregunta sembrada
+ * desde otra pantalla): el espacio es de las cifras, no del chat. Sigue montado
+ * cerrado, así que una respuesta en curso no se corta.
  *
  * Responsabilidades:
  *   - Mini-chat siempre accesible, independiente del área/página activa.
  *   - Conversación persistida en localStorage bajo `utopia_conversations`
  *     (misma key que ChatWorkspace para continuidad cruzada).
- *   - Expandido ~320px · Collapsed ~56px (icon rail) — colapsable con hotkey `C`
- *     o botón dedicado.
  *   - SSE streaming contra `/api/chat` con el mismo patrón que ChatWorkspace.
- *   - En mobile (<md), se convierte en drawer (overlay) — colapsado por defecto.
+ *   - En pantallas angostas (<lg) se superpone al contenido.
  *
  * Decisiones clave:
  *   - NO reutiliza `ChatWorkspace.tsx` (chat full-screen) — ese componente
  *     sigue vivo e invocable desde páginas (p.ej. workspace/page.tsx). Aquí
  *     creamos una versión compacta y adaptada al sidebar.
  *   - NO toca `WorkspaceContext` — para no romper contratos con otros agentes.
- *     Estado local de collapse persiste en localStorage con key propia.
  *   - `useCase = 'general'` siempre — este es el Chat General transversal.
  *     Si el usuario quiere un caso específico, usa el panel central.
  *
@@ -45,9 +42,6 @@ import { MARKDOWN_SANITIZE_SCHEMA } from '@/lib/security/markdown-sanitize-schem
 import {
   ArrowRight,
   BookOpen,
-  Bot,
-  ChevronLeft,
-  ChevronRight,
   History,
   MessageSquare,
   Paperclip,
@@ -79,9 +73,6 @@ import { SkeletonText } from '@/components/ui/SkeletonText';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const SIDEBAR_EXPANDED_WIDTH = 320;
-const SIDEBAR_COLLAPSED_WIDTH = 56;
-const COLLAPSE_STORAGE_KEY = 'utopia.chatSidebar.collapsed';
 const ACTIVE_CONV_STORAGE_KEY = 'utopia.chatSidebar.activeConvId';
 const SPRING = { type: 'spring', stiffness: 400, damping: 30 } as const;
 
@@ -192,73 +183,6 @@ function initialWelcome(language: 'es' | 'en'): ChatMessage {
 
 // ─── Subcomponents ───────────────────────────────────────────────────────────
 
-function CollapsedRail({
-  onExpand,
-  onNewChat,
-  messageCount,
-  language,
-}: {
-  onExpand: () => void;
-  onNewChat: () => void;
-  messageCount: number;
-  language: 'es' | 'en';
-}) {
-  return (
-    <div className="flex flex-col items-center gap-2 py-3">
-      <button
-        type="button"
-        onClick={onExpand}
-        className={cn(
-          'w-10 h-10 rounded-md flex items-center justify-center',
-          'text-gold-700 hover:bg-gold-500/10 transition-colors',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-        )}
-        aria-label={language === 'es' ? 'Expandir asistente' : 'Expand assistant'}
-        title={language === 'es' ? 'Expandir (C)' : 'Expand (C)'}
-      >
-        <Bot className="w-5 h-5" strokeWidth={2} />
-      </button>
-      <button
-        type="button"
-        onClick={onNewChat}
-        className={cn(
-          'w-10 h-10 rounded-md flex items-center justify-center',
-          'text-n-700 hover:text-n-1000 hover:bg-gold-500/10 transition-colors',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-        )}
-        aria-label={language === 'es' ? 'Nuevo chat' : 'New chat'}
-        title={language === 'es' ? 'Nuevo chat' : 'New chat'}
-      >
-        <Plus className="w-4 h-4" />
-      </button>
-      {messageCount > 1 && (
-        <span
-          className="text-2xs font-mono text-n-800 mt-1"
-          aria-label={`${messageCount} ${language === 'es' ? 'mensajes' : 'messages'}`}
-        >
-          {messageCount}
-        </span>
-      )}
-      <Link
-        href="/workspace/contabilidad"
-        prefetch={false}
-        className={cn(
-          'w-10 h-10 rounded-md flex items-center justify-center',
-          'text-n-700 hover:text-n-1000 hover:bg-gold-500/10 transition-colors',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-        )}
-        aria-label={language === 'es' ? 'Contabilidad' : 'Accounting'}
-        title={language === 'es' ? 'Contabilidad' : 'Accounting'}
-      >
-        <BookOpen className="w-4 h-4" strokeWidth={1.8} />
-      </Link>
-      <div className="mt-auto flex flex-col items-center gap-1.5 opacity-60" aria-hidden="true">
-        <MessageSquare className="w-4 h-4 text-n-600" aria-hidden="true" />
-      </div>
-    </div>
-  );
-}
-
 function HistoryPanel({
   conversations,
   activeId,
@@ -296,7 +220,7 @@ function HistoryPanel({
           className={cn(
             'w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md',
             'bg-gold-500/10 border border-gold-500/30',
-            'text-n-900 text-xs font-medium uppercase tracking-wider',
+            'text-n-900 text-xs font-medium',
             'hover:bg-gold-500/20 transition-colors',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
           )}
@@ -336,7 +260,7 @@ function HistoryPanel({
           <div className="py-1">
             {groups.map((group) => (
               <section key={group.bucket} aria-label={group.label}>
-                <h3 className="text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium px-4 py-2">
+                <h3 className="text-xs-mono text-n-600 font-medium px-4 py-2">
                   {group.label}
                 </h3>
                 <ul>
@@ -403,7 +327,7 @@ function TypingDots({ language }: { language: 'es' | 'en' }) {
         animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1.1, 0.8] }}
         transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut', delay: 0.4 }}
       />
-      <span className="text-2xs text-n-700 uppercase tracking-wider ml-1">
+      <span className="text-2xs text-n-700 ml-1">
         {language === 'es' ? 'Pensando…' : 'Thinking…'}
       </span>
     </div>
@@ -438,14 +362,14 @@ function MessageBubble({
       <div className="flex items-center gap-2 mb-1">
         <span
           className={cn(
-            'text-2xs font-medium uppercase tracking-wider',
+            'text-2xs font-medium',
             isUser ? 'text-gold-700' : 'text-n-700',
           )}
         >
           {isUser ? (language === 'es' ? 'Usted' : 'You') : '1+1'}
         </span>
         {msg.error && (
-          <span className="text-2xs text-danger uppercase tracking-wider">
+          <span className="text-2xs text-danger">
             · {language === 'es' ? 'error' : 'error'}
           </span>
         )}
@@ -539,7 +463,7 @@ function MessageBubble({
           onClick={() => onNavigate(route.href)}
           className={cn(
             'mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full',
-            'text-2xs font-medium uppercase tracking-wider',
+            'text-2xs font-medium',
             'bg-gold-500/10 border border-gold-500/25 text-n-900',
             'hover:bg-gold-500/15 hover:text-n-1000 transition-colors',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
@@ -557,10 +481,11 @@ function MessageBubble({
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 export interface ChatSidebarProps {
-  className?: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function ChatSidebar({ className }: ChatSidebarProps) {
+export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
   const { language } = useLanguage();
   const workspace = useWorkspace();
   const prefersReduced = useReducedMotion();
@@ -577,47 +502,16 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
 
   const contextLabel = useMemo(() => {
     const map: Record<typeof resolvedUseCase, string> = {
-      'dian-defense': 'Escudo',
-      'financial-intelligence': 'Valor',
-      'due-diligence': 'Verdad',
-      'feasibility-study': 'Futuro',
-      'general': language === 'es' ? 'General' : 'General',
+      'dian-defense': language === 'es' ? 'Impuestos' : 'Taxes',
+      'financial-intelligence': language === 'es' ? 'Valoración' : 'Valuation',
+      'due-diligence': language === 'es' ? 'Auditoría' : 'Audit',
+      'feasibility-study': language === 'es' ? 'Proyecciones' : 'Projections',
+      'general': 'General',
     };
     return map[resolvedUseCase];
   }, [resolvedUseCase, language]);
 
-  // ─── Collapse state (local, persisted) ─────────────────────────────────────
-  // Stable SSR seed (false) so the server and first client render match.
-  // The persisted value is hydrated post-mount in the effect below — same
-  // pattern as `conversationId` / `messages` (see comment further down).
-  const [collapsed, setCollapsed] = useState<boolean>(false);
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(COLLAPSE_STORAGE_KEY);
-      if (saved === '1') setCollapsed(true);
-    } catch { /* noop */ }
-  }, []);
-
-  // Mobile auto-collapse
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const mql = window.matchMedia('(max-width: 768px)');
-    const handle = (e: MediaQueryListEvent | MediaQueryList) => {
-      setIsMobile(e.matches);
-      if (e.matches) setCollapsed(true);
-    };
-    handle(mql);
-    mql.addEventListener('change', handle);
-    return () => mql.removeEventListener('change', handle);
-  }, []);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(COLLAPSE_STORAGE_KEY, collapsed ? '1' : '0');
-    } catch { /* noop */ }
-  }, [collapsed]);
-
-  // Hotkey: `c` toggles collapse (while not typing in inputs)
+  // Tecla `c`: abre o cierra el asistente (si no se está escribiendo)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -626,14 +520,13 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (target?.isContentEditable) return;
       if (e.key === 'c' || e.key === 'C') {
-        // Don't steal the C from legacy Sidebar which used d/r/u/i/n shortcuts
         e.preventDefault();
-        setCollapsed((c) => !c);
+        onOpenChange(!open);
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [open, onOpenChange]);
 
   // ─── Tab state: 'chat' | 'history' ─────────────────────────────────────────
   const [tab, setTab] = useState<'chat' | 'history'>('chat');
@@ -719,8 +612,8 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
   }, []);
 
   useEffect(() => {
-    if (!collapsed && tab === 'chat') scrollToBottom();
-  }, [messages, collapsed, tab, scrollToBottom]);
+    if (open && tab === 'chat') scrollToBottom();
+  }, [messages, open, tab, scrollToBottom]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -745,7 +638,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
   useEffect(() => {
     if (!pendingChatSeed) return;
     setInput(pendingChatSeed);
-    setCollapsed(false);
+    onOpenChange(true);
     setTab('chat');
     setPendingChatSeed(null);
     // Auto-focus textarea so el usuario solo necesita Enter para enviar
@@ -758,7 +651,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
         el.setSelectionRange(len, len);
       }
     });
-  }, [pendingChatSeed, setPendingChatSeed]);
+  }, [pendingChatSeed, setPendingChatSeed, onOpenChange]);
 
   // ─── Context bus: consume `pendingChatContext` (Capa 5 — contexto fiscal) ──
   // Cuando El Escudo calcula el FiscalSnapshot, inyecta un bloque de contexto
@@ -1021,27 +914,13 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
   );
 
   // ─── Render ────────────────────────────────────────────────────────────────
-  // Why: `window.innerWidth` is client-only. Guard with `typeof window` so SSR
-  // (even if Next never server-renders this subtree in practice) doesn't
-  // throw. On mobile we cap the drawer width to viewport - 32px padding.
-  const viewportWidth =
-    typeof window !== 'undefined' ? window.innerWidth : SIDEBAR_EXPANDED_WIDTH;
-  const width = collapsed
-    ? SIDEBAR_COLLAPSED_WIDTH
-    : isMobile
-      ? Math.min(viewportWidth - 32, SIDEBAR_EXPANDED_WIDTH)
-      : SIDEBAR_EXPANDED_WIDTH;
-
-  const isExpanded = !collapsed;
-
   const labels = {
-    assistant: language === 'es' ? 'Asistente 1+1' : '1+1 Assistant',
-    tagline: language === 'es' ? 'Siempre contigo' : 'Always with you',
+    assistant: language === 'es' ? 'Asistente' : 'Assistant',
     placeholder:
       language === 'es'
-        ? 'Pregúnteme lo que necesite…'
-        : 'Ask me anything…',
-    collapse: language === 'es' ? 'Colapsar (C)' : 'Collapse (C)',
+        ? 'Escriba su pregunta'
+        : 'Type your question',
+    close: language === 'es' ? 'Cerrar asistente' : 'Close assistant',
     send: language === 'es' ? 'Enviar' : 'Send',
     stop: language === 'es' ? 'Detener' : 'Stop',
     attach: language === 'es' ? 'Adjuntar archivo' : 'Attach file',
@@ -1051,80 +930,39 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
     historyTab: language === 'es' ? 'Historial' : 'History',
   };
 
+  if (!open) return null;
+
   return (
     <>
-      {/* Mobile backdrop */}
-      {isMobile && !collapsed && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden"
-          onClick={() => setCollapsed(true)}
-          aria-hidden="true"
-        />
-      )}
+      <div
+        aria-hidden="true"
+        onClick={() => onOpenChange(false)}
+        className="fixed inset-0 top-13 z-40 bg-black/50 lg:hidden"
+      />
 
-      <motion.aside
+      <aside
         id="chat-sidebar"
         aria-label={labels.assistant}
-        initial={false}
-        animate={{ width }}
-        transition={prefersReduced ? { duration: 0 } : SPRING}
         className={cn(
-          'relative shrink-0 h-full z-40',
-          'glass-elite-elevated',
-          'border-r border-gold-500/20',
-          'flex flex-col overflow-hidden',
-          isMobile && !collapsed ? 'fixed top-16 left-0 shadow-2xl' : '',
-          className,
+          'flex flex-col overflow-hidden border-l border-n-200 bg-n-0',
+          'fixed top-13 right-0 bottom-0 z-40 w-[min(24rem,calc(100vw-2rem))]',
+          'lg:static lg:h-full lg:w-96 lg:shrink-0',
         )}
-        style={{ width }}
       >
-        {/* Collapsed rail */}
-        {!isExpanded && (
-          <CollapsedRail
-            onExpand={() => setCollapsed(false)}
-            onNewChat={handleNewChat}
-            messageCount={messages.length}
-            language={language}
-          />
-        )}
-
-        {/* Expanded view */}
-        {isExpanded && (
-          <>
             {/* Header */}
-            <div className="flex items-center gap-2 px-3 h-14 border-b border-gold-500/15 shrink-0">
-              <span
-                className={cn(
-                  'inline-flex items-center justify-center w-7 h-7 rounded-full shrink-0',
-                  'bg-gradient-to-br from-gold-500 to-danger',
-                )}
-                aria-hidden="true"
-              >
-                <Bot className="w-4 h-4 text-n-0" strokeWidth={2.2} />
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-n-900 leading-tight truncate">
-                  {labels.assistant}
-                </p>
-                <p className="text-2xs text-n-600 leading-tight truncate uppercase tracking-wider">
-                  {labels.tagline}
-                </p>
-              </div>
+            <div className="flex h-12 shrink-0 items-center gap-2 px-4">
+              <h2 className="flex-1 truncate text-md font-semibold text-n-1000">{labels.assistant}</h2>
               <button
                 type="button"
-                onClick={() => setCollapsed(true)}
+                onClick={() => onOpenChange(false)}
                 className={cn(
-                  'p-1.5 rounded-md text-n-700 hover:text-n-1000',
-                  'hover:bg-gold-500/10 transition-colors',
+                  'rounded-md p-2 text-n-700 transition-colors hover:bg-n-100 hover:text-n-1000',
                   'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
                 )}
-                aria-label={labels.collapse}
-                title={labels.collapse}
+                aria-label={labels.close}
+                title={labels.close}
               >
-                {isMobile ? <X className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -1140,7 +978,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
                 aria-selected={tab === 'chat'}
                 onClick={() => setTab('chat')}
                 className={cn(
-                  'flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs-mono font-medium uppercase tracking-wider',
+                  'flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs-mono font-medium',
                   'transition-colors relative',
                   tab === 'chat'
                     ? 'text-n-900'
@@ -1163,7 +1001,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
                 aria-selected={tab === 'history'}
                 onClick={() => setTab('history')}
                 className={cn(
-                  'flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs-mono font-medium uppercase tracking-wider',
+                  'flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs-mono font-medium',
                   'transition-colors relative',
                   tab === 'history'
                     ? 'text-n-900'
@@ -1232,7 +1070,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
                       <BookOpen className="w-3.5 h-3.5 text-gold-500" />
                     </Link>
                     <span
-                      className="shrink-0 text-[10px] font-mono uppercase tracking-eyebrow text-n-700 px-2 py-0.5 rounded-full border border-gold-500/15 truncate"
+                      className="shrink-0 text-[10px] font-mono text-n-700 px-2 py-0.5 rounded-full border border-gold-500/15 truncate"
                       aria-label={`Contexto ${contextLabel}`}
                       title={contextLabel}
                     >
@@ -1382,27 +1220,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
                 </form>
               </>
             )}
-          </>
-        )}
-      </motion.aside>
-
-      {/* Mobile expand trigger — floats above content when collapsed on mobile */}
-      {isMobile && collapsed && (
-        <button
-          type="button"
-          onClick={() => setCollapsed(false)}
-          className={cn(
-            'fixed bottom-4 left-4 z-40 w-12 h-12 rounded-full',
-            'flex items-center justify-center',
-            'bg-gradient-to-br from-gold-500 to-danger text-n-0',
-            'shadow-lg glow-gold-soft',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
-          )}
-          aria-label={language === 'es' ? 'Abrir asistente' : 'Open assistant'}
-        >
-          <Bot className="w-5 h-5" strokeWidth={2.2} />
-        </button>
-      )}
+      </aside>
     </>
   );
 }

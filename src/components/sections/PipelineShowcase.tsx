@@ -45,7 +45,7 @@ export function PipelineShowcase() {
         <div className="text-center max-w-[60ch] mx-auto mb-12">
           <span className="inline-flex items-center gap-2 text-gold-600 mb-3.5 justify-center">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="text-xs uppercase tracking-[0.16em] font-medium">Pipeline NIIF Elite</span>
+            <span className="text-xs font-medium">Pipeline NIIF Elite</span>
           </span>
           <h2
             className="font-serif-elite font-medium text-n-1000"
@@ -94,7 +94,7 @@ export function PipelineShowcase() {
               <p className="text-[0.8125rem] text-n-600 mt-1 leading-snug">{phase.desc}</p>
 
               {/* Agent badge */}
-              <div className="inline-flex items-center gap-1.5 mt-3 text-[0.625rem] uppercase tracking-[0.1em] text-gold-600 font-semibold">
+              <div className="inline-flex items-center gap-1.5 mt-3 text-[0.625rem] text-gold-600 font-semibold">
                 <Bot className="w-[13px] h-[13px]" aria-hidden="true" />
                 {phase.agent}
               </div>

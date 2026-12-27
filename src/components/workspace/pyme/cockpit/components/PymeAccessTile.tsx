@@ -63,14 +63,14 @@ export function PymeAccessTile({ module }: { module: PymeModule }) {
           <span
             className={cn(
               'inline-flex items-center rounded-full border px-2 py-0.5',
-              'font-mono text-2xs uppercase tracking-eyebrow tabular-nums',
+              'font-mono text-2xs tabular-nums',
               BADGE_TONE[module.badgeTone],
             )}
           >
             {module.badge}
           </span>
         ) : !ready ? (
-          <span className="inline-flex items-center rounded-full border border-n-300 bg-n-100 px-2 py-0.5 font-mono text-2xs uppercase tracking-eyebrow text-n-700">
+          <span className="inline-flex items-center rounded-full border border-n-300 bg-n-100 px-2 py-0.5 font-mono text-2xs text-n-700">
             {c.coming_soon}
           </span>
         ) : null}

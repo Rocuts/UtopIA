@@ -22,7 +22,7 @@ interface DataSourceLadderProps {
 export function DataSourceLadder({ title, sources }: DataSourceLadderProps) {
   return (
     <div className="rounded-lg glass-elite border border-n-200/70 p-4 md:p-5">
-      <p className="uppercase tracking-eyebrow text-xs font-medium text-n-600 mb-3">
+      <p className="text-xs font-medium text-n-600 mb-3">
         {title}
       </p>
       <div

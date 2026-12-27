@@ -98,7 +98,7 @@ export default function EscudoPage() {
                 <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <div className="flex-1">
-                <div className="uppercase tracking-eyebrow text-xs font-medium text-n-700 dark:text-gold-500 mb-1 inline-flex items-center gap-1.5">
+                <div className="text-xs font-medium text-n-700 dark:text-gold-500 mb-1 inline-flex items-center gap-1.5">
                   <Sparkles className="h-3 w-3 text-gold-500" strokeWidth={2} aria-hidden="true" />
                   {language === 'es' ? 'Asistente contextual' : 'Contextual assistant'}
                 </div>
@@ -146,7 +146,6 @@ export default function EscudoPage() {
                 variant="primary"
                 size="md"
                 rightIcon={<ArrowRight className="h-4 w-4" strokeWidth={2} />}
-                glow
               >
                 {escudo.concept}
               </EliteButton>

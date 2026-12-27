@@ -27,7 +27,6 @@ export {
   type KpiTrend,
   type KpiTrendDirection,
 } from './PremiumKpiCard';
-export { GradientBorder, type GradientBorderProps, type GradientBorderVariant } from './GradientBorder';
 export { ShimmerLoader, type ShimmerLoaderProps, type ShimmerVariant } from './ShimmerLoader';
 export { Skeleton, type SkeletonProps } from './Skeleton';
 export { SkeletonText, type SkeletonTextProps } from './SkeletonText';
@@ -36,8 +35,6 @@ export { SkeletonKpi, type SkeletonKpiProps } from './SkeletonKpi';
 export {
   SectionHeader,
   type SectionHeaderProps,
-  type SectionHeaderAccent,
-  type SectionHeaderAlign,
 } from './SectionHeader';
 
 // Base primitives (shared between landing light theme and elite subtree)

@@ -46,7 +46,6 @@ import { AnioGravableNoDisponibleError, umbralNoResponsableIvaInc } from '@/lib/
 import { fechaBogota } from '@/data/calendars/vigencia';
 import { useLanguage } from '@/context/LanguageContext';
 import { VIGENCIA_COPY, conAnio } from '@/components/workspace/pyme/vigencia-copy';
-import { AreaFX } from '@/components/workspace/AreaFX';
 import {
   usePymeBook,
   usePymeDeadlines,
@@ -200,7 +199,6 @@ export function PymeHub() {
   return (
     <div className="@container relative isolate mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 py-8 md:py-10">
       {/* Rising green sparkle particles — área pyme */}
-      <AreaFX area="pyme" />
 
       {/* Ambient green glow — area signal */}
       <div
@@ -252,7 +250,7 @@ export function PymeHub() {
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/15">
                 <Store className="h-3.5 w-3.5 text-white" strokeWidth={1.75} />
               </span>
-              <span className="text-xs font-medium uppercase tracking-widest text-white/75">
+              <span className="text-xs font-medium text-white/75">
                 {greeting}
               </span>
             </div>
@@ -278,7 +276,7 @@ export function PymeHub() {
 
           {/* Right: north-star KPI */}
           <div className="shrink-0 @lg:text-right">
-            <div className="text-xs font-medium uppercase tracking-widest text-white/65 mb-1">
+            <div className="text-xs font-medium text-white/65 mb-1">
               Lo que le quedó este mes
             </div>
             <div className="font-mono text-4xl font-bold text-white tabular-nums @lg:text-5xl">
@@ -333,7 +331,7 @@ export function PymeHub() {
       {/* ---------------------------------------------------------------- */}
       <section className="mb-8">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-mono text-xs uppercase tracking-widest font-medium text-n-600">
+          <h2 className="font-mono text-xs font-medium text-n-600">
             Accesos rápidos
           </h2>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-area-pyme">
@@ -429,7 +427,7 @@ export function PymeHub() {
       {/* 3.500 UVT · Art. 437 par. 3 E.T. y Art. 908 par. 4 E.T.          */}
       {/* ---------------------------------------------------------------- */}
       <section className="mb-8">
-        <h2 className="mb-4 font-mono text-xs uppercase tracking-widest font-medium text-n-600">
+        <h2 className="mb-4 font-mono text-xs font-medium text-n-600">
           ¿Cómo voy con los impuestos?
         </h2>
         <div className="rounded-xl border border-area-pyme/20 bg-area-pyme/[0.04] p-6">
@@ -530,7 +528,7 @@ export function PymeHub() {
         {/* Próximos vencimientos DIAN */}
         <div>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-mono text-xs uppercase tracking-widest font-medium text-n-600">
+            <h2 className="font-mono text-xs font-medium text-n-600">
               Lo que se viene
             </h2>
             <span className="text-xs text-n-600">
@@ -595,11 +593,11 @@ export function PymeHub() {
 
         {/* Tip card — consejo general (no es dato del negocio) */}
         <div id="consejo">
-          <h2 className="mb-4 font-mono text-xs uppercase tracking-widest font-medium text-n-600">
+          <h2 className="mb-4 font-mono text-xs font-medium text-n-600">
             Consejo del día
           </h2>
           <div className="rounded-xl border border-area-pyme/25 bg-area-pyme/[0.06] p-5">
-            <div className="mb-3 inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-widest text-area-pyme">
+            <div className="mb-3 inline-flex items-center gap-2 font-mono text-xs font-bold text-area-pyme">
               <Lightbulb className="h-3.5 w-3.5" strokeWidth={2} />
               Para no perder plata
             </div>

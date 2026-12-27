@@ -101,7 +101,7 @@ export function ValorMicroDashboard({ metrics, pnlBridge, segments, density, val
 
       <Link
         href="/workspace/valor"
-        className="inline-flex items-center gap-1 text-xs-mono uppercase tracking-eyebrow text-area-valor hover:underline self-start"
+        className="inline-flex items-center gap-1 text-xs-mono text-area-valor hover:underline self-start"
       >
         {isEs ? 'Drill-down a El Valor' : 'Drill-down to Value'}
         <ArrowRight className="h-3 w-3" aria-hidden="true" />

@@ -104,7 +104,7 @@ export function ConciliacionCard({ data, loading, error, t, language = 'es' }: C
         </div>
         {/* Draft badge */}
         {!loading && !error && (
-          <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium uppercase tracking-label bg-[rgb(234_179_8_/_0.14)] text-warning ring-1 ring-[rgb(234_179_8_/_0.35)]">
+          <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[rgb(234_179_8_/_0.14)] text-warning ring-1 ring-[rgb(234_179_8_/_0.35)]">
             <Info className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
             {t.draftBadge}
           </span>
@@ -138,9 +138,9 @@ export function ConciliacionCard({ data, loading, error, t, language = 'es' }: C
             <table className="w-full text-sm border-collapse" aria-label={t.tableLabel}>
               <thead>
                 <tr className="border-b border-n-200/40">
-                  <th className="text-left py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-600 font-medium">{t.colConcepto}</th>
-                  <th className="text-right py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-600 font-medium tabular-nums">{t.colMonto}</th>
-                  <th className="text-left py-1.5 text-xs uppercase tracking-eyebrow text-n-600 font-medium hidden sm:table-cell">{t.colNorma}</th>
+                  <th className="text-left py-1.5 pr-3 text-xs text-n-600 font-medium">{t.colConcepto}</th>
+                  <th className="text-right py-1.5 pr-3 text-xs text-n-600 font-medium tabular-nums">{t.colMonto}</th>
+                  <th className="text-left py-1.5 text-xs text-n-600 font-medium hidden sm:table-cell">{t.colNorma}</th>
                 </tr>
               </thead>
               <tbody>
@@ -159,7 +159,7 @@ export function ConciliacionCard({ data, loading, error, t, language = 'es' }: C
                   >
                     <td className="py-1.5 pr-3">
                       <span className="text-n-800">{l.concepto}</span>
-                      <span className={cn('ml-1.5 text-[10px] font-medium uppercase', tipoColor(l.tipo))}>
+                      <span className={cn('ml-1.5 text-[10px] font-medium', tipoColor(l.tipo))}>
                         {tipoLabel(l.tipo, language)}
                       </span>
                     </td>

@@ -165,7 +165,7 @@ export function QuickStartPeriodButton({
         className={cn(
           'inline-flex items-center gap-2 rounded-md px-5 py-2.5',
           'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
-          'text-sm font-semibold shadow-glow-gold-soft',
+          'text-sm font-semibold',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
           'disabled:opacity-50 disabled:cursor-not-allowed',
         )}

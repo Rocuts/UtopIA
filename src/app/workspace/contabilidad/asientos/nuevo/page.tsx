@@ -20,7 +20,7 @@ export default function NuevoAsientoPage() {
     <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-6 md:py-10">
       <Link
         href="/workspace/contabilidad"
-        className="inline-flex items-center gap-1.5 mb-6 text-xs font-mono uppercase tracking-widest text-n-600 hover:text-n-1000 transition-colors"
+        className="inline-flex items-center gap-1.5 mb-6 text-xs font-mono text-n-600 hover:text-n-1000 transition-colors"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Contabilidad

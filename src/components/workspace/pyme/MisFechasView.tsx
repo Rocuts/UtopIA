@@ -183,7 +183,7 @@ export function MisFechasView() {
 
       {/* Consejo multas */}
       <div className="mt-4 rounded-xl border border-area-pyme/35 bg-area-pyme/[0.09] px-5 py-4">
-        <div className="mb-2 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-eyebrow text-[#2A5E1F] dark:text-area-pyme">
+        <div className="mb-2 inline-flex items-center gap-2 text-xs font-bold text-[#2A5E1F] dark:text-area-pyme">
           <AlertTriangle className="h-[15px] w-[15px]" strokeWidth={2} aria-hidden="true" />
           Para no perder plata
         </div>

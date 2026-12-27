@@ -107,7 +107,7 @@ function ResetPasswordForm() {
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="rp-password"
-            className="text-xs font-semibold uppercase tracking-[0.08em] text-n-700"
+            className="text-xs font-semibold text-n-700"
           >
             Nueva contraseña
           </label>
@@ -125,7 +125,7 @@ function ResetPasswordForm() {
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="rp-confirm"
-            className="text-xs font-semibold uppercase tracking-[0.08em] text-n-700"
+            className="text-xs font-semibold text-n-700"
           >
             Confirmar contraseña
           </label>

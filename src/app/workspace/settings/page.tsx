@@ -674,7 +674,7 @@ function SeguridadPanel() {
         </CardDesc>
         <form onSubmit={handleChangePassword}>
           <div className="mb-4 max-w-[380px]">
-            <label className="block text-xs font-semibold text-n-700 uppercase tracking-[.08em] mb-1.5">
+            <label className="block text-xs font-semibold text-n-700 mb-1.5">
               {s.seguridadPasswordCurrent}
             </label>
             <input
@@ -687,7 +687,7 @@ function SeguridadPanel() {
             />
           </div>
           <div className="mb-5 max-w-[380px]">
-            <label className="block text-xs font-semibold text-n-700 uppercase tracking-[.08em] mb-1.5">
+            <label className="block text-xs font-semibold text-n-700 mb-1.5">
               {s.seguridadPasswordNew}
             </label>
             <input

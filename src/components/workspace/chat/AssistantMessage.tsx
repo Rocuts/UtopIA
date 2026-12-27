@@ -179,7 +179,7 @@ export function AssistantMessage({
               />
               {message.riskAssessment.factors.length > 0 && (
                 <div className="mt-3">
-                  <h4 className="text-xs font-medium text-n-600 mb-1.5 uppercase tracking-eyebrow">
+                  <h4 className="text-xs font-medium text-n-600 mb-1.5">
                     {language === 'es' ? 'Factores de Riesgo' : 'Risk Factors'}
                   </h4>
                   <ul className="space-y-1">

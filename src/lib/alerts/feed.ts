@@ -123,6 +123,13 @@ export function nationalToAlert(d: NationalDeadline, userNit?: string): Alert | 
     description: `${d.period}. Base: ${d.legalBasis}${d.notes ? ` · ${d.notes}` : ''}`,
     createdAt: new Date(dueMs).toISOString(),
     source: 'deadline',
+    deadline: {
+      obligation: d.obligation,
+      period: d.period,
+      dueDate: d.dueDate,
+      nitDigit: d.nitDigit,
+      legalBasis: d.legalBasis,
+    },
   };
 }
 

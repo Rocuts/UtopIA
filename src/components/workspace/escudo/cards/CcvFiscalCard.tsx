@@ -160,10 +160,10 @@ export function CcvFiscalCard({ data, loading, error, t, language = 'es' }: CcvF
             <table className="w-full text-sm border-collapse" aria-label={t.tableLabel}>
               <thead>
                 <tr className="border-b border-n-200/40">
-                  <th className="text-left py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-500 font-medium w-6">#</th>
-                  <th className="text-left py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-600 font-medium">{t.colConcepto}</th>
-                  <th className="text-right py-1.5 pr-3 text-xs uppercase tracking-eyebrow text-n-600 font-medium tabular-nums">{t.colValor}</th>
-                  <th className="text-left py-1.5 text-xs uppercase tracking-eyebrow text-n-600 font-medium hidden sm:table-cell">{t.colNorma}</th>
+                  <th className="text-left py-1.5 pr-3 text-xs text-n-500 font-medium w-6">#</th>
+                  <th className="text-left py-1.5 pr-3 text-xs text-n-600 font-medium">{t.colConcepto}</th>
+                  <th className="text-right py-1.5 pr-3 text-xs text-n-600 font-medium tabular-nums">{t.colValor}</th>
+                  <th className="text-left py-1.5 text-xs text-n-600 font-medium hidden sm:table-cell">{t.colNorma}</th>
                 </tr>
               </thead>
               <tbody>
@@ -223,7 +223,7 @@ export function CcvFiscalCard({ data, loading, error, t, language = 'es' }: CcvF
               <span className="text-xs text-n-600">{t.eficiencia}</span>
               <span
                 className={cn(
-                  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium uppercase tracking-label',
+                  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium',
                   eficiencia === null
                     ? 'bg-n-100 text-n-800 ring-1 ring-n-300'
                     : eficiencia === 'alta'

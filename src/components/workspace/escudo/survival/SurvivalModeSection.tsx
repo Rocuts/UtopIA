@@ -56,7 +56,7 @@ export function SurvivalModeSection({ data, loading, language = 'es', t }: Survi
       >
         <Zap className="h-5 w-5 text-danger shrink-0 animate-pulse" strokeWidth={2} aria-hidden="true" />
         <div>
-          <span className="font-semibold text-danger text-sm uppercase tracking-wider">
+          <span className="font-semibold text-danger text-sm">
             {t.activeBanner}
           </span>
           {t.activeSubtitle && (

@@ -66,7 +66,7 @@ export function NewEntryWorkspace() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="font-mono text-xs-mono uppercase tracking-eyebrow text-gold-700 font-medium">
+        <p className="font-mono text-xs-mono text-gold-700 font-medium">
           {ac.title}
         </p>
         <h1 className="mt-1 font-serif-elite text-3xl text-n-1000 tracking-tight">

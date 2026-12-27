@@ -189,7 +189,7 @@ export function ClosePeriodConfirmDialog({ period, onClose, onClosed }: Props) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">{label}</p>
+      <p className="font-mono text-xs-mono text-n-600">{label}</p>
       <p className="mt-0.5 text-n-1000 font-medium">{value}</p>
     </div>
   );

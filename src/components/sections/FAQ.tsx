@@ -47,7 +47,7 @@ export function FAQ() {
       <div className="max-w-[1180px] mx-auto">
         {/* Section header */}
         <div className="text-center max-w-[60ch] mx-auto mb-12">
-          <span className="text-xs uppercase tracking-[0.16em] text-n-500 font-medium block mb-3.5">
+          <span className="text-xs text-n-500 font-medium block mb-3.5">
             Preguntas frecuentes
           </span>
           <h2

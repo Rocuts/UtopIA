@@ -515,7 +515,7 @@ export function RepairChat({
                 transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
                 className="pt-2"
               >
-                <div className="text-2xs font-semibold uppercase tracking-wide text-n-600 mb-2">
+                <div className="text-2xs font-semibold text-n-600 mb-2">
                   {copy.adjustmentsTitle}
                 </div>
                 <div className="space-y-2">

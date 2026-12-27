@@ -228,7 +228,7 @@ export function AccountAutocomplete({
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-xs-mono uppercase tracking-eyebrow text-n-700 font-medium mb-1"
+          className="block text-xs-mono text-n-700 font-medium mb-1"
         >
           {label}
         </label>
@@ -364,7 +364,7 @@ export function AccountAutocomplete({
                 </span>
                 <span
                   className={cn(
-                    'shrink-0 text-[10px] font-mono uppercase tracking-eyebrow',
+                    'shrink-0 text-[10px] font-mono',
                     'rounded border px-1.5 py-0.5',
                     TYPE_BADGE[acc.type] ?? 'bg-n-100 text-n-700 border-n-300',
                   )}

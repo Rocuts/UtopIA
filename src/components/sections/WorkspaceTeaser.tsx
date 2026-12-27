@@ -98,7 +98,7 @@ export function WorkspaceTeaser() {
         <div className="text-center max-w-[60ch] mx-auto mb-12">
           <span className="inline-flex items-center gap-2.5 text-gold-600 mb-3.5 justify-center">
             <span className="w-[18px] h-px bg-current" aria-hidden="true" />
-            <span className="text-xs uppercase tracking-[0.16em] font-medium">El workspace</span>
+            <span className="text-xs font-medium">El workspace</span>
             <span className="w-[18px] h-px bg-current" aria-hidden="true" />
           </span>
           <h2
@@ -153,7 +153,7 @@ export function WorkspaceTeaser() {
                 {/* Eyebrow + icon */}
                 <div className="flex items-center justify-between mt-1.5 mb-3.5">
                   <span
-                    className="text-[0.625rem] font-bold uppercase tracking-[0.16em]"
+                    className="text-[0.625rem] font-bold"
                     style={{ color: c }}
                   >
                     {p.eyebrow}

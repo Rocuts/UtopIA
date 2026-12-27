@@ -154,7 +154,7 @@ export function ValorArea({ compact = false, className }: ValorAreaProps) {
                     <TrendingUp className="h-[18px] w-[18px]" strokeWidth={1.75} />
                   </span>
                   <span
-                    className="text-xs uppercase tracking-eyebrow font-bold"
+                    className="text-xs font-bold"
                     style={{ color: '#9A7A38' }}
                   >
                     {language === 'es' ? 'II · Valor' : 'II · Value'}
@@ -202,7 +202,7 @@ export function ValorArea({ compact = false, className }: ValorAreaProps) {
                 />
                 <div className="relative" style={{ zIndex: 1 }}>
                   <p
-                    className="uppercase font-semibold"
+                    className="font-semibold"
                     style={{
                       fontSize: '0.7rem',
                       letterSpacing: '0.12em',
@@ -257,7 +257,7 @@ export function ValorArea({ compact = false, className }: ValorAreaProps) {
                         <div
                           style={{
                             fontSize: '0.625rem',
-                            textTransform: 'uppercase',
+                            textTransform: '',
                             letterSpacing: '.08em',
                             color: 'rgba(255,255,255,.8)',
                             marginTop: 2,

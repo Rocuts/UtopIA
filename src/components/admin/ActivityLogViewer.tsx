@@ -399,7 +399,7 @@ export function ActivityLogViewer({
           ) : (
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-n-50 border-b border-n-200 text-left">
-                <tr className="text-xs uppercase tracking-wide text-n-600">
+                <tr className="text-xs text-n-600">
                   <th className="font-medium px-4 py-2.5 w-[150px]">Hora</th>
                   <th className="font-medium px-2 py-2.5 w-[90px]">Nivel</th>
                   <th className="font-medium px-2 py-2.5 w-[130px]">Categoría</th>
@@ -474,7 +474,7 @@ function StatCard({
           : 'text-n-1000';
   return (
     <div className="rounded-xl border border-n-200 bg-n-0 px-4 py-3">
-      <p className="text-xs uppercase tracking-wide text-n-600">{label}</p>
+      <p className="text-xs text-n-600">{label}</p>
       <p className={cn('text-2xl font-semibold tabular-nums mt-0.5', toneCls)}>
         {value.toLocaleString('es-CO')}
       </p>
@@ -597,7 +597,7 @@ function LogRow({
 function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-n-600 uppercase tracking-wide text-[10px]">{label}</dt>
+      <dt className="text-n-600 text-[10px]">{label}</dt>
       <dd className={cn('text-n-1000 truncate', mono && 'font-mono text-[11px]')} title={value}>
         {value}
       </dd>

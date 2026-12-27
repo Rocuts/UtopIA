@@ -98,7 +98,7 @@ export default function ValorPage() {
                   <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <div className="flex-1">
-                  <div className="uppercase tracking-eyebrow text-xs font-medium text-gold-700 mb-1 inline-flex items-center gap-1.5">
+                  <div className="text-xs font-medium text-gold-700 mb-1 inline-flex items-center gap-1.5">
                     <Sparkles className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                     {language === 'es' ? 'Asistente contextual' : 'Contextual assistant'}
                   </div>
@@ -145,7 +145,6 @@ export default function ValorPage() {
                   variant="primary"
                   size="md"
                   rightIcon={<ArrowRight className="h-4 w-4" strokeWidth={2} />}
-                  glow
                 >
                   {valor.concept}
                 </EliteButton>

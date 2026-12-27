@@ -31,7 +31,7 @@ export function CapabilityZones({
     <div className="flex flex-col gap-3">
       {/* Leyenda */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <span className="uppercase tracking-eyebrow text-xs font-medium text-n-600">
+        <span className="text-xs font-medium text-n-600">
           {legendTitle}
         </span>
         <div className="flex items-center gap-3 flex-wrap">

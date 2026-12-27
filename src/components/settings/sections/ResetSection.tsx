@@ -118,7 +118,7 @@ export function ResetSection() {
         }
       >
         <div className="flex flex-col gap-3">
-          <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium">
+          <p className="text-xs text-n-600 font-medium">
             {t.settings.security.keysLabel}
           </p>
           <ul className="flex flex-col gap-1">

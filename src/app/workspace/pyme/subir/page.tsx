@@ -16,7 +16,6 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera } from 'lucide-react';
-import { AreaFX } from '@/components/workspace/AreaFX';
 
 interface BooksResponse {
   ok: boolean;
@@ -56,7 +55,6 @@ export default function PymeSubirResolverPage() {
           'linear-gradient(180deg, color-mix(in srgb, var(--color-area-pyme, #357A28) 8%, var(--color-n-0, #FCFBF8)), var(--color-n-0, #FCFBF8) 320px)',
       }}
     >
-      <AreaFX area="pyme" />
       <div className="relative z-[2] flex flex-col items-center gap-3 text-center">
         <span className="inline-flex h-12 w-12 animate-pulse items-center justify-center rounded-full bg-area-pyme/15 text-area-pyme">
           <Camera className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />

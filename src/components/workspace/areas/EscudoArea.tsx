@@ -284,7 +284,7 @@ export function EscudoArea({
                 >
                   <Shield className="h-[18px] w-[18px]" strokeWidth={1.75} />
                 </span>
-                <span className="text-xs uppercase tracking-eyebrow font-bold text-area-escudo">
+                <span className="text-xs font-bold text-area-escudo">
                   {language === 'es' ? 'I · Resiliencia' : 'I · Resilience'}
                 </span>
               </div>
@@ -320,7 +320,7 @@ export function EscudoArea({
 
               <div className="relative" style={{ zIndex: 1 }}>
                 <p
-                  className="uppercase font-semibold"
+                  className="font-semibold"
                   style={{ fontSize: '0.7rem', letterSpacing: '0.12em', color: 'rgba(255,255,255,.82)' }}
                 >
                   {ds.escudo.effectiveRateLabel}
@@ -356,7 +356,7 @@ export function EscudoArea({
                     <div className="font-serif-elite num" style={{ color: '#fff', fontSize: '1.1rem', fontWeight: 500 }}>
                       {ds.notAvailable}
                     </div>
-                    <div style={{ color: 'rgba(255,255,255,.8)', fontSize: '0.68rem', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                    <div style={{ color: 'rgba(255,255,255,.8)', fontSize: '0.68rem', marginTop: 2, textTransform: '', letterSpacing: '0.07em' }}>
                       {ds.escudo.taxCreditsLabel}
                     </div>
                     <div style={{ color: 'rgba(255,255,255,.8)', fontSize: '0.62rem', marginTop: 2 }}>
@@ -367,7 +367,7 @@ export function EscudoArea({
                     <div className="font-serif-elite num" style={{ color: '#fff', fontSize: '1.1rem', fontWeight: 500 }}>
                       {hasRealData ? deadlines.length : ds.notAvailable}
                     </div>
-                    <div style={{ color: 'rgba(255,255,255,.8)', fontSize: '0.68rem', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                    <div style={{ color: 'rgba(255,255,255,.8)', fontSize: '0.68rem', marginTop: 2, textTransform: '', letterSpacing: '0.07em' }}>
                       {ds.escudo.upcomingDeadlinesLabel}
                     </div>
                   </div>
@@ -375,7 +375,7 @@ export function EscudoArea({
                     <div className="font-serif-elite num" style={{ color: '#fff', fontSize: '1.1rem', fontWeight: 500 }}>
                       {riskLabel}
                     </div>
-                    <div style={{ color: 'rgba(255,255,255,.8)', fontSize: '0.68rem', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                    <div style={{ color: 'rgba(255,255,255,.8)', fontSize: '0.68rem', marginTop: 2, textTransform: '', letterSpacing: '0.07em' }}>
                       {ds.escudo.dianRiskLabel}
                     </div>
                   </div>
@@ -645,7 +645,7 @@ function RiskScoreKpiRow({ riskScore, language, notDeterminable }: RiskScoreKpiR
             <Shield className="h-4 w-4" strokeWidth={1.75} />
           </span>
           <div>
-            <p className="uppercase tracking-eyebrow text-xs font-medium text-n-600">
+            <p className="text-xs font-medium text-n-600">
               {language === 'es' ? 'Score de Riesgo DIAN' : 'DIAN Risk Score'}
             </p>
             {notDeterminable ? (
@@ -666,7 +666,7 @@ function RiskScoreKpiRow({ riskScore, language, notDeterminable }: RiskScoreKpiR
                 <span className="text-sm text-n-600">/100</span>
                 <span
                   className={cn(
-                    'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-label border',
+                    'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border',
                     bgClass,
                     colorClass,
                   )}
@@ -720,7 +720,7 @@ function GaugeDIAN({ score, language, notDeterminable }: GaugeDIANProps) {
         className="relative flex flex-col items-center justify-center gap-1 p-6 rounded-xl glass-elite-elevated min-w-[200px]"
         style={{ boxShadow: 'inset 0 0 0 1px rgb(168 56 56 / 0.32)' }}
       >
-        <span className="uppercase tracking-eyebrow text-xs font-medium text-n-600 text-center">
+        <span className="text-xs font-medium text-n-600 text-center">
           {title}
         </span>
         <svg viewBox="0 0 140 80" width="150" height="86" aria-hidden="true">
@@ -765,7 +765,7 @@ function GaugeDIAN({ score, language, notDeterminable }: GaugeDIANProps) {
       className="relative flex flex-col items-center justify-center gap-1 p-6 rounded-xl glass-elite-elevated min-w-[200px]"
       style={{ boxShadow: 'inset 0 0 0 1px rgb(168 56 56 / 0.32)' }}
     >
-      <span className="uppercase tracking-eyebrow text-xs font-medium text-n-600 text-center">
+      <span className="text-xs font-medium text-n-600 text-center">
         {language === 'es' ? 'Score de Riesgo DIAN' : 'DIAN Risk Score'}
       </span>
       <svg viewBox="0 0 140 80" width="150" height="86" aria-hidden="true">

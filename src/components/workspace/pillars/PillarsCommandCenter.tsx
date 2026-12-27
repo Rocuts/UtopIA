@@ -129,7 +129,7 @@ export function PillarsCommandCenter(props: PillarsCommandCenterProps) {
       {/* Hero */}
       <header className="flex flex-wrap items-end justify-between gap-4 mb-8">
         <div className="flex flex-col gap-2 min-w-0">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-gold-700 font-medium">
+          <span className="font-mono text-xs-mono text-gold-700 font-medium">
             {isEs ? 'Vista Dueño · 1+1' : "Owner's View · 1+1"}
           </span>
           <h1 className="font-serif-elite text-3xl md:text-4xl font-normal leading-tight tracking-tight text-n-1000">
@@ -143,7 +143,7 @@ export function PillarsCommandCenter(props: PillarsCommandCenterProps) {
         </div>
         <div className="flex items-center gap-2">
           {isDemo && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-500/30 bg-gold-500/10 px-3 py-1.5 text-xs-mono uppercase tracking-eyebrow text-gold-700 font-medium">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-500/30 bg-gold-500/10 px-3 py-1.5 text-xs-mono text-gold-700 font-medium">
               <Sparkles className="h-3 w-3" aria-hidden="true" />
               {isEs ? 'Demo' : 'Demo'}
             </span>
@@ -167,7 +167,7 @@ export function PillarsCommandCenter(props: PillarsCommandCenterProps) {
       <Card variant="glass" padding="md" className="mb-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
+            <span className="font-mono text-xs-mono text-n-600">
               {isEs ? 'Salud Global' : 'Overall Health'}
             </span>
             <p className="mt-1 font-serif-elite text-xl text-n-1000">
@@ -196,7 +196,7 @@ export function PillarsCommandCenter(props: PillarsCommandCenterProps) {
               </p>
               <Link
                 href="/workspace/contabilidad/apertura"
-                className="inline-flex items-center gap-1 mt-2 text-xs-mono uppercase tracking-eyebrow text-gold-700 hover:underline"
+                className="inline-flex items-center gap-1 mt-2 text-xs-mono text-gold-700 hover:underline"
               >
                 {isEs ? 'Subir balance ahora' : 'Upload balance now'} →
               </Link>

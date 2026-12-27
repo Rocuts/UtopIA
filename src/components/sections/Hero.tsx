@@ -120,7 +120,7 @@ export function Hero() {
         {/* Eyebrow */}
         <div className="inline-flex items-center gap-3 mb-8">
           <span className="h-px w-7" style={{ background: 'rgb(212 184 118 / .5)' }} aria-hidden="true" />
-          <span className="text-xs uppercase tracking-[0.16em] text-gold-500 font-medium">
+          <span className="text-xs text-gold-500 font-medium">
             Consultoría Contable &amp; Tributaria — Colombia
           </span>
           <span className="h-px w-7" style={{ background: 'rgb(212 184 118 / .5)' }} aria-hidden="true" />
@@ -198,7 +198,7 @@ export function Hero() {
             aria-hidden="true"
           />
         </div>
-        <span className="text-[10px] uppercase tracking-[0.16em]">Explorar</span>
+        <span className="text-[10px]">Explorar</span>
       </div>
     </section>
   );

@@ -211,7 +211,7 @@ const selectClass = cn(
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">{label}</span>
+      <span className="font-mono text-xs-mono text-n-600">{label}</span>
       {children}
     </label>
   );

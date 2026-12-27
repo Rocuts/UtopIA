@@ -245,7 +245,7 @@ export function PromoteEntries({
                 <div className="overflow-x-auto rounded-xl border border-n-200">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-left text-xs font-medium uppercase tracking-eyebrow text-n-600 bg-n-50">
+                      <tr className="text-left text-xs font-medium text-n-600 bg-n-50">
                         <th className="px-3 py-2 font-medium">{tt.col_original}</th>
                         <th className="px-3 py-2 font-medium">{tt.col_kind}</th>
                         <th className="px-3 py-2 font-medium text-right">{tt.col_amount}</th>

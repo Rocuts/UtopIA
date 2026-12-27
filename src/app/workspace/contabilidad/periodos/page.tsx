@@ -19,7 +19,7 @@ export default function PeriodosPage() {
       <div className="mx-auto w-full max-w-7xl px-6 pt-8">
         <Link
           href="/workspace/contabilidad"
-          className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-widest text-n-600 hover:text-n-1000 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-mono text-n-600 hover:text-n-1000 transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Contabilidad

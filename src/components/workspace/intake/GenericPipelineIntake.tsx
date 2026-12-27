@@ -335,7 +335,7 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
           <div className="bg-n-50 border border-n-200 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Building2 className="w-4 h-4 text-n-600" />
-              <span className="text-xs font-semibold text-n-900 uppercase tracking-wider">{t.companyBlockTitle}</span>
+              <span className="text-xs font-semibold text-n-900">{t.companyBlockTitle}</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5 text-xs">
               <div><span className="text-n-600">{c.companyName}:</span> <span className="text-n-900 font-medium">{company.name || '—'}</span></div>
@@ -351,7 +351,7 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
 
           {/* Pipeline */}
           <div className="bg-n-0 border border-n-200 rounded-xl p-4">
-            <span className="text-2xs font-bold text-n-700 uppercase tracking-wider font-[family-name:var(--font-geist-mono)]">
+            <span className="text-2xs font-bold text-n-700 font-[family-name:var(--font-geist-mono)]">
               {t.pipelineTitle}
             </span>
             <div className="flex items-center gap-2 mt-3 overflow-x-auto styled-scrollbar pb-2">

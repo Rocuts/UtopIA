@@ -239,7 +239,7 @@ function LoginContent() {
           <div
             style={{
               fontSize: 11,
-              textTransform: 'uppercase',
+              textTransform: '',
               letterSpacing: '0.2em',
               color: 'rgba(212,184,118,0.9)',
               fontWeight: 600,
@@ -349,7 +349,7 @@ function LoginContent() {
                     anuncia "cuadro de edicion" a secas. */}
                 <label
                   htmlFor="login-name"
-                  className="text-xs font-semibold uppercase tracking-[0.08em] text-n-700"
+                  className="text-xs font-semibold text-n-700"
                 >
                   Nombre completo
                 </label>
@@ -375,7 +375,7 @@ function LoginContent() {
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="login-email"
-                className="text-xs font-semibold uppercase tracking-[0.08em] text-n-700"
+                className="text-xs font-semibold text-n-700"
               >
                 Correo electrónico
               </label>
@@ -400,7 +400,7 @@ function LoginContent() {
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="login-password"
-                className="text-xs font-semibold uppercase tracking-[0.08em] text-n-700"
+                className="text-xs font-semibold text-n-700"
               >
                 Contraseña
               </label>

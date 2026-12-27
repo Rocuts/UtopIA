@@ -82,13 +82,13 @@ export function FindingCard({ finding, className }: FindingCardProps) {
           >
             <div className="px-3 pb-3 space-y-2 border-t border-n-200 pt-2">
               <div>
-                <h4 className="text-[10px] font-medium text-n-500 uppercase tracking-wider mb-0.5">
+                <h4 className="text-[10px] font-medium text-n-500 mb-0.5">
                   Recomendacion
                 </h4>
                 <p className="text-xs text-n-700">{finding.recommendation}</p>
               </div>
               <div>
-                <h4 className="text-[10px] font-medium text-n-500 uppercase tracking-wider mb-0.5">
+                <h4 className="text-[10px] font-medium text-n-500 mb-0.5">
                   Impacto
                 </h4>
                 <p className="text-xs text-n-700">{finding.impact}</p>

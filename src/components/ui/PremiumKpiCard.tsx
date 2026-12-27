@@ -135,16 +135,16 @@ const PremiumKpiCard = forwardRef<HTMLDivElement, PremiumKpiCardProps>(
       ? isCritical || accent === 'wine'
         ? 'shadow-[0_0_28px_rgb(168_56_56_/_0.28)]'
         : accent === 'pyme'
-          ? 'shadow-glow-pyme-soft'
-          : 'shadow-glow-gold-soft'
+          ? ''
+          : ''
       : '';
 
     const hoverGlow = glow
       ? isCritical || accent === 'wine'
         ? 'hover:shadow-[0_0_44px_rgb(168_56_56_/_0.42)]'
         : accent === 'pyme'
-          ? 'hover:shadow-glow-pyme'
-          : 'hover:shadow-glow-gold'
+          ? ''
+          : ''
       : '';
 
     const TrendIcon = trend ? TREND_ICON[trend.direction] : null;
@@ -169,7 +169,7 @@ const PremiumKpiCard = forwardRef<HTMLDivElement, PremiumKpiCardProps>(
             />
             <span
               className={cn(
-                'uppercase tracking-eyebrow text-xs font-medium',
+                'text-xs font-medium',
                 'text-n-700',
                 'truncate',
               )}

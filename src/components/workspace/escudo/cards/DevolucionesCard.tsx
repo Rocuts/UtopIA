@@ -108,7 +108,7 @@ export function DevolucionesCard({ data, loading, error, t, language = 'es' }: D
         <div className="flex flex-col gap-4">
           {/* Hero: saldo a favor */}
           <div>
-            <span className="block text-xs uppercase tracking-eyebrow text-n-600 mb-1">
+            <span className="block text-xs text-n-600 mb-1">
               {t.saldoLabel}
             </span>
             <span
@@ -146,7 +146,7 @@ export function DevolucionesCard({ data, loading, error, t, language = 'es' }: D
           {/* Documentos requeridos */}
           {data.data.documentosRequeridos.length > 0 && (
             <div>
-              <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium mb-1.5">{t.documentosLabel}</p>
+              <p className="text-xs text-n-600 font-medium mb-1.5">{t.documentosLabel}</p>
               <ul role="list" className="flex flex-col gap-1">
                 {data.data.documentosRequeridos.map((doc, i) => (
                   <li key={i} className="flex items-start gap-1.5 text-xs text-n-700">

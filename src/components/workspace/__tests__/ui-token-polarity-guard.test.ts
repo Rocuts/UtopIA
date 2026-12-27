@@ -48,7 +48,6 @@ const EXCLUIDOS = [
  * Sólo puede encoger.
  */
 const CUARENTENA_DOBLE_INVERSION = [
-  'src/components/workspace/AreaCard.tsx',
   'src/components/workspace/areas/SurvivalModePanel.tsx',
   'src/components/workspace/cards/AntiDianCard.tsx',
   'src/components/workspace/cards/ContingencyReserveCard.tsx',
@@ -70,24 +69,23 @@ const CUARENTENA_DOBLE_INVERSION = [
 const AUDITADOS_CONTRASTE = [
   'src/app/workspace/escudo/agente-fiscal/page.tsx',
   'src/components/workspace/intake/NiifReportIntake.tsx',
-  'src/components/workspace/AnalysisPanel.tsx',
   'src/components/workspace/ERPConnector.tsx',
   'src/components/workspace/contabilidad/BankAccountForm.tsx',
   'src/components/workspace/ReportFollowUpChat.tsx',
   'src/components/ui/Button.tsx',
   'src/app/workspace/error.tsx',
   'src/components/ui/Card.tsx',
-  'src/components/ui/DocumentPreview.tsx',
   'src/components/ui/GlassModal.tsx',
   'src/components/workspace/AlertDashboard.tsx',
-  'src/components/workspace/AreaNav.tsx',
   'src/components/workspace/ChatSidebar.tsx',
   'src/components/workspace/ChatWorkspace.tsx',
   'src/components/workspace/CommandPalette.tsx',
   'src/components/workspace/EliteHeader.tsx',
+  'src/components/workspace/ExecutiveDashboard.tsx',
+  'src/components/workspace/shell/EquationBar.tsx',
+  'src/components/workspace/shell/SideNav.tsx',
   'src/components/workspace/PipelineWorkspace.tsx',
   'src/components/workspace/ReportDiff.tsx',
-  'src/components/workspace/StatusBar.tsx',
   'src/components/workspace/chat/CodeBlockPre.tsx',
   'src/components/workspace/contabilidad/ImportStatementDialog.tsx',
   'src/components/workspace/contabilidad/ReconciliationView.tsx',
@@ -107,9 +105,7 @@ const AUDITADOS_CONTRASTE = [
  */
 const CUARENTENA_RING_OFFSET_TINTA = [
   'src/app/workspace/valor/page.tsx',
-  'src/components/ui/Card.tsx',
   'src/components/ui/PremiumKpiCard.tsx',
-  'src/components/workspace/NiifEliteButton.tsx',
 ];
 
 /** Variante dark: aplicada a un token adaptativo n-<n>. */

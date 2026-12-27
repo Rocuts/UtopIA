@@ -146,7 +146,7 @@ export function ContextoPanel({ facts }: { facts: FactDTO[] }) {
       <header className="mb-6">
         <div className="flex items-center gap-2 mb-1">
           <Info className="h-4 w-4 text-gold-500" aria-hidden="true" />
-          <p className="font-mono text-xs uppercase tracking-widest text-gold-700 font-semibold">
+          <p className="font-mono text-xs text-gold-700 font-semibold">
             {t('Memoria de contexto', 'Context memory')}
           </p>
         </div>

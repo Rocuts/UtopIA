@@ -78,7 +78,7 @@ function PipelineVisualization({ t }: { t: PreviewDict }) {
 
   return (
     <div className="space-y-3">
-      <h4 className="text-xs font-semibold text-n-600 uppercase tracking-wide">
+      <h4 className="text-xs font-semibold text-n-600">
         {t.pipelineTitle}
       </h4>
 
@@ -153,7 +153,7 @@ function ChatTierInfo({ caseType, t }: { caseType: CaseType; t: PreviewDict }) {
 
   return (
     <div className="space-y-3">
-      <h4 className="text-xs font-semibold text-n-600 uppercase tracking-wide">
+      <h4 className="text-xs font-semibold text-n-600">
         {t.agentConfigTitle}
       </h4>
       <div className="rounded-lg border border-n-200 p-3 space-y-2">
@@ -206,7 +206,7 @@ export function IntakePreview({ caseType, data }: IntakePreviewProps) {
 
       {/* Case-specific summary */}
       <div className="rounded-lg border border-n-200 p-4 space-y-1">
-        <h4 className="text-xs font-semibold text-n-600 uppercase tracking-wide mb-2">
+        <h4 className="text-xs font-semibold text-n-600 mb-2">
           {t.summaryTitle}
         </h4>
 
@@ -312,7 +312,7 @@ export function IntakePreview({ caseType, data }: IntakePreviewProps) {
       {/* Output checklist for NIIF */}
       {isNiif && 'outputOptions' in data && (
         <div className="space-y-2">
-          <h4 className="text-xs font-semibold text-n-600 uppercase tracking-wide">
+          <h4 className="text-xs font-semibold text-n-600">
             {t.deliverablesTitle}
           </h4>
           <div className="grid grid-cols-2 gap-1.5">
@@ -333,7 +333,7 @@ export function IntakePreview({ caseType, data }: IntakePreviewProps) {
       {/* Model info for NIIF */}
       {isNiif && (
         <div className="rounded-lg border border-n-200 p-3 space-y-2">
-          <h4 className="text-xs font-semibold text-n-600 uppercase tracking-wide">
+          <h4 className="text-xs font-semibold text-n-600">
             {t.modelInfoTitle}
           </h4>
           <div className="grid grid-cols-2 gap-2">

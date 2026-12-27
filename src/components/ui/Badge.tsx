@@ -40,7 +40,7 @@ const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
       <span
         ref={ref}
         className={cn(
-          "inline-flex items-center rounded-sm px-2.5 py-0.5 text-xs font-medium tracking-wide",
+          "inline-flex items-center rounded-xs px-2 py-0.5 text-xs font-medium",
           {
             "border border-n-200 text-n-600": variant === 'outline',
             "bg-n-900 text-n-0": variant === 'solid',

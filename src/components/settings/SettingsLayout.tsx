@@ -73,7 +73,7 @@ export function SettingsLayout() {
     <div className="flex flex-col md:flex-row gap-6 md:gap-10">
       {/* Mobile: select dropdown */}
       <div className="md:hidden">
-        <label className="block text-xs uppercase tracking-eyebrow text-n-600 mb-2">
+        <label className="block text-xs text-n-600 mb-2">
           {t.settings.title}
         </label>
         <select
