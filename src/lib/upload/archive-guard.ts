@@ -170,7 +170,8 @@ function createCellCounter(): (chunk: Buffer) => void {
 /** Parte que identifica cada formato OOXML; un ZIP cualquiera no la tiene. */
 const OOXML_MAIN_PART: Record<string, RegExp> = {
   '.xlsx': /^\/?xl\/workbook\.xml$/i,
-  '.docx': /^\/?word\/document\.xml$/i,
+  // Algunos editores numeran la parte principal (`document2.xml`).
+  '.docx': /^\/?word\/document\d*\.xml$/i,
 };
 
 /**

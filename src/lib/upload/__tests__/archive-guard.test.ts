@@ -74,6 +74,7 @@ describe('assertOoxmlWithinLimits', () => {
     await expect(assertOoxmlWithinLimits(other, '.xlsx')).rejects.toThrow(/does not match/);
     await expect(assertOoxmlWithinLimits(zip([BOOK]), '.docx')).rejects.toThrow(/does not match/);
     await assertOoxmlWithinLimits(zip([{ name: 'word/document.xml', data: '<w/>' }]), '.docx');
+    await assertOoxmlWithinLimits(zip([{ name: 'word/document2.xml', data: '<w/>' }]), '.docx');
   });
 
   it('mide los bytes reales aunque el tamaño declarado sea falso', async () => {

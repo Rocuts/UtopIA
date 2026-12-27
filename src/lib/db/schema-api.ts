@@ -13,8 +13,8 @@
 //
 // Los PK uuid los genera la APP como UUIDv7 (src/lib/api/ids.ts) — el uuid ES
 // el ID público (`tb_…`) decodificado, así que NO llevan defaultRandom.
-// `raw_rows_encrypted` y `secret_encrypted` usan el vault AES-256-GCM
-// (src/lib/security/vault.ts) — Ley 1581: la contabilidad remitida puede
+// `raw_rows_encrypted` y `secret_encrypted` usan el vault
+// (src/lib/security/vault.ts: AES-256-GCM, con clave híbrida poscuántica en v2) — Ley 1581: la contabilidad remitida puede
 // contener nombres de personas naturales.
 
 import {
@@ -125,7 +125,7 @@ export const apiTrialBalances = pgTable(
     /** 'csv' | 'rows' — cómo llegó la remisión. */
     source: text('source').notNull(),
     periodLabel: text('period_label').notNull(),
-    /** Envelope vault AES-256-GCM del JSON de RawAccountRow[]. */
+    /** Sobre del vault (v1 o v2) con el JSON de RawAccountRow[]. */
     rawRowsEncrypted: text('raw_rows_encrypted').notNull(),
     rowCount: integer('row_count').notNull(),
     /** 'balanced' | 'unbalanced' — ecuación en cents del snapshot primario. */

@@ -65,7 +65,11 @@ Dónde está documentado cada frente nuevo de la fase 2:
 
 | Documento | Qué encontrarás |
 |-----------|----------------|
-| [SECURITY_ENCRYPTION.md](SECURITY_ENCRYPTION.md) | Vault AES-256-GCM para credenciales ERP |
+| [SECURITY_ENCRYPTION.md](SECURITY_ENCRYPTION.md) | Vault de credenciales ERP, balances de clientes y webhooks |
+| [security/CRIPTOGRAFIA_POSCUANTICA.md](security/CRIPTOGRAFIA_POSCUANTICA.md) | Cifrado híbrido poscuántico: inventario, activación y rotación |
+| [security/FIRMA_INFORMES.md](security/FIRMA_INFORMES.md) | Firma híbrida de informes y archivos, y verificación pública |
+| [PROTECCION_DE_DATOS.md](PROTECCION_DE_DATOS.md) | Ley 1581: autorización, solicitudes, supresión y retención |
+| [spec/normativa-2027.md](spec/normativa-2027.md) | Ley 2646 de 2026: medidas, vigencia, verificación y efecto en el código |
 | [SECURITY_BOTID.md](SECURITY_BOTID.md) | Vercel BotID — detección bots en endpoints públicos |
 | [sprint-3-vault-architecture.md](sprint-3-vault-architecture.md) | Diseño arquitectural del vault (Sprint 3) |
 

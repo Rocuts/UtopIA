@@ -11,13 +11,14 @@ const PUBLIC = [
   'auth/[...all]', // BetterAuth
   'calendar/verified',
   'macro/current',
+  'privacidad/politica', // texto de la política de datos, que debe leerse sin cuenta
   'system/capabilities',
   'v1/docs',
   'v1/openapi.json',
   'verificar', // verificación de la firma por quien recibió el informe; límite por IP
 ];
 const GATE =
-  /await requireAuthSession\(|withApiV1\(|checkCronAuth\(|timingSafeEqual\(|verifyUnsubscribeToken\(|(?:check|require|assert|is|verify)Admin\w*\(/;
+  /await requireAuthSession\(|await resolverTitular\(|withApiV1\(|checkCronAuth\(|timingSafeEqual\(|verifyUnsubscribeToken\(|(?:check|require|assert|is|verify)Admin\w*\(/;
 
 function routes(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -34,10 +35,12 @@ describe('puerta de acceso de las rutas', () => {
       const source = fs.readFileSync(file, 'utf8');
       if (PUBLIC.includes(name)) return;
       expect(source).toMatch(GATE);
-      if (source.includes('await requireAuthSession(')) {
+      // `resolverTitular` (src/lib/privacy/contexto.ts) exige sesión por dentro.
+      const POR_METODO = /await (?:requireAuthSession|resolverTitular)\(/g;
+      if (POR_METODO.test(source)) {
         // Una puerta por cada método exportado.
         const handlers = source.match(/export async function (GET|POST|PUT|PATCH|DELETE)\b/g) ?? [];
-        const gates = source.match(/await requireAuthSession\(/g) ?? [];
+        const gates = source.match(POR_METODO) ?? [];
         expect(gates.length).toBeGreaterThanOrEqual(handlers.length);
       }
     },

@@ -106,14 +106,17 @@ TLS mide al proxy, y no indica qué porcentaje de clientes negocia el híbrido.
    Todo proceso que lea esa base, incluidos los previews, necesita la semilla.
 5. Pruebe una lectura y una escritura reales: conectar un ERP, ver el detalle de
    un webhook.
-6. Migre lo existente:
+6. **Espere al menos 30 horas** desde el redespliegue del paso 4. Los reintentos
+   de un webhook duran unas 28 horas y corren en el despliegue donde empezaron,
+   que no tiene la semilla: si el secreto se recifra antes, esa entrega se pierde.
+7. Migre lo existente:
    ```bash
    npx dotenv -e .env.local -- tsx scripts/reencrypt-vault.ts --dry-run
    npx dotenv -e .env.local -- tsx scripts/reencrypt-vault.ts
    ```
    `sin_cifrar` distinto de cero en `erp_credentials` indica filas antiguas:
    ejecute antes `npm run db:encrypt-erp`.
-7. Repita hasta `reescritas=0` y `pendientes=0`.
+8. Repita hasta `reescritas=0` y `pendientes=0`.
 
 Las copias de seguridad anteriores conservan sobres v1. Mantenga archivadas las
 claves de cada época mientras existan copias que las necesiten.
@@ -122,7 +125,8 @@ claves de cada época mientras existan copias que las necesiten.
 
 1. Pase el valor actual a `UTOPIA_VAULT_PQ_SEED_PREV` y ponga el nuevo en
    `UTOPIA_VAULT_PQ_SEED`. Redespliegue.
-2. Ejecute `scripts/reencrypt-vault.ts` hasta `reescritas=0` y `pendientes=0`.
+2. Espere al menos 30 horas (mismo motivo que en «Activar v2») y ejecute
+   `scripts/reencrypt-vault.ts` hasta `reescritas=0` y `pendientes=0`.
 3. Retire `UTOPIA_VAULT_PQ_SEED_PREV` y redespliegue.
 
 `UTOPIA_VAULT_KEY` rota igual con `UTOPIA_VAULT_KEY_PREV`, y pueden rotarse a la
