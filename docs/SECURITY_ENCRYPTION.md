@@ -109,64 +109,81 @@ const rows = await db.execute(sql`
 - **Not a substitute for row-level security.** Combine with workspace-scoped
   filters in every query (`WHERE workspace_id = $1`).
 
-## ERP Vault (AES-256-GCM, Node-side)
+## Vault (AES-256-GCM, en Node)
 
-ERP credentials (Siigo, SAP B1, Oracle Fusion, etc.) are encrypted in Node before
-they touch Postgres, ensuring no plaintext appears in DB query logs, pgBouncer,
-or Neon log streams. This is a different mechanism from the column-level
-pgcrypto helper in `src/lib/security/encryption.ts`, which is for PII columns
-(NIT, RUT, salaries) where lookup queries with HMAC surrogates are needed.
+`src/lib/security/vault.ts` cifra en Node, antes de llegar a Postgres, para que
+el texto en claro no aparezca en registros de consultas, pgBouncer ni Neon. Es
+un mecanismo distinto del helper pgcrypto de `src/lib/security/encryption.ts`.
 
-### Wire format
+| Columna (`text`) | Contenido | Contexto autenticado en v2 |
+|---|---|---|
+| `erp_credentials.encrypted_secret` | JSON con apiKey, apiToken, password, accessToken, refreshToken y clientSecret | workspace + proveedor |
+| `api_webhook_endpoints.secret_encrypted` | Secreto `whsec_` | workspace + id |
+| `api_trial_balances.raw_rows_encrypted` | Filas remitidas por el cliente | workspace + id |
 
-`v1:gcm:<iv-b64url>:<tag-b64url>:<ciphertext-b64url>`
+Los campos no secretos de las credenciales ERP (baseUrl, companyId, tenantId,
+databaseName, username, webhookSecret) siguen en `erp_credentials.metadata`.
 
-- `v1`: version tag (bumps on algorithm change)
-- `gcm`: AES-256-GCM AEAD
-- `iv`: 12 random bytes per encryption (NIST SP 800-38D recommendation)
-- `tag`: 16-byte GCM authentication tag
-- `ciphertext`: AES-256-GCM(plaintext, key, iv, tag)
-- All segments base64url-encoded without padding
+### Formatos
 
-The plaintext payload is a JSON object with the secret-bag fields only
-(apiKey, apiToken, password, accessToken, refreshToken, clientSecret). Non-secret
-fields (baseUrl, companyId, tenantId, databaseName, username, webhookSecret)
-remain plaintext in `erp_credentials.metadata` JSONB.
-
-### Key generation
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+v1:gcm:<iv>:<tag>:<ct>
+v2:xwing-a256gcm:<kid>:<encap>:<iv>:<tag>:<ct>
 ```
 
-Set as `UTOPIA_VAULT_KEY` in Vercel project env (Production + Preview +
-Development scopes). Pull locally with `vercel env pull .env.local`.
+Todos los segmentos van en base64url sin relleno; `iv` mide 12 bytes y `tag` 16.
 
-### Rotation runbook
+- **v1** cifra con `UTOPIA_VAULT_KEY`. Es lo que se escribe si no hay
+  `UTOPIA_VAULT_PQ_SEED`, y se descifra siempre.
+- **v2** usa una clave por registro derivada de X-Wing (ML-KEM-768 + X25519) y de
+  `UTOPIA_VAULT_KEY`, y ata el sobre a su fila. Ocupa unos 1,5 KB más. Diseño,
+  activación y límites: [security/CRIPTOGRAFIA_POSCUANTICA.md](security/CRIPTOGRAFIA_POSCUANTICA.md).
 
-1. Generate new key (recipe above).
-2. In Vercel env: copy current `UTOPIA_VAULT_KEY` to `UTOPIA_VAULT_KEY_PREV`.
-3. Set the new key as `UTOPIA_VAULT_KEY`.
-4. Redeploy. The vault helper now reads with current and falls back to PREV
-   on auth-tag failures (covers in-flight rows).
-5. Run the rotation script:
+### Uso en código
+
+- Construya el contexto SIEMPRE con `src/lib/security/vault-context.ts`, con los
+  valores de la propia fila, tanto al cifrar como al descifrar.
+- Para leer datos guardados use `tryDecryptWithRotation`: acepta las claves
+  anteriores durante una rotación. `decryptSecret` sólo admite las vigentes.
+- Una columna nueva cifrada se añade a `VAULT_COLUMNS`
+  (`src/lib/security/vault-reencrypt.ts`) o quedará fuera de las rotaciones.
+
+### Claves
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"  # UTOPIA_VAULT_KEY
+npx tsx scripts/generate-pqc-keys.ts                                          # UTOPIA_VAULT_PQ_SEED
+```
+
+Configúrelas en Vercel con un valor distinto por entorno (Production, Preview,
+Development).
+
+### Rotación de `UTOPIA_VAULT_KEY`
+
+Vale igual con filas v1 y v2.
+
+1. Genere la clave nueva. Copie la actual a `UTOPIA_VAULT_KEY_PREV` y ponga la
+   nueva en `UTOPIA_VAULT_KEY`.
+2. Redespliegue. Los lectores aceptan ambas.
+3. Reescriba las tres tablas:
    ```bash
-   npm run db:encrypt-erp -- --rotate
+   npx dotenv -e .env.local -- tsx scripts/reencrypt-vault.ts --dry-run
+   npx dotenv -e .env.local -- tsx scripts/reencrypt-vault.ts
    ```
-   This re-encrypts every `erp_credentials` row using the new key, decrypting
-   via PREV fallback.
-6. Verify all rows decrypt cleanly with current key only (run script again
-   without `--rotate` and confirm `migrated=0, errors=0`). Then remove
-   `UTOPIA_VAULT_KEY_PREV` from env and redeploy.
+4. Repita la orden hasta `reescritas=0` y `pendientes=0` en las tres tablas.
+   Sólo entonces retire `UTOPIA_VAULT_KEY_PREV` y redespliegue.
 
-> **Note:** A `key_version` column on `erp_credentials` for per-row rotation
-> telemetry is deferred until the migrations baseline (0005-0010) is rebased
-> into `_journal.json`. Tracked as `e1-followup` in `src/lib/db/schema.ts`
-> and `src/app/api/erp/connect/route.ts`.
+> `npm run db:encrypt-erp -- --rotate` cubre **únicamente** `erp_credentials`.
+> Retirar `UTOPIA_VAULT_KEY_PREV` después de ejecutar sólo ese comando dejaría
+> ilegibles los secretos de webhook y los balances del API.
+
+El script trabaja por filas, verifica el sobre nuevo descifrándolo antes de
+escribir y no pisa filas que la aplicación haya cambiado entretanto. Puede
+interrumpirse y repetirse.
 
 ### Tradeoffs vs pgcrypto
 
-- AES-GCM Node-side: no plaintext in any DB log; no equality queries on
+- Vault (Node-side): no plaintext in any DB log; no equality queries on
   encrypted columns (intentional — secrets shouldn't be queried).
 - pgcrypto: plaintext travels in SQL parameters (visible in query logs);
   supports HMAC-surrogate equality lookups; useful for PII that needs WHERE

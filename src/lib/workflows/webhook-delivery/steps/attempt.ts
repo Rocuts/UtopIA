@@ -13,7 +13,8 @@ import {
 } from '@/lib/db/schema';
 import { typeIdFrom, ID_PREFIXES } from '@/lib/api/ids';
 import { signWebhookPayload, validateWebhookUrl } from '@/lib/api/webhooks';
-import { decryptSecret } from '@/lib/security/vault';
+import { tryDecryptWithRotation } from '@/lib/security/vault';
+import { webhookEndpointContext } from '@/lib/security/vault-context';
 
 import { DELIVERY_TIMEOUT_MS, isDeliverySuccess } from '../policy';
 
@@ -63,7 +64,10 @@ export async function attemptDelivery(input: {
     return { done: true };
   }
 
-  const secret = decryptSecret(endpoint.secretEncrypted);
+  const { plaintext: secret } = tryDecryptWithRotation(
+    endpoint.secretEncrypted,
+    webhookEndpointContext(endpoint),
+  );
   const publicMsgId = typeIdFrom(ID_PREFIXES.webhookMessage, message.id);
   const timestampSec = Math.floor(Date.now() / 1000);
   // jsonb normaliza el orden de claves → el stringify es estable entre
