@@ -19,7 +19,7 @@
  *  - Art. 306 CST mod. Ley 1788/2016 — prima = 30 días de salario por año.
  *  - Art. 64 CST mod. Ley 789/2002 art. 28 — tramos de indemnización.
  */
-import { describe, it, expect } from 'vitest';
+import { afterAll, describe, it, expect, vi } from 'vitest';
 import {
   NORMATIVA_2026 as N,
   ARL_TARIFAS,
@@ -48,6 +48,10 @@ function pesosCercanos(actual: number, esperado: number, tol = 2) {
 }
 
 const HOY = '2026-08-07';
+
+// Sin fecha el cálculo usa el año en curso: estas pruebas fijan 2026.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${HOY}T15:00:00Z`) });
+afterAll(() => vi.useRealTimers());
 
 describe('UVT 2026 — Resolución DIAN 000238 del 15-12-2025', () => {
   it('usa $52.374, no la UVT 2025 de $49.799', () => {

@@ -1,14 +1,19 @@
 // ---------------------------------------------------------------------------
-// prestaciones.ts — Costo laboral mensual estimado Colombia 2026
+// prestaciones.ts — Costo laboral mensual estimado Colombia (por periodo)
 // ---------------------------------------------------------------------------
 // Funciones puras para el módulo de nómina simple Pyme. Calculan lo que le
 // cuesta al empleador cada persona (empleado con contrato laboral) y el
 // aporte del dueño como independiente.
 //
-// Marco legal de los factores (estables, no cambian con el año salvo reforma):
+// El SMMLV, los topes y las tarifas son los de la FECHA del periodo (`fecha`;
+// por defecto hoy en America/Bogota). Lo que cambia por reforma vive en
+// `normativa-laboral.ts`; el SMMLV en `@/lib/normativa/parametros-anuales`.
+//
+// Marco legal de los factores:
 //   - Pensión empleador 12%                  — Ley 100/1993 art. 20 (Ley 797/2003)
 //   - Salud empleador 8,5%                   — Ley 100/1993 art. 204; EXONERADA
-//     por trabajadores que devenguen < 10 SMMLV SÓLO si el EMPLEADOR es
+//     por trabajadores que devenguen < 10 SMMLV (desde 2027: hasta 3 SMMLV y
+//     tarifa marginal sobre el exceso, Ley 2646/2026) SÓLO si el EMPLEADOR es
 //     beneficiario del E.T. art. 114-1 (sociedades/personas jurídicas
 //     declarantes de renta; personas naturales con 2+ trabajadores). La
 //     condición la declara el workspace (`empleadorBeneficiario114_1`); sin
@@ -34,15 +39,31 @@
 // con piso de 1 SMMLV y tope de 25 SMMLV — Ley 2277/2022 art. 89 (texto en
 // src/data/tax_docs/ley_2277_2022.md). La cita anterior (Ley 1955/2019 art.
 // 244) fue declarada inexequible (C-068/2020). Salud 12,5 % y pensión 16 %
-// sobre la base (Ley 100/1993 arts. 204 y 20). El Fondo de Solidaridad
-// Pensional (base ≥ 4 SMMLV) queda N/D: su tarifa por tramos no está
-// verificada tras la reforma pensional (auditoría contab-nomina-20).
+// sobre la base (Ley 100/1993 arts. 204 y 20). Desde 2027 la salud con base
+// superior a 3 SMMLV es N/D (Ley 2646/2026, fuentes discordantes). El Fondo de
+// Solidaridad Pensional (base ≥ 4 SMMLV) usa la Ley 797/2003 hasta el
+// 31-mar-2027 y es N/D desde la reforma pensional (contab-nomina-20).
 //
 // ESTIMACIÓN, no liquidación: no incluye auxilio de transporte, horas extra,
 // recargos, dotación ni retención en la fuente. La UI lo declara.
 // ---------------------------------------------------------------------------
 
-import { SMMLV_2026 } from '@/lib/tax/taxCalculator';
+import { valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
+import {
+  NOTA_VERIFICACION_LEY_2646,
+  TOPE_IBC_SMMLV,
+  anioDe,
+  aportesExonerables,
+  devengoExonerado,
+  fechaISO,
+  reglaExoneracion114_1,
+  smmlvEn,
+  tarifaFondoSolidaridad,
+  tarifaSaludIndependiente,
+  type FechaLike,
+} from './normativa-laboral';
+
+export { FSP_DESDE_SMMLV, TOPE_IBC_SMMLV } from './normativa-laboral';
 
 export type ArlClase = 1 | 2 | 3 | 4 | 5;
 
@@ -55,21 +76,17 @@ export const ARL_RATES: Record<ArlClase, number> = {
   5: 0.0696,
 };
 
-/** Umbral de exoneración de salud/SENA/ICBF — E.T. art. 114-1 (10 SMMLV). */
-export const EXONERACION_114_1_SMMLV = 10;
-/** Tope del IBC de seguridad social — Ley 100/1993 art. 18 (mod. Ley 797/2003). */
-export const TOPE_IBC_SMMLV = 25;
 /** Salario integral mínimo — CST art. 132 (10 SMMLV + 30 % factor prestacional). */
 export const SALARIO_INTEGRAL_MIN_SMMLV = 13;
 /** Fracción del salario integral que es base de aportes — Ley 789/2002 art. 49. */
 export const FACTOR_IBC_INTEGRAL = 0.7;
-/** Desde esta base el independiente aporta al Fondo de Solidaridad Pensional. */
-export const FSP_DESDE_SMMLV = 4;
 
 export type EstadoExoneracion114_1 =
-  /** Empleador beneficiario y trabajador < 10 SMMLV: no paga salud/SENA/ICBF. */
+  /** Empleador beneficiario y trabajador bajo el umbral del año: no paga salud/SENA/ICBF. */
   | 'aplicada'
-  /** El trabajador devenga ≥ 10 SMMLV (o es salario integral). */
+  /** Desde 2027, beneficiario y trabajador > 3 SMMLV: paga sólo sobre el exceso. */
+  | 'parcial'
+  /** Hasta 2026: el trabajador devenga ≥ 10 SMMLV (o es salario integral). */
   | 'no_aplica_salario'
   /** El workspace declaró que el empleador NO es beneficiario. */
   | 'empleador_no_beneficiario'
@@ -81,9 +98,14 @@ export interface CostoEmpleadoOpciones {
   empleadorBeneficiario114_1?: boolean | null;
   /** Salario integral (CST art. 132). Exige ≥ 13 SMMLV. */
   salarioIntegral?: boolean;
+  /** Fecha del periodo que se liquida. Por defecto, hoy en America/Bogota. */
+  fecha?: FechaLike;
 }
 
 export interface CostoEmpleadoBreakdown {
+  /** Año cuyos parámetros se usaron y su SMMLV. */
+  anio: number;
+  smmlvCop: number;
   salarioCop: number;
   /** Aportes del empleador a seguridad social. */
   pensionCop: number;
@@ -114,55 +136,107 @@ export interface CostoEmpleadoBreakdown {
   totalMensualCop: number;
   /** Carga prestacional = (total − salario) / salario. */
   cargaPct: number;
+  /** Supuestos y advertencias del periodo, para mostrar al usuario. */
+  notas: string[];
+}
+
+const pesos = (n: number) => `$${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+
+/** Salario integral mínimo del año de `fecha` (13 SMMLV). */
+export function salarioIntegralMinimo(fecha?: FechaLike): number {
+  return SALARIO_INTEGRAL_MIN_SMMLV * smmlvEn(fecha);
 }
 
 /**
- * Costo mensual estimado de un empleado con contrato laboral.
- * La exoneración 114-1 sólo se aplica si el empleador fue declarado
- * beneficiario y el trabajador devenga menos de 10 SMMLV.
+ * Costo mensual estimado de un empleado con contrato laboral, con las reglas
+ * del periodo (`opciones.fecha`). La exoneración 114-1 sólo se aplica si el
+ * empleador fue declarado beneficiario.
  */
 export function costoEmpleado(
   salarioCop: number,
   arlClase: ArlClase = 1,
   opciones: CostoEmpleadoOpciones = {},
 ): CostoEmpleadoBreakdown {
+  const fecha = fechaISO(opciones.fecha);
+  const anio = anioDe(fecha);
+  const smmlv = smmlvEn(fecha);
   const salario = Math.max(0, salarioCop);
   const integral = opciones.salarioIntegral === true;
-  if (integral && salario < SALARIO_INTEGRAL_MIN_SMMLV * SMMLV_2026) {
-    throw new RangeError(
-      `Salario integral inferior a ${SALARIO_INTEGRAL_MIN_SMMLV} SMMLV (CST art. 132).`,
+  const notas: string[] = [];
+
+  if (integral && salario < salarioIntegralMinimo(fecha)) {
+    // Un integral pactado sobre el mínimo del año anterior no es un dato
+    // inválido: hay que reajustarlo. Lanzar tumbaría toda la nómina en enero.
+    const smmlvAnterior = valorParaLiquidar('SMMLV', anio - 1);
+    if (smmlvAnterior === null || salario < SALARIO_INTEGRAL_MIN_SMMLV * smmlvAnterior) {
+      throw new RangeError(
+        `Salario integral inferior a ${SALARIO_INTEGRAL_MIN_SMMLV} SMMLV (CST art. 132).`,
+      );
+    }
+    notas.push(
+      `El salario integral registrado es inferior al mínimo de ${anio} (${pesos(salarioIntegralMinimo(fecha))}, 13 SMMLV): reajústelo antes de liquidar.`,
+    );
+  } else if (!integral && salario < smmlv) {
+    notas.push(
+      `El salario registrado es inferior al salario mínimo de ${anio} (${pesos(smmlv)}): actualícelo antes de liquidar.`,
     );
   }
 
   // Base de aportes: 70 % si es integral; tope 25 SMMLV para seguridad social.
   const baseAportes = integral ? salario * FACTOR_IBC_INTEGRAL : salario;
-  const ibc = Math.min(baseAportes, TOPE_IBC_SMMLV * SMMLV_2026);
+  const ibc = Math.min(baseAportes, TOPE_IBC_SMMLV * smmlv);
 
-  const bajoUmbral = !integral && salario < EXONERACION_114_1_SMMLV * SMMLV_2026;
   const beneficiario = opciones.empleadorBeneficiario114_1;
-  const exoneracion114_1Estado: EstadoExoneracion114_1 = !bajoUmbral
+  const bases = {
+    devengadoMes: salario,
+    baseSalud: ibc,
+    baseParafiscal: baseAportes,
+    integral,
+    fecha,
+  };
+  const exonerables = aportesExonerables({ ...bases, beneficiario: beneficiario === true });
+  const hayTarifaMarginal = reglaExoneracion114_1(fecha).marginal !== null;
+  const puedeExonerar = hayTarifaMarginal || (!integral && devengoExonerado(salario, fecha));
+  const exoneracion114_1Estado: EstadoExoneracion114_1 = !puedeExonerar
     ? 'no_aplica_salario'
     : beneficiario === true
-      ? 'aplicada'
+      ? exonerables.modalidad === 'exonerado'
+        ? 'aplicada'
+        : 'parcial'
       : beneficiario === false
         ? 'empleador_no_beneficiario'
         : 'sin_confirmar';
   const exonerado = exoneracion114_1Estado === 'aplicada';
+  if (exoneracion114_1Estado === 'parcial') {
+    notas.push(NOTA_VERIFICACION_LEY_2646);
+    if (integral) {
+      notas.push(
+        'Salario integral: se supone que el exceso sobre 3 SMMLV se mide sobre el 70 % que es base de aportes (Ley 789/2002 art. 49).',
+      );
+    }
+  }
 
   const pensionCop = ibc * 0.12;
-  const saludCop = exonerado ? 0 : ibc * 0.085;
+  const saludCop = exonerables.salud;
   const arlCop = ibc * (ARL_RATES[arlClase] ?? ARL_RATES[1]);
   // Parafiscales sobre la nómina (70 % si es integral), sin el tope del IBC.
   const cajaCop = baseAportes * 0.04;
-  const senaCop = exonerado ? 0 : baseAportes * 0.02;
-  const icbfCop = exonerado ? 0 : baseAportes * 0.03;
+  const senaCop = exonerables.sena;
+  const icbfCop = exonerables.icbf;
   // El salario integral ya incluye prima, cesantías e intereses.
   const primaCop = integral ? 0 : salario / 12;
   const cesantiasCop = integral ? 0 : salario / 12;
   const interesesCesantiasCop = cesantiasCop * 0.12;
   const vacacionesCop = (salario * 15) / 360;
-  const ahorroPotencial114_1Cop =
-    exoneracion114_1Estado === 'sin_confirmar' ? saludCop + senaCop + icbfCop : 0;
+  let ahorroPotencial114_1Cop = 0;
+  if (exoneracion114_1Estado === 'sin_confirmar') {
+    const siFuera = aportesExonerables({ ...bases, beneficiario: true });
+    // Con la tarifa marginal de 2027 un salario alto puede costar más: sin ahorro.
+    ahorroPotencial114_1Cop = Math.max(
+      0,
+      saludCop + senaCop + icbfCop - (siFuera.salud + siFuera.sena + siFuera.icbf),
+    );
+  }
 
   const cargas =
     pensionCop +
@@ -179,6 +253,8 @@ export function costoEmpleado(
   const totalMensualCop = salario + cargas;
 
   return {
+    anio,
+    smmlvCop: smmlv,
     salarioCop: salario,
     pensionCop,
     saludCop,
@@ -197,10 +273,14 @@ export function costoEmpleado(
     salarioIntegral: integral,
     totalMensualCop,
     cargaPct: salario > 0 ? cargas / salario : 0,
+    notas,
   };
 }
 
 export interface AporteIndependienteBreakdown {
+  /** Año cuyos parámetros se usaron y su SMMLV. */
+  anio: number;
+  smmlvCop: number;
   ingresoMensualCop: number;
   /** Costos imputados (Art. 107 E.T.) restados del ingreso; null si no se informaron. */
   costosImputadosCop: number | null;
@@ -213,16 +293,18 @@ export interface AporteIndependienteBreakdown {
   baseSinCostos: boolean;
   /** true si se aplicó el tope de 25 SMMLV. */
   topeAplicado: boolean;
-  saludCop: number; // 12,5% de la base
+  /** 12,5 % de la base; null (N/D) desde 2027 si la base supera 3 SMMLV. */
+  saludCop: number | null;
   pensionCop: number; // 16% de la base
   /**
-   * Fondo de Solidaridad Pensional: 0 si la base es < 4 SMMLV; null (N/D) si
-   * la supera — tarifa por tramos no verificada; NO incluido en el total.
+   * Fondo de Solidaridad Pensional: 0 si la base es < 4 SMMLV; Ley 797/2003
+   * hasta el 31-mar-2027; null (N/D) desde la reforma pensional, y entonces NO
+   * está incluido en el total.
    */
   fondoSolidaridadCop: number | null;
-  /** Salud + pensión (sin FSP cuando es N/D). */
-  totalMensualCop: number;
-  /** true cuando el total excluye un componente N/D (FSP). */
+  /** Salud + pensión + FSP (sin FSP cuando es N/D). null si la salud es N/D. */
+  totalMensualCop: number | null;
+  /** true cuando falta un componente N/D (salud o FSP). */
   totalIncompleto: boolean;
   /** Motivos de N/D o supuestos, para mostrar al usuario. */
   notas: string[];
@@ -231,6 +313,8 @@ export interface AporteIndependienteBreakdown {
 export interface AporteIndependienteOpciones {
   /** Costos y deducciones soportados (Art. 107 E.T.) del mes, en COP. */
   costosImputadosCop?: number | null;
+  /** Fecha del periodo. Por defecto, hoy en America/Bogota. */
+  fecha?: FechaLike;
 }
 
 /** Aporte mensual del dueño cotizando como independiente por cuenta propia. */
@@ -238,30 +322,33 @@ export function aporteIndependiente(
   ingresoMensualCop: number,
   opciones: AporteIndependienteOpciones = {},
 ): AporteIndependienteBreakdown {
+  const fecha = fechaISO(opciones.fecha);
+  const smmlv = smmlvEn(fecha);
   const ingreso = Math.max(0, ingresoMensualCop);
   const costos =
     opciones.costosImputadosCop === null || opciones.costosImputadosCop === undefined
       ? null
       : Math.max(0, opciones.costosImputadosCop);
   const neto = costos === null ? ingreso : Math.max(0, ingreso - costos);
-  const tope = TOPE_IBC_SMMLV * SMMLV_2026;
-  const base40 = Math.max(neto * 0.4, SMMLV_2026);
+  const tope = TOPE_IBC_SMMLV * smmlv;
+  const base40 = Math.max(neto * 0.4, smmlv);
   const baseCotizacionCop = Math.min(base40, tope);
-  const saludCop = baseCotizacionCop * 0.125;
+  const salud = tarifaSaludIndependiente(baseCotizacionCop, fecha);
+  const saludCop = salud.tarifa === null ? null : baseCotizacionCop * salud.tarifa;
   const pensionCop = baseCotizacionCop * 0.16;
-  const aplicaFsp = baseCotizacionCop >= FSP_DESDE_SMMLV * SMMLV_2026;
+  const fsp = tarifaFondoSolidaridad(baseCotizacionCop, fecha);
+  const fondoSolidaridadCop = fsp.tarifa === null ? null : baseCotizacionCop * fsp.tarifa;
   const notas: string[] = [];
   if (costos === null) {
     notas.push(
       'Base sin imputación de costos (Art. 107 E.T.) ni esquema de presunción de costos UGPP: es una cota superior.',
     );
   }
-  if (aplicaFsp) {
-    notas.push(
-      'Fondo de Solidaridad Pensional N/D: la base supera 4 SMMLV y la tarifa por tramos vigente no está verificada.',
-    );
-  }
+  if (salud.motivo) notas.push(salud.motivo);
+  if (fsp.motivo) notas.push(fsp.motivo);
   return {
+    anio: anioDe(fecha),
+    smmlvCop: smmlv,
     ingresoMensualCop: ingreso,
     costosImputadosCop: costos,
     baseCotizacionCop,
@@ -269,9 +356,10 @@ export function aporteIndependiente(
     topeAplicado: base40 > tope,
     saludCop,
     pensionCop,
-    fondoSolidaridadCop: aplicaFsp ? null : 0,
-    totalMensualCop: saludCop + pensionCop,
-    totalIncompleto: aplicaFsp,
+    fondoSolidaridadCop,
+    totalMensualCop:
+      saludCop === null ? null : saludCop + pensionCop + (fondoSolidaridadCop ?? 0),
+    totalIncompleto: saludCop === null || fondoSolidaridadCop === null,
     notas,
   };
 }

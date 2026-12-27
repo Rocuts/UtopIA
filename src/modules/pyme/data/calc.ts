@@ -1,19 +1,21 @@
 /**
  * Lógica de cálculo de nómina y liquidación — Contabilidad Pyme.
- * Funciones puras sobre NORMATIVA_2026. Sin estado, sin efectos.
+ * Funciones puras sobre `normativaVigente(fecha)`. Sin estado, sin efectos.
+ * Todas reciben la fecha del hecho; por defecto, hoy en America/Bogota.
  *
  * ⚠ MÓDULO NO MONTADO (contab-nomina-22, auditoría 2026-09-24). Ninguna ruta ni
  * componente de producción importa `src/modules/pyme`: el cálculo de nómina
  * en producción es `src/lib/payroll` (/api/pyme/empleados). Este módulo NO es
  * referencia normativa. Antes de montarlo hay que corregir, con fuente:
  *   (a) `liquidacion` calcula prima y cesantías sobre TODA la antigüedad y
- *       vacaciones como si no se hubiera tomado ninguna: debe liquidar sólo los
- *       días pendientes de cada concepto (semestre de prima, año de cesantías
- *       no consignado, vacaciones causadas y no disfrutadas).
+ *       vacaciones como si no se hubiera tomado ninguna. Para una liquidación
+ *       real use `liquidacionContrato`, que liquida por fechas sólo lo
+ *       pendiente de cada concepto.
  *   (b) `incapacidadComun` paga 66,67 % sin piso de SMMLV diario y sin el
  *       tramo del 50 % desde el día 91.
  *   (c) el IBC excluye horas extra y recargos (factores salariales).
- *   (d) `pilaEmpleado` no descuenta el Fondo de Solidaridad Pensional.
+ *   (d) el Fondo de Solidaridad Pensional es N/D desde el 1-abr-2027 (reforma
+ *       pensional) para bases desde 4 SMMLV: el neto queda incompleto.
  * La prueba `__tests__/modulo-no-montado.test.ts` falla si alguien lo importa
  * fuera del módulo, para que esa corrección no se salte.
  *
@@ -24,44 +26,43 @@
  * Ley 2101/2021) se resuelven POR FECHA: una liquidación retroactiva debe usar
  * la franja vigente el día en que se causó el hecho, no la de hoy.
  *
- * Verificación normativa: 7 de agosto de 2026.
+ * Verificación normativa: 27 de diciembre de 2026.
  */
 import {
-  NORMATIVA_2026 as N,
+  NORMATIVA_2026,
   JORNADA_GRADUALIDAD,
   RECARGO_DOMINICAL_GRADUALIDAD,
   EXONERACION_114_1,
+  TASA_INTERESES_CESANTIAS,
+  franjaVigente,
+  normativaVigente,
+  provisionMensual,
 } from './normativa2026';
+import { valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
+import {
+  NOTA_VERIFICACION_LEY_2646,
+  TOPE_AUXILIO_SMMLV,
+  TOPE_IBC_SMMLV,
+  anioDe,
+  aportesExonerables,
+  auxilioTransporteEn,
+  fechaISO,
+  smmlvEn,
+  tarifaFondoSolidaridad,
+  tarifaSaludTrabajador,
+  type FechaLike,
+} from '@/lib/payroll/normativa-laboral';
 
-/**
- * 10 SMMLV — umbral de la exoneración del Art. 114-1 E.T.
- * Cubre CONJUNTAMENTE salud a cargo del empleador (8,5 %), SENA (2 %) e ICBF (3 %).
- */
-export const DIEZ_SMMLV = N.SMMLV * EXONERACION_114_1.umbralSMMLV;
+export type { FechaLike } from '@/lib/payroll/normativa-laboral';
+export { TASA_INTERESES_CESANTIAS } from './normativa2026';
+
+/** Recargos del Art. 168 CST: no dependen del año. */
+const RECARGOS_168 = NORMATIVA_2026.RECARGOS;
+
+/** 10 SMMLV de 2026 — umbral del Art. 114-1 E.T. hasta el 31-dic-2026. */
+export const DIEZ_SMMLV = NORMATIVA_2026.SMMLV * EXONERACION_114_1.umbralSMMLV;
 
 /* ─────────────────────── Resolución por fecha ─────────────────────── */
-
-export type FechaLike = Date | string;
-
-/** `YYYY-MM-DD` en hora local (evita el corrimiento de `toISOString()` en UTC-5). */
-function aISO(fecha: FechaLike = new Date()): string {
-  if (typeof fecha === 'string') return fecha.slice(0, 10);
-  const y = fecha.getFullYear();
-  const m = String(fecha.getMonth() + 1).padStart(2, '0');
-  const d = String(fecha.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-/** Última franja de la tabla cuyo `desde` ya se cumplió en `fecha`. */
-function franjaVigente<T extends { readonly desde: string }>(
-  tabla: readonly T[],
-  fecha?: FechaLike,
-): T {
-  const iso = aISO(fecha);
-  let elegida = tabla[0];
-  for (const f of tabla) if (f.desde <= iso) elegida = f;
-  return elegida;
-}
 
 /**
  * Recargo por trabajo en domingo o festivo vigente en `fecha`.
@@ -87,8 +88,8 @@ export function divisorHorasMes(fecha?: FechaLike): number {
 }
 
 /** Valor de la hora ordinaria = salario mensual ÷ divisor de la jornada vigente. */
-export function horaOrdinaria(salario: number = N.SMMLV, fecha?: FechaLike): number {
-  return salario / divisorHorasMes(fecha);
+export function horaOrdinaria(salario?: number, fecha?: FechaLike): number {
+  return (salario ?? smmlvEn(fecha)) / divisorHorasMes(fecha);
 }
 
 /* ───────────────────────── Formato peso/tasa ───────────────────────── */
@@ -117,12 +118,18 @@ export function formatRate(frac: number): string {
 
 /* ───────────────────────────── IBC ───────────────────────────── */
 
+/** IBC del mes completo: salario con piso de 1 SMMLV y tope de 25 SMMLV del año. */
+function ibcMes(salario: number, fecha?: FechaLike): number {
+  const smmlv = smmlvEn(fecha);
+  return Math.min(Math.max(smmlv, salario), TOPE_IBC_SMMLV * smmlv);
+}
+
 /**
- * IBC = max(SMMLV, salario) × (díasCotizados / 30).
+ * IBC = salario (entre 1 y 25 SMMLV del año) × (díasCotizados / 30).
  * El auxilio de transporte NO entra en el IBC.
  */
-export function ibc(salario: number, diasCotizados = 30): number {
-  return Math.max(N.SMMLV, salario) * (diasCotizados / 30);
+export function ibc(salario: number, diasCotizados = 30, fecha?: FechaLike): number {
+  return ibcMes(salario, fecha) * (diasCotizados / 30);
 }
 
 /* ──────────────────────────── PILA ──────────────────────────── */
@@ -141,6 +148,11 @@ export interface PilaEmpleadorDesglose {
    * empleador (8,5 %), SENA (2 %) ni ICBF (3 %).
    */
   exentoParafiscal: boolean;
+  /**
+   * true → desde 2027 el trabajador supera 3 SMMLV: salud 15 %, ICBF 5 % y
+   * SENA 3 % SÓLO sobre el exceso (Ley 2646 de 2026).
+   */
+  exoneracionParcial: boolean;
 }
 
 export interface PilaEmpleadorOpciones {
@@ -153,6 +165,8 @@ export interface PilaEmpleadorOpciones {
   exoneradoArt114_1?: boolean;
   /** Tarifa ARL. Por defecto el valor inicial de la clase I (0,522 %). */
   tarifaArl?: number;
+  /** Fecha del periodo cotizado. Por defecto, hoy. */
+  fecha?: FechaLike;
 }
 
 /**
@@ -161,51 +175,93 @@ export interface PilaEmpleadorOpciones {
  * Sin exoneración: IBC × (salud 8,5 % + pensión 12 % + ARL 0,522 % + CCF 4 %
  *   + SENA 2 % + ICBF 3 %) = 30,022 % ⇒ $525.657 al SMMLV (30 días).
  * Con exoneración del Art. 114-1 E.T. (trabajador que devenga MENOS de 10
- *   SMMLV): quedan pensión 12 % + ARL 0,522 % + CCF 4 % = 16,522 % ⇒ $289.285.
+ *   SMMLV; desde 2027, HASTA 3 SMMLV): quedan pensión 12 % + ARL 0,522 % + CCF 4 % = 16,522 % ⇒ $289.285.
  *
  * La exoneración es CONJUNTA (salud del empleador + SENA + ICBF): no existe el
  * caso de exonerar parafiscales y seguir cobrando el 8,5 % de salud.
  * Pensión, ARL y caja de compensación (Ley 21/1982) NUNCA se exoneran.
  *
- * ASUNCIÓN: en el límite exacto de 10 SMMLV los aportes SÍ se pagan (la norma
- * exonera a quien devengue "menos de" 10 SMMLV).
+ * En el límite exacto de 10 SMMLV (2026) los aportes SÍ se pagan; en el límite
+ * exacto de 3 SMMLV (2027) no: el texto exonera a quien devengue "hasta" 3.
  */
 export function pilaEmpleador(
   salario: number,
   diasCotizados = 30,
   opciones: PilaEmpleadorOpciones = {},
 ): PilaEmpleadorDesglose {
-  const { exoneradoArt114_1 = true, tarifaArl = N.PILA.arlClaseI.empleador } = opciones;
-  const base = ibc(salario, diasCotizados);
-  const p = N.PILA;
+  const { exoneradoArt114_1 = true, fecha } = opciones;
+  const { PILA: p } = normativaVigente(fecha);
+  const proporcion = diasCotizados / 30;
+  const base = ibc(salario, diasCotizados, fecha);
+  // Los parafiscales se liquidan sobre la nómina, sin el tope de 25 SMMLV.
+  const baseParafiscal = Math.max(smmlvEn(fecha), salario) * proporcion;
 
-  const exentoParafiscal = exoneradoArt114_1 && salario < DIEZ_SMMLV;
-
-  const salud = exentoParafiscal ? 0 : base * p.salud.empleador;
-  const sena = exentoParafiscal ? 0 : base * p.sena.empleador;
-  const icbf = exentoParafiscal ? 0 : base * p.icbf.empleador;
+  const { modalidad, salud, sena, icbf } = aportesExonerables({
+    devengadoMes: salario,
+    baseSalud: base,
+    baseParafiscal,
+    beneficiario: exoneradoArt114_1,
+    proporcion,
+    fecha,
+  });
 
   const pension = base * p.pension.empleador;
-  const arl = base * tarifaArl;
-  const ccf = base * p.ccf.empleador;
+  const arl = base * (opciones.tarifaArl ?? p.arlClaseI.empleador);
+  const ccf = baseParafiscal * p.ccf.empleador;
 
-  const total = salud + pension + arl + ccf + sena + icbf;
-  return { ibc: base, salud, pension, arl, ccf, sena, icbf, total, exentoParafiscal };
+  return {
+    ibc: base,
+    salud,
+    pension,
+    arl,
+    ccf,
+    sena,
+    icbf,
+    total: salud + pension + arl + ccf + sena + icbf,
+    exentoParafiscal: modalidad === 'exonerado',
+    exoneracionParcial: modalidad === 'parcial',
+  };
 }
 
 export interface PilaEmpleadoDesglose {
   ibc: number;
   salud: number;
+  /** Tarifa de salud aplicada: 4 %; desde 2027, 4 % a 6,5 % según el IBC. */
+  tarifaSalud: number;
   pension: number;
+  /** Fondo de Solidaridad Pensional; null = N/D (no incluido en el total). */
+  fsp: number | null;
   total: number;
+  /** Motivo por el que el total está incompleto, o null. */
+  motivoIncompleto: string | null;
 }
 
-/** PILA empleado = IBC × (salud 4% + pensión 4%) = IBC × 8%. Al SMMLV ⇒ $140.072. */
-export function pilaEmpleado(salario: number, diasCotizados = 30): PilaEmpleadoDesglose {
-  const base = ibc(salario, diasCotizados);
-  const salud = base * N.PILA.salud.empleado;
-  const pension = base * N.PILA.pension.empleado;
-  return { ibc: base, salud, pension, total: salud + pension };
+/**
+ * Aportes a cargo del empleado: salud + pensión 4 % + Fondo de Solidaridad
+ * Pensional desde 4 SMMLV. Al SMMLV son el 8 % del IBC. El tramo se decide con
+ * el salario del mes completo, no con el prorrateado por días.
+ */
+export function pilaEmpleado(
+  salario: number,
+  diasCotizados = 30,
+  fecha?: FechaLike,
+): PilaEmpleadoDesglose {
+  const mes = ibcMes(salario, fecha);
+  const base = ibc(salario, diasCotizados, fecha);
+  const tarifaSalud = tarifaSaludTrabajador(mes, fecha);
+  const { tarifa: tarifaFsp, motivo } = tarifaFondoSolidaridad(mes, fecha);
+  const salud = base * tarifaSalud;
+  const pension = base * normativaVigente(fecha).PILA.pension.empleado;
+  const fsp = tarifaFsp === null ? null : base * tarifaFsp;
+  return {
+    ibc: base,
+    salud,
+    tarifaSalud,
+    pension,
+    fsp,
+    total: salud + pension + (fsp ?? 0),
+    motivoIncompleto: motivo,
+  };
 }
 
 /* ─────────────────────────── Recargos ─────────────────────────── */
@@ -235,7 +291,7 @@ export interface RecargosVigentes {
  */
 export function recargosVigentes(fecha?: FechaLike): RecargosVigentes {
   const dominicalDiurno = recargoDominicalVigente(fecha);
-  const { heDiurna, heNocturna, recargoNocturno } = N.RECARGOS;
+  const { heDiurna, heNocturna, recargoNocturno } = RECARGOS_168;
   return {
     heDiurna,
     heNocturna,
@@ -264,7 +320,7 @@ export interface RecargoHoraTarifas {
  * dominical nocturna $18.761, extra diurna dominical $17.927,
  * extra nocturna dominical $22.096.
  */
-export function recargosHora(fecha?: FechaLike, salario: number = N.SMMLV): RecargoHoraTarifas {
+export function recargosHora(fecha?: FechaLike, salario?: number): RecargoHoraTarifas {
   const hora = horaOrdinaria(salario, fecha);
   const r = recargosVigentes(fecha);
   return {
@@ -278,20 +334,17 @@ export function recargosHora(fecha?: FechaLike, salario: number = N.SMMLV): Reca
   };
 }
 
-/** Tarifas al SMMLV vigentes hoy (las que muestra la pantalla «Cifras 2026»). */
-export const RECARGO_HORA: RecargoHoraTarifas = recargosHora();
-
 /** Hora extra diurna = horaOrdinaria × 1.25 (valor pagado por hora). */
-export function horaExtraDiurna(fecha?: FechaLike, salario: number = N.SMMLV): number {
-  return horaOrdinaria(salario, fecha) * (1 + N.RECARGOS.heDiurna);
+export function horaExtraDiurna(fecha?: FechaLike, salario?: number): number {
+  return horaOrdinaria(salario, fecha) * (1 + RECARGOS_168.heDiurna);
 }
 /** Hora extra nocturna = horaOrdinaria × 1.75. */
-export function horaExtraNocturna(fecha?: FechaLike, salario: number = N.SMMLV): number {
-  return horaOrdinaria(salario, fecha) * (1 + N.RECARGOS.heNocturna);
+export function horaExtraNocturna(fecha?: FechaLike, salario?: number): number {
+  return horaOrdinaria(salario, fecha) * (1 + RECARGOS_168.heNocturna);
 }
 /** Recargo nocturno = horaOrdinaria × 0.35 (sobre la hora, NO es hora extra). */
-export function recargoNocturno(fecha?: FechaLike, salario: number = N.SMMLV): number {
-  return horaOrdinaria(salario, fecha) * N.RECARGOS.recargoNocturno;
+export function recargoNocturno(fecha?: FechaLike, salario?: number): number {
+  return horaOrdinaria(salario, fecha) * RECARGOS_168.recargoNocturno;
 }
 
 /**
@@ -331,9 +384,9 @@ export function incapacidadComun(salario: number, dias: number): IncapacidadComu
 
 /* ─────────────────── Auxilio de transporte y provisiones ─────────────────── */
 
-/** Auxilio de transporte: aplica si el salario ≤ 2 SMMLV; si no, $0. */
-export function auxTransporteAplicable(salario: number): number {
-  return salario <= N.LIM_AUX_TRANSPORTE ? N.AUX_TRANSPORTE : 0;
+/** Auxilio de transporte del año: aplica si el salario ≤ 2 SMMLV; si no, $0. */
+export function auxTransporteAplicable(salario: number, fecha?: FechaLike): number {
+  return salario <= TOPE_AUXILIO_SMMLV * smmlvEn(fecha) ? auxilioTransporteEn(fecha) : 0;
 }
 
 export interface ProvisionesDesglose {
@@ -343,9 +396,6 @@ export interface ProvisionesDesglose {
   vacaciones: number;
   total: number;
 }
-
-/** Tasa anual de intereses a las cesantías — Ley 52/1975 art. 1. */
-export const TASA_INTERESES_CESANTIAS = 0.12;
 
 /**
  * Provisión mensual de prestaciones (lo que el patrón debe ir guardando).
@@ -362,12 +412,7 @@ export const TASA_INTERESES_CESANTIAS = 0.12;
  * adicional igual a los intereses debidos, por una sola vez).
  */
 export function provisionesMensuales(salario: number, auxTransporte: number): ProvisionesDesglose {
-  const base = salario + auxTransporte;
-  const prima = Math.round(base / 12);
-  const cesantias = Math.round(base / 12);
-  const intereses = Math.round((base / 12) * TASA_INTERESES_CESANTIAS);
-  const vacaciones = Math.round(salario / 24);
-  return { prima, cesantias, intereses, vacaciones, total: prima + cesantias + intereses + vacaciones };
+  return provisionMensual(salario, auxTransporte);
 }
 
 /* ──────────────────── Neto y costo real ──────────────────── */
@@ -378,8 +423,9 @@ export function netoEmpleado(
   salario: number,
   diasCotizados = 30,
   otrosDescuentos = 0,
+  fecha?: FechaLike,
 ): number {
-  return totalDevengado - pilaEmpleado(salario, diasCotizados).total - otrosDescuentos;
+  return totalDevengado - pilaEmpleado(salario, diasCotizados, fecha).total - otrosDescuentos;
 }
 
 /** Costo real empleado = totalDevengado + PILA empleador (+ provisiones, para dashboard). */
@@ -388,8 +434,9 @@ export function costoRealEmpleado(
   salario: number,
   diasCotizados = 30,
   provisiones = 0,
+  fecha?: FechaLike,
 ): number {
-  return totalDevengado + pilaEmpleador(salario, diasCotizados).total + provisiones;
+  return totalDevengado + pilaEmpleador(salario, diasCotizados, { fecha }).total + provisiones;
 }
 
 /* ─────────────────────── Nómina del mes ─────────────────────── */
@@ -400,7 +447,7 @@ export interface LiquidarMesInput {
   horasExtraDiurnas: number;
   domingosTrabajados: number;
   otrosDescuentos: number;
-  /** Fecha del hecho: define jornada y recargo dominical vigentes. */
+  /** Fecha del periodo: define SMMLV, auxilio, aportes, jornada y dominical. */
   fecha?: FechaLike;
 }
 
@@ -414,6 +461,8 @@ export interface LiquidarMesResultado {
   pilaEmpleador: PilaEmpleadorDesglose;
   neto: number;
   costoReal: number;
+  /** Advertencias del periodo (componentes N/D, normas por verificar). */
+  notas: string[];
 }
 
 /**
@@ -424,23 +473,29 @@ export interface LiquidarMesResultado {
  */
 export function liquidarMes(input: LiquidarMesInput): LiquidarMesResultado {
   const { salario, diasTrabajados, horasExtraDiurnas, domingosTrabajados, otrosDescuentos, fecha } = input;
-  const aux = auxTransporteAplicable(salario);
+  const aux = auxTransporteAplicable(salario, fecha);
   const sueldoProrrateado = salario * (diasTrabajados / 30);
   const auxProrrateado = aux * (diasTrabajados / 30);
   const extras = horaExtraDiurna(fecha, salario) * horasExtraDiurnas;
   const dominicales = dominicalDiurnoDia(salario, fecha) * domingosTrabajados;
   const devengado = sueldoProrrateado + auxProrrateado + extras + dominicales;
+  const empleado = pilaEmpleado(salario, diasTrabajados, fecha);
+  const empleador = pilaEmpleador(salario, diasTrabajados, { fecha });
+  const notas: string[] = [];
+  if (empleado.motivoIncompleto) notas.push(`${empleado.motivoIncompleto} El neto no lo descuenta.`);
+  if (empleador.exoneracionParcial) notas.push(NOTA_VERIFICACION_LEY_2646);
   return {
     sueldoProrrateado,
     auxProrrateado,
     extras,
     dominicales,
     devengado,
-    pilaEmpleado: pilaEmpleado(salario, diasTrabajados),
-    pilaEmpleador: pilaEmpleador(salario, diasTrabajados),
-    neto: netoEmpleado(devengado, salario, diasTrabajados, otrosDescuentos),
+    pilaEmpleado: empleado,
+    pilaEmpleador: empleador,
+    neto: netoEmpleado(devengado, salario, diasTrabajados, otrosDescuentos, fecha),
     // Costo del mes = devengado + PILA patrón; sin provisiones (caja del mes).
-    costoReal: costoRealEmpleado(devengado, salario, diasTrabajados, 0),
+    costoReal: costoRealEmpleado(devengado, salario, diasTrabajados, 0, fecha),
+    notas,
   };
 }
 
@@ -466,6 +521,8 @@ export interface LiquidacionInput {
    * superan el 12 % del saldo en un mismo período (Ley 52/1975 art. 1).
    */
   diasIntereses?: number;
+  /** Fecha del retiro: fija el SMMLV del tramo de 10 SMMLV del Art. 64 CST. */
+  fecha?: FechaLike;
 }
 
 export interface LiquidacionResultado {
@@ -480,7 +537,18 @@ export interface LiquidacionResultado {
 }
 
 /**
- * Liquidación definitiva.
+ * Indemnización por despido sin justa causa, contrato a término indefinido
+ * (Art. 64 CST, mod. Ley 789/2002 art. 28), con el último salario y el SMMLV
+ * del año del retiro.
+ */
+function indemnizacionIndefinido(salario: number, diasTotales: number, fecha?: FechaLike): number {
+  const bajo = salario < 10 * smmlvEn(fecha);
+  const dias = (bajo ? 30 : 20) + (bajo ? 20 : 15) * (Math.max(0, diasTotales - 360) / 360);
+  return (salario / 30) * dias;
+}
+
+/**
+ * Liquidación por antigüedad total (ver defecto (a) de la cabecera).
  *   Cesantías          = (salario+aux) × díasTotales / 360      · Art. 249 CST · Ley 50/1990
  *   Intereses cesantías= cesantíasPendientes × 12 % × días/360  · Ley 52/1975 art. 1
  *   Prima proporcional = (salario+aux) × díasTotales / 360      · Art. 306 CST mod. Ley 1788/2016
@@ -504,7 +572,6 @@ export interface LiquidacionResultado {
 export function liquidacion(input: LiquidacionInput): LiquidacionResultado {
   const { salario, auxTransporte, diasTotales, causa } = input;
   const base = salario + auxTransporte;
-  const diario = salario / 30;
 
   const cesantias = (base * diasTotales) / 360;
   const baseIntereses = input.cesantiasPendientes ?? cesantias;
@@ -514,19 +581,9 @@ export function liquidacion(input: LiquidacionInput): LiquidacionResultado {
   const vacaciones = (salario * diasTotales) / 720;
 
   const tieneIndemnizacion = causa === 'despido_sin_justa_causa';
-  let indemnizacion = 0;
-  if (tieneIndemnizacion) {
-    // Art. 64 CST: el tramo depende de si el salario llega a 10 SMMLV.
-    const diasPrimerAnio = salario < DIEZ_SMMLV ? 30 : 20;
-    const diasPorAnioAdicional = salario < DIEZ_SMMLV ? 20 : 15;
-    if (diasTotales <= 360) {
-      indemnizacion = diario * diasPrimerAnio;
-    } else {
-      const aniosAdicionalesDias = diasTotales - 360;
-      indemnizacion =
-        diario * (diasPrimerAnio + diasPorAnioAdicional * (aniosAdicionalesDias / 360));
-    }
-  }
+  const indemnizacion = tieneIndemnizacion
+    ? indemnizacionIndefinido(salario, diasTotales, input.fecha)
+    : 0;
 
   const total = cesantias + interesesCesantias + primaProporcional + vacaciones + indemnizacion;
   return {
@@ -538,4 +595,262 @@ export function liquidacion(input: LiquidacionInput): LiquidacionResultado {
     total,
     tieneIndemnizacion,
   };
+}
+
+/* ─────────────── Liquidación de contrato por fechas ─────────────── */
+
+/**
+ * Días en año comercial de 360 (meses de 30), con ambos extremos incluidos.
+ * El último día de febrero cuenta como día 30.
+ */
+export function dias360(desde: string, hasta: string): number {
+  const partes = (iso: string) => {
+    const [y, m, d] = fechaISO(iso).split('-').map(Number);
+    const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return { y, m, d, fin: d === ultimo };
+  };
+  const a = partes(desde);
+  const b = partes(hasta);
+  const dA = Math.min(a.d, 30);
+  const dB = b.fin ? 30 : b.d;
+  return Math.max(0, (b.y - a.y) * 360 + (b.m - a.m) * 30 + (dB - dA) + 1);
+}
+
+/** Suma días a una fecha civil. */
+function masDias(iso: string, dias: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
+/** El mismo día, tres meses antes (Art. 253 CST). */
+function tresMesesAntes(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m - 3, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 4, Math.min(d, ultimo))).toISOString().slice(0, 10);
+}
+
+const mayor = (...fechas: string[]) => fechas.reduce((x, y) => (x > y ? x : y));
+
+export interface TramoSalario {
+  /** Primer día en que rigió este salario. */
+  desde: string;
+  salario: number;
+}
+
+export interface LiquidacionContratoInput {
+  fechaIngreso: string;
+  /** Último día trabajado. */
+  fechaRetiro: string;
+  /** Salarios mensuales por vigencia. El primero cubre desde el ingreso. */
+  salarios: TramoSalario[];
+  causa: CausaTerminacion;
+  salarioIntegral?: boolean;
+  /**
+   * Hasta cuándo se consignaron cesantías, se pagaron intereses y prima. Sin
+   * dato se supone pagado sólo lo que ya venció antes del retiro: cesantías el
+   * 14-feb, intereses el 31-ene, prima el semestre anterior.
+   */
+  cesantiasConsignadasHasta?: string;
+  interesesPagadosHasta?: string;
+  primaPagadaHasta?: string;
+  /** Días hábiles de vacaciones ya disfrutados o compensados. */
+  diasVacacionesDisfrutados?: number;
+}
+
+export type ConceptoLiquidacion =
+  | 'cesantias'
+  | 'intereses_cesantias'
+  | 'prima'
+  | 'vacaciones'
+  | 'indemnizacion';
+
+export interface LineaLiquidacion {
+  concepto: ConceptoLiquidacion;
+  desde: string;
+  hasta: string;
+  dias: number;
+  /** Año cuyos parámetros se usaron. */
+  anio: number;
+  /** Base mensual (salario + auxilio cuando aplica); null = N/D. */
+  base: number | null;
+  /** null = N/D: el año no tiene SMMLV o auxilio expedidos en el registro. */
+  valor: number | null;
+  norma: string;
+}
+
+export interface LiquidacionContratoResultado {
+  diasTotales: number;
+  lineas: LineaLiquidacion[];
+  /** null si alguna línea es N/D. */
+  total: number | null;
+  notas: string[];
+}
+
+/**
+ * Liquidación definitiva por fechas. Cada concepto usa el valor que le ordena
+ * su norma, también cuando el contrato cruza de un año a otro:
+ *
+ *   Cesantías   · Ley 50/1990 art. 99: se liquidan a 31 de diciembre de cada
+ *                 año, así que cada año calendario usa SU salario y SU auxilio.
+ *                 Base (Art. 253 CST): último salario si no varió en los tres
+ *                 últimos meses; si varió, el promedio.
+ *   Intereses   · Ley 52/1975 art. 1: 12 % anual sobre las cesantías de cada año.
+ *   Prima       · Arts. 306 y 307 CST: promedio del semestre, con el auxilio.
+ *   Vacaciones  · Art. 189 CST: TODO lo pendiente, también lo causado el año
+ *                 anterior, al último salario devengado y sin auxilio.
+ *   Indemniz.   · Art. 64 CST: último salario; tramo según 10 SMMLV del año del
+ *                 retiro. Sólo contratos a término indefinido.
+ *
+ * ASUNCIÓN: el promedio del Art. 253 se toma dentro del año que se liquida,
+ * porque el corte anual de la Ley 50/1990 ya cerró el año anterior.
+ */
+export function liquidacionContrato(input: LiquidacionContratoInput): LiquidacionContratoResultado {
+  const ingreso = fechaISO(input.fechaIngreso);
+  const retiro = fechaISO(input.fechaRetiro);
+  if (retiro < ingreso) throw new RangeError('La fecha de retiro es anterior a la de ingreso.');
+  if (input.salarios.length === 0) throw new RangeError('Falta el salario del contrato.');
+
+  const tramos = input.salarios
+    .map((t) => ({ desde: fechaISO(t.desde), salario: t.salario }))
+    .sort((a, b) => (a.desde < b.desde ? -1 : 1));
+  if (ingreso < tramos[0].desde) tramos[0].desde = ingreso;
+  const vigentes = tramos.filter((t) => t.desde <= retiro);
+  const ultimoSalario = vigentes[vigentes.length - 1].salario;
+
+  const anioRetiro = anioDe(retiro);
+  const lineas: LineaLiquidacion[] = [];
+  const notas: string[] = [];
+
+  /** Salario + auxilio mensual del periodo [a, b], dentro de un año; null = N/D. */
+  const basePeriodo = (a: string, b: string, promediar: boolean): number | null => {
+    const smmlv = valorParaLiquidar('SMMLV', anioDe(b));
+    const auxilio = valorParaLiquidar('AUXILIO_TRANSPORTE', anioDe(b));
+    if (smmlv === null || auxilio === null) return null;
+    const conAuxilio = (s: number) => s + (s <= TOPE_AUXILIO_SMMLV * smmlv ? auxilio : 0);
+    const segmentos = vigentes
+      .map((t, i) => {
+        const fin = i + 1 < vigentes.length ? masDias(vigentes[i + 1].desde, -1) : b;
+        return { desde: mayor(t.desde, a), hasta: fin > b ? b : fin, salario: t.salario };
+      })
+      .filter((x) => x.desde <= x.hasta);
+    const ultimo = segmentos[segmentos.length - 1];
+    const varioReciente = ultimo.desde > tresMesesAntes(b);
+    if (segmentos.length === 1 || (!promediar && !varioReciente)) return conAuxilio(ultimo.salario);
+    let suma = 0;
+    let dias = 0;
+    for (const x of segmentos) {
+      const d = dias360(x.desde, x.hasta);
+      suma += conAuxilio(x.salario) * d;
+      dias += d;
+    }
+    return suma / dias;
+  };
+
+  if (input.salarioIntegral === true) {
+    notas.push('El salario integral ya incluye prima, cesantías e intereses (Art. 132 CST).');
+  } else {
+    // Lo que ya venció antes del retiro se supone pagado, salvo dato expreso.
+    const cierreVencido = (vence: string) =>
+      `${retiro > `${anioRetiro}-${vence}` ? anioRetiro - 1 : anioRetiro - 2}-12-31`;
+    const inicioSemestre = `${anioRetiro}-${retiro.slice(5) <= '06-30' ? '01' : '07'}-01`;
+    const cesantiasHasta = input.cesantiasConsignadasHasta ?? cierreVencido('02-14');
+    const interesesHasta = input.interesesPagadosHasta ?? cierreVencido('01-31');
+    const primaHasta = input.primaPagadaHasta ?? masDias(inicioSemestre, -1);
+    if (!input.cesantiasConsignadasHasta && ingreso <= cesantiasHasta) {
+      notas.push(`Se supone que las cesantías ya se consignaron hasta el ${cesantiasHasta}.`);
+    }
+    if (!input.interesesPagadosHasta && ingreso <= interesesHasta) {
+      notas.push(`Se supone que los intereses de cesantías ya se pagaron hasta el ${interesesHasta}.`);
+    }
+    if (!input.primaPagadaHasta && ingreso <= primaHasta) {
+      notas.push(`Se supone que la prima ya se pagó hasta el ${primaHasta}.`);
+    }
+
+    /** Agrega la línea del periodo; `factor` convierte la base mensual en valor. */
+    const agregar = (
+      concepto: ConceptoLiquidacion,
+      desde: string,
+      hasta: string,
+      norma: string,
+      factor: (dias: number) => number,
+    ) => {
+      if (desde > hasta) return;
+      const dias = dias360(desde, hasta);
+      const base = basePeriodo(desde, hasta, concepto === 'prima');
+      const valor = base === null ? null : base * factor(dias);
+      lineas.push({ concepto, desde, hasta, dias, anio: anioDe(hasta), base, valor, norma });
+    };
+
+    for (let anio = anioDe(ingreso); anio <= anioRetiro; anio++) {
+      const inicio = mayor(ingreso, `${anio}-01-01`);
+      const fin = anio === anioRetiro ? retiro : `${anio}-12-31`;
+      agregar(
+        'cesantias', mayor(inicio, masDias(cesantiasHasta, 1)), fin,
+        'Arts. 249 y 253 CST · Ley 50/1990 art. 99', (d) => d / 360,
+      );
+      agregar(
+        'intereses_cesantias', mayor(inicio, masDias(interesesHasta, 1)), fin,
+        'Ley 52/1975 art. 1', (d) => (d / 360) * TASA_INTERESES_CESANTIAS * (d / 360),
+      );
+      for (const [ini, cierre] of [
+        [`${anio}-01-01`, `${anio}-06-30`],
+        [`${anio}-07-01`, `${anio}-12-31`],
+      ]) {
+        agregar(
+          'prima', mayor(ingreso, ini, masDias(primaHasta, 1)), cierre < retiro ? cierre : retiro,
+          'Arts. 306 y 307 CST', (d) => d / 360,
+        );
+      }
+    }
+  }
+
+  const diasTotales = dias360(ingreso, retiro);
+  const smmlvRetiro = valorParaLiquidar('SMMLV', anioRetiro);
+  const comun = { desde: ingreso, hasta: retiro, dias: diasTotales, anio: anioRetiro, base: ultimoSalario };
+  const diasDescanso = (diasTotales * 15) / 360 - Math.max(0, input.diasVacacionesDisfrutados ?? 0);
+  lineas.push({
+    ...comun,
+    concepto: 'vacaciones',
+    valor: (ultimoSalario / 30) * Math.max(0, diasDescanso),
+    norma: 'Arts. 186 y 189 CST',
+  });
+  if (input.causa === 'despido_sin_justa_causa') {
+    lineas.push({
+      ...comun,
+      concepto: 'indemnizacion',
+      valor: smmlvRetiro === null ? null : indemnizacionIndefinido(ultimoSalario, diasTotales, retiro),
+      norma: 'Art. 64 CST (término indefinido)',
+    });
+    notas.push('La indemnización supone contrato a término indefinido.');
+  }
+
+  if (smmlvRetiro !== null && ultimoSalario < smmlvRetiro) {
+    notas.push(`El último salario es inferior al mínimo de ${anioRetiro}: actualícelo antes de liquidar.`);
+  }
+  const incompleta = lineas.some((l) => l.valor === null);
+  if (incompleta) {
+    notas.push('Hay periodos N/D: su año no tiene salario mínimo o auxilio registrados.');
+  }
+  // La retención depende de topes en UVT: sin UVT expedida no se puede calcular.
+  notas.push(
+    valorParaLiquidar('UVT', anioRetiro) === null
+      ? `No incluye retención en la fuente: es N/D porque la UVT de ${anioRetiro} no se ha expedido.`
+      : 'No incluye retención en la fuente.',
+  );
+
+  return {
+    diasTotales,
+    lineas,
+    total: incompleta ? null : lineas.reduce((s, l) => s + (l.valor ?? 0), 0),
+    notas,
+  };
+}
+
+/**
+ * Pago de vacaciones DISFRUTADAS: salario ordinario del día en que empiezan
+ * (Art. 192 CST), aunque el descanso termine en el año siguiente. Sin auxilio.
+ */
+export function pagoVacaciones(salarioAlIniciar: number, diasCalendario: number): number {
+  return (salarioAlIniciar / 30) * Math.max(0, diasCalendario);
 }

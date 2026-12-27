@@ -120,3 +120,36 @@ describe('Art. 114-1 E.T. — salud/SENA/ICBF según el empleador (contab-nomina
     expect(r.skipped).toEqual([{ provisionType: 'parafiscales', reason: 'legacy_parafiscales_split' }]);
   });
 });
+
+describe('Art. 114-1 E.T. desde 2027 — Ley 2646 de 2026', () => {
+  const SMMLV_2027 = '1927746.00';
+  const correr = (devengado: string, employer: boolean, year = 2027) =>
+    calculateProvisions({
+      workspaceId: 'ws',
+      period: { id: 'p2', year, month: 1 } as never,
+      entryDate: new Date('2027-01-31T00:00:00Z'),
+      configs: [cfg('salud', '0.085000', ['510506']), cfg('caja', '0.040000', ['510506'])],
+      periodBalances: [
+        { code: '510506', costCenterId: 'cc', thirdPartyId: 'w1', totalDebit: devengado, totalCredit: '0.00' },
+      ],
+      employerExonerated114_1: employer,
+      smmlvCop: year === 2027 ? SMMLV_2027 : SMMLV,
+    });
+  const motivo = (r: ReturnType<typeof correr>) => r.skipped.map((s) => s.reason);
+
+  it('exonera hasta 3 SMMLV, incluido el límite ($5.783.238)', () => {
+    expect(motivo(correr('5783238.00', true))).toEqual(['exonerated_114_1']);
+  });
+
+  it('por encima de 3 SMMLV queda N/D con motivo: ni exonera ni usa la tasa plena', () => {
+    const r = correr('8000000.00', true);
+    expect(motivo(r)).toEqual(['ley_2646_marginal_rate_unconfirmed']);
+    expect(r.lines.map((l) => [l.provisionType, l.provisionAmountCop])).toEqual([['caja', '320000.00']]);
+    // El mismo devengado en 2026 seguía exonerado (< 10 SMMLV).
+    expect(motivo(correr('8000000.00', true, 2026))).toEqual(['exonerated_114_1']);
+  });
+
+  it('empleador no beneficiario: tasa configurada, sin cambio', () => {
+    expect(correr('8000000.00', false).lines[0].provisionAmountCop).toBe('680000.00');
+  });
+});

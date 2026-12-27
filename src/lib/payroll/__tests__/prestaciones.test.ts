@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   ARL_RATES,
   aporteIndependiente,
@@ -6,6 +6,10 @@ import {
   costoEmpleado,
 } from '@/lib/payroll/prestaciones';
 import { SMMLV_2026 } from '@/lib/tax/taxCalculator';
+
+// Sin `fecha` el cálculo usa el año en curso: estas pruebas fijan 2026.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-07T15:00:00Z') });
+afterAll(() => vi.useRealTimers());
 
 // contab-nomina-19: la exoneración 114-1 depende de la condición del EMPLEADOR
 // (declarada en el workspace). Este bloque antes llamaba costoEmpleado(SMMLV)
@@ -140,11 +144,17 @@ describe('aporteIndependiente — Ley 2277/2022 art. 89 (contab-nomina-20)', () 
     expect(a.baseSinCostos).toBe(false);
   });
 
-  it('sin costos la base se marca como cota superior; FSP N/D desde 4 SMMLV (no se inventa)', () => {
+  // Antes el FSP era N/D porque su tarifa no estaba verificada. Verificada la
+  // Ley 797/2003 (1 % de 4 a 16 SMMLV), se liquida hasta el 31-mar-2027 y vuelve
+  // a N/D desde la reforma pensional: no se inventa la tarifa nueva.
+  it('sin costos la base se marca como cota superior; FSP 1 % desde 4 SMMLV y N/D desde el 1-abr-2027', () => {
     const a = aporteIndependiente(SMMLV_2026 * 12);
     expect(a.baseSinCostos).toBe(true);
-    expect(a.fondoSolidaridadCop).toBeNull();
-    expect(a.totalIncompleto).toBe(true);
+    expect(a.fondoSolidaridadCop).toBeCloseTo(SMMLV_2026 * 4.8 * 0.01, 2);
+    expect(a.totalIncompleto).toBe(false);
+    const reforma = aporteIndependiente(SMMLV_2026 * 14, { fecha: '2027-04-01' });
+    expect(reforma.fondoSolidaridadCop).toBeNull();
+    expect(reforma.totalIncompleto).toBe(true);
     expect(aporteIndependiente(6_000_000).fondoSolidaridadCop).toBe(0);
   });
 });

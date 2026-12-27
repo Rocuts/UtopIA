@@ -12,8 +12,9 @@
  */
 import React, { useState } from 'react';
 import { PYME, rgba } from '../design/tokens';
-import { NORMATIVA_2026 as N } from '../data/normativa2026';
 import { auxTransporteAplicable, provisionesMensuales } from '../data/calc';
+import { plazosCesantias, smmlvEn } from '@/lib/payroll/normativa-laboral';
+import { SelectorPeriodo, periodoInicial } from './Periodo';
 import {
   SectionHeader,
   Card,
@@ -37,8 +38,18 @@ interface ItemPrestacion {
 }
 
 export function Prestaciones({ go }: ScreenProps) {
-  const [salario, setSalario] = useState<number>(N.SMMLV);
-  const aux = auxTransporteAplicable(salario);
+  const [fecha, setFecha] = useState<string>(periodoInicial);
+  // Sin sueldo escrito, el mínimo del año del periodo.
+  const [salarioEscrito, setSalario] = useState<number | null>(null);
+  const salario = salarioEscrito ?? smmlvEn(fecha);
+  const aux = auxTransporteAplicable(salario, fecha);
+  const anio = Number(fecha.slice(0, 4));
+  const plazos = plazosCesantias(anio);
+  const dia = (iso: string) => `${Number(iso.slice(8))} de ${iso.slice(5, 7) === '01' ? 'enero' : 'febrero'}`;
+  const plazo = (p: { limite: string; recomendado: string }) =>
+    p.limite === p.recomendado
+      ? dia(p.limite)
+      : `${dia(p.limite)} (no es día hábil: hágalo el ${dia(p.recomendado)})`;
   const prov = provisionesMensuales(salario, aux);
 
   const items: ItemPrestacion[] = [
@@ -83,6 +94,9 @@ export function Prestaciones({ go }: ScreenProps) {
 
       {/* ¿Sobre qué sueldo? — salario editable */}
       <Card>
+        <div style={{ marginBottom: 12 }}>
+          <SelectorPeriodo fecha={fecha} onChange={setFecha} />
+        </div>
         <FieldLabel>¿Sobre qué sueldo?</FieldLabel>
         <NumberInput value={salario} onChange={setSalario} min={0} step={50_000} />
         <div style={{ marginTop: 6 }}>
@@ -169,8 +183,9 @@ export function Prestaciones({ go }: ScreenProps) {
       </Card>
 
       <AIBubble title="¿Cuándo se paga cada cosa?" onAsk={() => go('fechas')}>
-        prima en junio y diciembre, cesantías antes del 14 de febrero al fondo... pregúntale a la
-        IA por las fechas exactas.
+        La prima, a más tardar el 30 de junio y el 20 de diciembre. De lo causado en {anio}, los
+        intereses de cesantías se pagan hasta el {plazo(plazos.intereses)} de {anio + 1} y las
+        cesantías se consignan hasta el {plazo(plazos.consignacion)}.
       </AIBubble>
     </Stack>
   );
