@@ -45,3 +45,16 @@ export function createSafeSse(
     },
   };
 }
+
+/**
+ * Señal que se dispara cuando el cliente deja de recibir la respuesta. Llega
+ * por la petición o por la cancelación del stream, según el entorno: `cancel`
+ * va en la `ReadableStream`.
+ */
+export function clientDisconnect(req: Request): { signal: AbortSignal; cancel: () => void } {
+  const controller = new AbortController();
+  return {
+    signal: AbortSignal.any([req.signal, controller.signal]),
+    cancel: () => controller.abort(),
+  };
+}

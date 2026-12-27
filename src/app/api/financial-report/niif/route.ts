@@ -21,7 +21,7 @@ import {
   revivePreprocessedBalance,
   toJsonSafe,
 } from '@/lib/preprocessing/json-safe';
-import { createSafeSse } from '@/lib/api/sse-safe';
+import { clientDisconnect, createSafeSse } from '@/lib/api/sse-safe';
 import type { FinancialProgressEvent } from '@/lib/agents/financial/types';
 import type {
   AdjustmentLedger,
@@ -237,6 +237,7 @@ export async function POST(req: Request) {
       // el contexto AQUÍ alcanza para que el pipeline entero corra dentro de él.
       return runWithTelemetryContext(telemetryCtx, () =>
         handleStreaming({
+          req,
           rawData,
           company,
           language,
@@ -255,7 +256,7 @@ export async function POST(req: Request) {
     const phase = await runWithTelemetryContext(telemetryCtx, () =>
       runNiifPhase(
         { rawData, company, language, instructions },
-        { preprocessed, provisional, adjustmentLedger, workspaceId, excludedFactIds },
+        { preprocessed, provisional, adjustmentLedger, workspaceId, excludedFactIds, signal: req.signal },
       ),
     );
 
@@ -345,6 +346,7 @@ interface SerializableNiifContext {
 // ---------------------------------------------------------------------------
 
 function handleStreaming(args: {
+  req: Request;
   rawData: string;
   company: Parameters<typeof runNiifPhase>[0]['company'];
   language: 'es' | 'en';
@@ -368,7 +370,9 @@ function handleStreaming(args: {
     excludedFactIds,
     startedAt,
   } = args;
+  const client = clientDisconnect(args.req);
   const readableStream = new ReadableStream({
+    cancel: client.cancel,
     async start(controller) {
       const sse = createSafeSse(controller);
       const send = sse.send;
@@ -377,6 +381,7 @@ function handleStreaming(args: {
         const phase = await runNiifPhase(
           { rawData, company, language, instructions },
           {
+            signal: client.signal,
             onProgress: (event: FinancialProgressEvent) => {
               if (event.type === 'warning') {
                 send('warning', { warnings: event.warnings });
@@ -418,6 +423,8 @@ function handleStreaming(args: {
           metadata: { language, mode: 'stream' },
         });
       } catch (error) {
+        // Sin cliente no hay a quién avisar, y no es un fallo de la fase.
+        if (client.signal.aborted) return;
         if (error instanceof BalanceValidationError) {
           const intro =
             language === 'en'

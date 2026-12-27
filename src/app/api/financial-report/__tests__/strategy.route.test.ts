@@ -182,6 +182,25 @@ describe('POST /api/financial-report/strategy', () => {
     expect(resBody.error).toMatch(/invalid request format/i);
   });
 
+  // ── Cliente desconectado — la fase recibe la cancelación ────────────────
+
+  it.each(['stream', 'petición'])('la desconexión por %s cancela la fase', async (via) => {
+    let signal: AbortSignal | undefined;
+    mockRunStrategyPhase.mockImplementationOnce((_input: unknown, options: { signal: AbortSignal }) => {
+      signal = options.signal;
+      return new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason)));
+    });
+    const gone = new AbortController();
+    const res = await POST(new Request(makeStreamingRequest(validBody()), { signal: gone.signal }));
+    expect(signal?.aborted).toBe(false);
+
+    if (via === 'stream') await res.body!.cancel();
+    else gone.abort();
+
+    expect(signal?.aborted).toBe(true);
+    if (via === 'petición') expect(await res.text()).toBe('');
+  });
+
   // ── 3. runStrategyPhase lanza — SSE emite error sin crash ───────────────
 
   it('emits SSE error event when runStrategyPhase throws', async () => {

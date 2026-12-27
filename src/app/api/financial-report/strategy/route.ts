@@ -7,7 +7,7 @@ import type {
 } from '@/lib/agents/financial/types';
 import type { PreprocessedBalance } from '@/lib/preprocessing/trial-balance';
 import { resolveClientPreprocessed } from '@/lib/reports/client-preprocessed';
-import { createSafeSse } from '@/lib/api/sse-safe';
+import { clientDisconnect, createSafeSse } from '@/lib/api/sse-safe';
 import { toFriendlyError } from '@/lib/agents/utils/gateway-errors';
 import { requireAuthSession } from '@/lib/auth/require-session';
 import { getCurrentWorkspaceId } from '@/lib/db/workspace';
@@ -114,6 +114,7 @@ export async function POST(req: Request) {
     if (stream) {
       return runWithTelemetryContext(telemetryCtx, () =>
         handleStreaming({
+          req,
           niifResult: typedNiif,
           bindingTotals,
           preprocessed: typedPp,
@@ -134,7 +135,7 @@ export async function POST(req: Request) {
         language,
         instructions,
         elite: hechosEmpresa ? { hechosEmpresa } : undefined,
-      }),
+      }, { signal: req.signal }),
     );
 
     return NextResponse.json({ strategy });
@@ -151,6 +152,7 @@ export async function POST(req: Request) {
 }
 
 function handleStreaming(args: {
+  req: Request;
   niifResult: NiifAnalysisResult;
   bindingTotals: string;
   preprocessed: PreprocessedBalance | undefined;
@@ -162,7 +164,9 @@ function handleStreaming(args: {
   const { niifResult, bindingTotals, preprocessed, company, language, instructions, hechosEmpresa } =
     args;
 
+  const client = clientDisconnect(args.req);
   const readableStream = new ReadableStream({
+    cancel: client.cancel,
     async start(controller) {
       const sse = createSafeSse(controller);
       const send = sse.send;
@@ -179,6 +183,7 @@ function handleStreaming(args: {
             elite: hechosEmpresa ? { hechosEmpresa } : undefined,
           },
           {
+            signal: client.signal,
             onProgress: (event: FinancialProgressEvent) => {
               if (event.type === 'warning') {
                 send('warning', { warnings: event.warnings });
@@ -192,6 +197,8 @@ function handleStreaming(args: {
         send('strategy_phase', { strategy });
         send('done', { stage: 'strategy' });
       } catch (error) {
+        // Sin cliente no hay a quién avisar, y no es un fallo de la fase.
+        if (client.signal.aborted) return;
         console.error(
           '[financial-report/strategy] Pipeline error:',
           error instanceof Error ? error.message : error,

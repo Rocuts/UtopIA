@@ -41,6 +41,11 @@ export const config: VercelConfig = {
     // chains of generateText calls).
     'src/app/api/financial-report/route.ts': { maxDuration: 300 },
     'src/app/api/financial-report/export/route.ts': { maxDuration: 300 },
+    // Con `supportsCancellation` la fase se detiene si el cliente se desconecta:
+    // su resultado sólo viaja en la respuesta. `maxDuration` igual al de la ruta.
+    'src/app/api/financial-report/niif/route.ts': { maxDuration: 800, supportsCancellation: true },
+    'src/app/api/financial-report/strategy/route.ts': { maxDuration: 800, supportsCancellation: true },
+    'src/app/api/financial-report/governance/route.ts': { maxDuration: 800, supportsCancellation: true },
     'src/app/api/financial-audit/route.ts': { maxDuration: 300 },
     'src/app/api/tax-planning/route.ts': { maxDuration: 300 },
     'src/app/api/transfer-pricing/route.ts': { maxDuration: 300 },

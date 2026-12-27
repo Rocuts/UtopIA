@@ -122,6 +122,12 @@ import { getMacroSnapshotForPrompts } from '@/lib/macro/prompt-snapshot';
 export interface OrchestrateFinancialOptions {
   onProgress?: (event: FinancialProgressEvent) => void;
   /**
+   * Cancela la generación de las fases NIIF, Estrategia y Gobierno (cliente
+   * desconectado). Su resultado sólo viaja en la respuesta: sin quien la reciba,
+   * seguir sólo gasta.
+   */
+  signal?: AbortSignal;
+  /**
    * Override del usuario: cuando `active === true`, la validacion post-render
    * NO lanza si falla — el reporte se devuelve con un watermark BORRADOR y se
    * emite un `event: warning` con la lista de errores. Lo activa el repair
@@ -2288,7 +2294,7 @@ export async function runNiifPhase(
     context.ppForAgents,
     onProgress,
     { ...context.eliteForNiif, hechosEmpresa },
-    undefined,
+    options.signal,
     context.reportMode,
   );
 
@@ -2674,13 +2680,19 @@ function resolvePhaseReportMode(
  */
 const STRATEGY_MACRO_TIMEOUT_MS = 5_000;
 
+/** Techo de una fase, o la cancelación del cliente si llega antes. */
+function withPhaseTimeout(signal: AbortSignal | undefined): AbortSignal {
+  const timeout = AbortSignal.timeout(720_000);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
 /**
  * Stage 2: Strategy Director. Consume el NIIF + bindingTotals y produce KPIs.
  * Emite SSE stage_start/stage_complete (stage=2).
  */
 export async function runStrategyPhase(
   input: PhaseHandoffInput,
-  options: Pick<OrchestrateFinancialOptions, 'onProgress'> & {
+  options: Pick<OrchestrateFinancialOptions, 'onProgress' | 'signal'> & {
     /**
      * Fuente del snapshot macro cuando el caller no lo entrega en
      * `elite.macro`. Default: el servicio macro (`getMacroSnapshotForPrompts`
@@ -2713,7 +2725,7 @@ export async function runStrategyPhase(
     preprocessed,
     onProgress,
     { ...elite, macro },
-    AbortSignal.timeout(720_000),
+    withPhaseTimeout(options.signal),
     resolvePhaseReportMode(preprocessed, reportMode),
   );
 
@@ -2801,7 +2813,7 @@ export interface GovernancePhaseInput extends PhaseHandoffInput {
  */
 export async function runGovernancePhase(
   input: GovernancePhaseInput,
-  options: Pick<OrchestrateFinancialOptions, 'onProgress'> = {},
+  options: Pick<OrchestrateFinancialOptions, 'onProgress' | 'signal'> = {},
 ): Promise<GovernanceResult> {
   const {
     niifResult,
@@ -2831,7 +2843,7 @@ export async function runGovernancePhase(
     preprocessed,
     onProgress,
     elite,
-    AbortSignal.timeout(720_000),
+    withPhaseTimeout(options.signal),
     resolvePhaseReportMode(preprocessed, reportMode),
   );
 

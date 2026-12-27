@@ -86,6 +86,16 @@ import {
   clearNiifCheckpoint,
   type PipelinePhaseId,
 } from './pipeline-resilience';
+import { PhaseFailureNotice } from './PhaseFailureNotice';
+import {
+  PipelinePhaseError,
+  classifyPhaseFailure,
+  intakeDraftFromRun,
+  parseErrorBody,
+  phaseFailureText,
+  type PhaseFailure,
+  type ReportPhase,
+} from './phase-failure';
 
 // ─── Capa 5 — Helpers contexto fiscal ────────────────────────────────────────
 
@@ -190,7 +200,22 @@ const runtimeRun: {
   startedInput: unknown;
   controller: AbortController | null;
   inFlight: boolean;
-} = { dispatchedInput: null, startedInput: null, controller: null, inFlight: false };
+  /**
+   * Fallo de la etapa NIIF y el intake al que pertenece. Al detenerse la
+   * corrida el componente se desmonta si la persona está en otra pantalla: sin
+   * esto, al volver no sabría por qué se detuvo ni podría reintentar. Las
+   * etapas siguientes no lo necesitan: se vuelve al informe parcial guardado.
+   */
+  niifFailure: { input: unknown; failure: PhaseFailure } | null;
+} = {
+  dispatchedInput: null,
+  startedInput: null,
+  controller: null,
+  inFlight: false,
+  niifFailure: null,
+};
+
+const newRepairConvId = () => `repair-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 // ─── POST-MVP NOTE ──────────────────────────────────────────────────────────
 // La orquestacion del pipeline de 3 fases esta en el cliente (este useEffect).
@@ -313,8 +338,9 @@ async function runSSEPhase<T>(
 
   if (!res.ok) {
     const errBody = await res.text().catch(() => '');
-    throw new Error(
+    throw new PipelinePhaseError(
       `${phaseLabel} falló (HTTP ${res.status}): ${errBody.slice(0, 300)}`,
+      { status: res.status, payload: parseErrorBody(errBody) },
     );
   }
 
@@ -341,15 +367,23 @@ async function runSSEPhase<T>(
       // Contextualizamos el error con el nombre de la sub-fase. El backend ya
       // tradujo el error técnico (`toFriendlyError`); aquí solo prepondemos
       // qué fase fue la que falló para que la UI sepa qué reintentar.
-      throw new Error(`${phaseLabel} falló: ${detail || 'el servidor no dio el motivo'}`);
+      throw new PipelinePhaseError(
+        `${phaseLabel} falló: ${detail || 'el servidor no dio el motivo'}`,
+        { payload: raw },
+      );
     },
   });
 
+  // `consumeSSE` retorna sin lanzar al abortar: sin esto, una corrida cancelada
+  // se mostraba como un fallo encima de la que la reemplazó.
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
   if (box.value === null) {
-    throw new Error(
+    throw new PipelinePhaseError(
       `${phaseLabel} cerró el stream sin enviar '${eventName}'. ` +
         `Probable causa: alguno de los pases internos agotó su presupuesto de tiempo. ` +
         `Reintenta — el siguiente intento aprovecha el caché de prompt y suele cerrar en la mitad del tiempo.`,
+      { endedEarly: true },
     );
   }
 
@@ -2291,6 +2325,8 @@ export function PipelineWorkspace() {
     startConsultationFromIntake,
     setActiveMode,
     openIntakeForType,
+    intakeDrafts,
+    setIntakeDraft,
   } = useWorkspace();
   const [streamedContent, setStreamedContent] = useState('');
   const [report, setReport] = useState<FinancialReport | null>(null);
@@ -2358,7 +2394,12 @@ export function PipelineWorkspace() {
   // report.ancora en los checkpoints setLastCompletedReport y se envía a El
   // Escudo vía POST. Consumido por las 4 áreas vía `useAncoraView`.
   const ancoraRef = useRef<NiifAncora | null>(null);
-  const [error, setErrorMessage] = useState<string | null>(null);
+  // Etapa que falló y por qué: decide si se ofrece reintentar o corregir datos.
+  const [failure, setFailureState] = useState<PhaseFailure | null>(() =>
+    pipelineInput && runtimeRun.niifFailure?.input === pipelineInput
+      ? runtimeRun.niifFailure.failure
+      : null,
+  );
   // ─── Advertencias de validación contable ──────────────────────────────────
   // Auditoría 2026-08: el backend emitía por `event: warning` los errores del
   // validador de identidades (ecuación patrimonial, EFE contra PUC 11, ECP
@@ -2372,7 +2413,6 @@ export function PipelineWorkspace() {
     setValidationWarnings((prev) => mergeWarnings(prev, incoming));
   }, []);
   const [showRepair, setShowRepair] = useState(false);
-  const [repairSeed, setRepairSeed] = useState<string | null>(null);
   // ─── Phase 3 (hook 3): diff visual antes/despues ──────────────────────────
   // Cuando el usuario regenera con adjustments via el Doctor, capturamos el
   // markdown del reporte ANTES del regen aqui. El ReportViewer expone un
@@ -2384,7 +2424,9 @@ export function PipelineWorkspace() {
   const [diffAffectedAccounts, setDiffAffectedAccounts] = useState<string[]>([]);
   // Stable id for the repair chat session — regenerated each time a new error
   // surfaces so server-side telemetry can group attempts by error occurrence.
-  const [repairConvId, setRepairConvId] = useState<string>('');
+  const [repairConvId, setRepairConvId] = useState<string>(() =>
+    failure ? newRepairConvId() : '',
+  );
   const { language } = useLanguage();
   /**
    * Idioma vigente leído por la corrida asíncrona.
@@ -2393,7 +2435,7 @@ export function PipelineWorkspace() {
    * dependencias del efecto que orquestaba el pipeline. Cambiar el idioma a
    * mitad de una corrida disparaba el cleanup (`controller.abort()`), el
    * re-run del efecto se cortaba por el guard de "mismo input" y el AbortError
-   * se tragaba sin `setError` — el usuario se quedaba mirando el spinner para
+   * se tragaba sin `setFailure` — el usuario se quedaba mirando el spinner para
    * siempre. Cada corrida fija el idioma con el que arrancó.
    */
   const languageRef = useRef(language);
@@ -2444,10 +2486,10 @@ export function PipelineWorkspace() {
   // actualiza junto con el error (no en un efecto posterior).
   // - new error  -> mint conv id
   // - error gone -> clear conv id and collapse chat
-  const setError = useCallback((message: string | null) => {
-    setErrorMessage(message);
-    if (message) {
-      const freshId = `repair-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const setFailure = useCallback((next: PhaseFailure | null) => {
+    setFailureState(next);
+    if (next) {
+      const freshId = newRepairConvId();
       setRepairConvId((prev) => prev || freshId);
     } else {
       setRepairConvId('');
@@ -2463,17 +2505,10 @@ export function PipelineWorkspace() {
   // TERMINADO: el cliente veía "PARTE II: ANALISIS ESTRATEGICO" seguida de
   // nada, con el botón de exportar a PDF habilitado y sin una sola advertencia.
   // Es el peor de los casos posibles — creer que se tiene un informe.
-  const hydratedPipelineRef = useRef(false);
-  useEffect(() => {
-    if (hydratedPipelineRef.current) return;
-    hydratedPipelineRef.current = true;
-    // Si la corrida sigue viva (el componente se desmontó al navegar y volvió),
-    // no la pisamos: `pipelineState` vive en el contexto y sigue avanzando.
-    if (runtimeRun.inFlight) return;
-    if (lastCompletedReport && !report) {
+  const restoreLastReport = () => {
+    if (lastCompletedReport) {
       const consolidated = lastCompletedReport.report.consolidatedReport;
       const missing = detectMissingPhases(lastCompletedReport.report);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- rehidratación única al montar: lee sessionStorage y el registro de módulo `runtimeRun`, que no existen en el servidor, y actualiza el contexto; en el render rompería la hidratación.
       setReport({
         content: consolidated,
         sections: splitReportIntoSections(consolidated),
@@ -2482,7 +2517,11 @@ export function PipelineWorkspace() {
       setPipelineState((prev) => ({
         ...prev,
         mode: 'complete',
-        completedStages: missing.length === 0 ? [1, 2, 3] : [1],
+        completedStages: [
+          1,
+          ...(missing.includes('strategy') ? [] : [2]),
+          ...(missing.includes('governance') ? [] : [3]),
+        ],
       }));
       // `preprocessed` no cabe en localStorage; si sobrevivió en
       // sessionStorage (recarga del mismo tab) lo recuperamos: /governance lo
@@ -2498,7 +2537,11 @@ export function PipelineWorkspace() {
       // Reconstruimos el checkpoint NIIF para poder reanudar la sub-fase
       // faltante. `bindingTotals` es obligatorio en /strategy y /governance y
       // es lo único que persistimos en localStorage aparte del reporte.
-      const stored = loadNiifCheckpoint(lastCompletedReport.conversationId);
+      // El que sigue en memoria es de la misma corrida y está más completo.
+      const stored =
+        checkpointRef.current?.conversationId === lastCompletedReport.conversationId
+          ? null
+          : loadNiifCheckpoint(lastCompletedReport.conversationId);
       if (missing.length > 0 && stored) {
         checkpointRef.current = {
           niifResult: lastCompletedReport.report.niifAnalysis,
@@ -2519,6 +2562,19 @@ export function PipelineWorkspace() {
         setHasCheckpoint(true);
       }
     }
+  };
+  const hydratedPipelineRef = useRef(false);
+  useEffect(() => {
+    if (hydratedPipelineRef.current) return;
+    hydratedPipelineRef.current = true;
+    // Si la corrida sigue viva (el componente se desmontó al navegar y volvió),
+    // no la pisamos: `pipelineState` vive en el contexto y sigue avanzando.
+    if (runtimeRun.inFlight) return;
+    // El informe guardado es de otra corrida: mostrarlo aquí ocultaría que la
+    // última se detuvo.
+    if (failure) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- rehidratación única al montar: lee sessionStorage y el registro de módulo `runtimeRun`, que no existen en el servidor, y actualiza el contexto; en el render rompería la hidratación.
+    restoreLastReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -2535,7 +2591,7 @@ export function PipelineWorkspace() {
    * arranque y al reintento — dos rutas separadas divergirían.
    */
   const runPipeline = useCallback(
-    async (start: 'niif' | 'strategy' | 'governance' = 'niif') => {
+    async (start: ReportPhase = 'niif') => {
     const intake = pipelineInput ?? pendingRun?.input ?? null;
     const resumeCheckpoint = checkpointRef.current;
     if (start === 'niif' && !intake) return;
@@ -2553,9 +2609,13 @@ export function PipelineWorkspace() {
 
     const isRerun = start === 'niif' && runtimeRun.startedInput !== null;
     if (start === 'niif') runtimeRun.startedInput = pipelineInput;
-    setError(null);
+    runtimeRun.niifFailure = null;
+    setFailure(null);
     setMissingPhases([]);
     if (start === 'niif') {
+      // Las salvedades eran del intento anterior, quizá de otro archivo; esta
+      // corrida emite las suyas.
+      setValidationWarnings([]);
       setReport(null);
       setStreamedContent('');
     }
@@ -2584,6 +2644,7 @@ export function PipelineWorkspace() {
         mode: 'running',
         currentStage: 1,
         completedStages: [],
+        startedAt: new Date(),
         auditorsStarted: [],
         auditorsComplete: [],
         auditFindings: {},
@@ -2768,8 +2829,9 @@ export function PipelineWorkspace() {
         setCachedSource(pairCachedSource(niifContext.preprocessed, adjustmentLedger));
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
-        const msg = err instanceof Error ? err.message : 'Error desconocido';
-        setError(msg);
+        const niifFailure = classifyPhaseFailure(err, 'niif');
+        runtimeRun.niifFailure = { input: intake, failure: niifFailure };
+        setFailure(niifFailure);
         setPipelineState((prev) => ({ ...prev, mode: 'idle' }));
         return;
       }
@@ -2809,6 +2871,8 @@ export function PipelineWorkspace() {
         persistPreprocessedForResume(nextConvId, niifContext.preprocessed, undefined, adjustmentLedger);
       }
 
+      // Informe guardado de esta corrida, con las partes que ya están listas.
+      let partial = start === 'niif' ? null : lastCompletedRef.current;
       if (start === 'niif') {
         const partialConsolidated = buildClientConsolidatedReport(
           niifContext.company,
@@ -2832,7 +2896,7 @@ export function PipelineWorkspace() {
         setCompanyInfo(niifContext.company);
         setConversationId(nextConvId);
         setInitialTurns([]);
-        setLastCompletedReport({
+        partial = {
           report: partialReport,
           rawData: runRawData,
           company: niifContext.company,
@@ -2840,7 +2904,8 @@ export function PipelineWorkspace() {
           turns: [],
           auditReport: null,
           qualityReport: null,
-        });
+        };
+        setLastCompletedReport(partial);
       }
       // Capa 5 — contexto fiscal al asistente (best-effort — canal
       // pendingChatContext). La persistencia DB del snapshot se hace tras
@@ -2882,14 +2947,33 @@ export function PipelineWorkspace() {
 
           strategyResult = strategyPayload.strategy;
           checkpointRef.current = { ...checkpointRef.current!, strategyResult };
+          // También en el informe guardado: si falla Gobierno, los indicadores
+          // ya pagados se pueden ver y sobreviven a una recarga.
+          if (partial?.conversationId === nextConvId) {
+            partial = {
+              ...partial,
+              report: {
+                ...partial.report,
+                strategicAnalysis: strategyResult,
+                consolidatedReport: buildClientConsolidatedReport(
+                  niifContext.company,
+                  niifResult.fullContent,
+                  strategyResult.fullContent,
+                  '',
+                  runLanguage,
+                ),
+              },
+            };
+            setBackendReport(partial.report);
+            setLastCompletedReport(partial);
+          }
         } catch (err) {
           if ((err as Error)?.name === 'AbortError') return;
-          const msg = err instanceof Error ? err.message : 'Error desconocido';
           // Sub-fase 1.2 falló — el NIIF parcial sigue persistido y el
           // checkpoint reanudable vive en `checkpointRef`. `missingPhases`
           // habilita el CTA "Reintentar Estrategia", que NO vuelve a pagar el
           // Analista NIIF.
-          setError(msg);
+          setFailure(classifyPhaseFailure(err, 'strategy'));
           setMissingPhases(['strategy', 'governance']);
           setPipelineState((prev) => ({ ...prev, mode: 'idle' }));
           return;
@@ -2922,8 +3006,7 @@ export function PipelineWorkspace() {
         governanceResult = governancePayload.governance;
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
-        const msg = err instanceof Error ? err.message : 'Error desconocido';
-        setError(msg);
+        setFailure(classifyPhaseFailure(err, 'governance'));
         // Estrategia ya está pagada: el reintento arranca en Gobierno.
         setMissingPhases(['governance']);
         setPipelineState((prev) => ({ ...prev, mode: 'idle' }));
@@ -3202,7 +3285,7 @@ export function PipelineWorkspace() {
       pipelineInput,
       pendingRun,
       collectWarnings,
-      setError,
+      setFailure,
       clearPendingRun,
       setPipelineState,
       setLastCompletedReport,
@@ -3254,6 +3337,7 @@ export function PipelineWorkspace() {
     runtimeRun.controller = null;
     runtimeRun.inFlight = false;
     runtimeRun.dispatchedInput = null;
+    runtimeRun.niifFailure = null;
     checkpointRef.current = null;
     setHasCheckpoint(false);
     clearNiifCheckpoint();
@@ -3270,7 +3354,7 @@ export function PipelineWorkspace() {
     setConversationId('');
     setInitialTurns([]);
     setStreamedContent('');
-    setError(null);
+    setFailure(null);
     setShowRepair(false);
     setRepairConvId('');
     setOriginalReport(null);
@@ -3301,19 +3385,48 @@ export function PipelineWorkspace() {
       phase2Error: undefined,
       phase3Error: undefined,
     }));
-  }, [setError, setPipelineInput, setPipelineState]);
+  }, [setFailure, setPipelineInput, setPipelineState]);
 
   /**
-   * Reintento por sub-fase. Reutiliza `runPipeline` (mismo camino de código que
-   * el arranque) para no tener dos ensamblajes del reporte que puedan divergir.
+   * Reintento por sub-fase, incluida la primera. Reutiliza `runPipeline` (mismo
+   * camino de código que el arranque) para no tener dos ensamblajes del reporte
+   * que puedan divergir. `inFlight` cambia en el acto, antes de cualquier
+   * render: el segundo clic de un doble clic no lanza otra corrida.
    */
   const handleResumePhase = useCallback(
-    (phase: PipelinePhaseId) => {
-      if (!checkpointRef.current) return;
+    (phase: ReportPhase) => {
+      if (runtimeRun.inFlight) return;
+      if (phase !== 'niif' && !checkpointRef.current) return;
       void runPipeline(phase);
     },
     [runPipeline],
   );
+
+  /**
+   * Conserva en el formulario lo que la persona cargó (al enviarlo se vació).
+   * Si ya lo reabrió y cambió algo, ese borrador es más nuevo y se respeta.
+   */
+  const keepRunAsDraft = () => {
+    // Tras una recarga la corrida interrumpida sigue en `pendingRun`.
+    const input = pipelineInput ?? pendingRun?.input;
+    if (!input || intakeDrafts.niif_report) return;
+    setIntakeDraft('niif_report', intakeDraftFromRun(input));
+  };
+  const handleChangeData = () => {
+    keepRunAsDraft();
+    openIntakeForType('niif_report');
+  };
+  const handleShowReport = () => {
+    if (failure?.phase === 'niif') {
+      keepRunAsDraft();
+      // El informe guardado no es de esta corrida: sin soltar su intake, las
+      // descargas usarían sus opciones y su periodo.
+      setPipelineInput(null);
+      runtimeRun.niifFailure = null;
+    }
+    setFailure(null);
+    restoreLastReport();
+  };
 
   /** ¿Se puede reanudar sin volver a pagar el Analista NIIF? */
   const canResumePhase = missingPhases.length > 0 && hasCheckpoint;
@@ -3422,7 +3535,7 @@ export function PipelineWorkspace() {
   const handleMarkProvisional = useCallback(
     (reason: string) => {
       setShowRepair(false);
-      setError(null);
+      setFailure(null);
       if (!pipelineInput) return;
       const provisional: ProvisionalFlag = { active: true, reason };
       // The shared NiifReportIntake type does not yet declare `provisional` —
@@ -3432,7 +3545,7 @@ export function PipelineWorkspace() {
       const next = { ...pipelineInput, provisional } as NiifReportIntake;
       setPipelineInput(next);
     },
-    [pipelineInput, setError, setPipelineInput],
+    [pipelineInput, setFailure, setPipelineInput],
   );
 
   // ─── Repair chat: regenerate with applied adjustments (Phase 2) ──────────
@@ -3449,8 +3562,7 @@ export function PipelineWorkspace() {
     (applied: Adjustment[]) => {
       if (!pipelineInput) return;
       setShowRepair(false);
-      setRepairSeed(null);
-      setError(null);
+      setFailure(null);
       // ─── Phase 3 hook 3: capturar reporte original ANTES del regen ─────
       // El reporte vivo puede venir de dos lugares dependiendo de si hubo
       // un patch del chat de seguimiento: prefer backend.consolidatedReport
@@ -3472,7 +3584,7 @@ export function PipelineWorkspace() {
       // Los ajustes pasan tal cual, con su `period` (cross-dep I1-4).
       setPipelineInput(buildRegenerationIntake(pipelineInput, applied));
     },
-    [pipelineInput, setError, setPipelineInput, backendReport, report],
+    [pipelineInput, setFailure, setPipelineInput, backendReport, report],
   );
 
   // ─── Wave 4.F8 — Generar reporte HTML 1+1 v8.1 (cap-stone visual) ───────
@@ -3699,24 +3811,7 @@ export function PipelineWorkspace() {
     effectiveAdjustmentLedger,
   ]);
 
-  // ─── "Continuar de todas formas" shortcut ────────────────────────────────
-  const handleContinueAnyway = useCallback(() => {
-    setRepairSeed(
-      language === 'es'
-        ? 'Quiero generar el reporte como borrador a pesar del error de validación. Confirma el override y procede.'
-        : 'I want to generate the report as a draft despite the validation error. Confirm the override and proceed.',
-    );
-    setShowRepair(true);
-  }, [language]);
-
-  const handleToggleRepair = useCallback(() => {
-    setShowRepair((s) => {
-      // Si abrimos el chat manualmente (no via "Continuar de todas formas"),
-      // limpiamos el seed para no auto-enviar mensaje no deseado.
-      if (!s) setRepairSeed(null);
-      return !s;
-    });
-  }, []);
+  const handleToggleRepair = () => setShowRepair((open) => !open);
 
   // Tras un refresh `pipelineInput` es null; caemos al intake persistido para
   // no exportar un PDF con páginas que el usuario había destildado.
@@ -3814,9 +3909,7 @@ export function PipelineWorkspace() {
     )
     .filter(Boolean);
   const outputs = pipelineInput?.outputOptions;
-  const repairLabel = showRepair
-    ? es ? 'Cerrar la revisión' : 'Close the review'
-    : es ? 'Revisar el balance' : 'Review the trial balance';
+
 
   return (
     <div data-lenis-prevent className="styled-scrollbar h-full overflow-y-auto">
@@ -3875,7 +3968,7 @@ export function PipelineWorkspace() {
             messages={messages}
             audit={outputs?.auditPipeline ?? false}
             quality={outputs?.metaAudit ?? false}
-            stopped={error !== null}
+            stopped={failure !== null}
           >
             {isRegeneratingWithAdjustments && (
               <p role="status" className="mt-4 text-sm text-n-1000">
@@ -3885,37 +3978,16 @@ export function PipelineWorkspace() {
               </p>
             )}
 
-            {error && (
-              // `role="alert"`: la corrida tarda minutos y un lector de pantalla
-              // debe enterarse de que se detuvo.
-              <div role="alert" className="mt-6 bg-notice px-4 py-3 text-sm text-n-1000">
-                <p className="max-w-3xl whitespace-pre-wrap break-words leading-body">{error}</p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {/*
-                    Reintento por etapa: con los estados financieros ya hechos,
-                    repetir sólo la que falló evita pagar de nuevo la más cara y
-                    que cambien las cifras que la persona ya vio.
-                  */}
-                  {canResumePhase && (
-                    <Button onClick={() => handleResumePhase(missingPhases[0])}>
-                      {missingPhases[0] === 'strategy'
-                        ? es ? 'Reintentar indicadores y proyecciones' : 'Retry ratios and projections'
-                        : es ? 'Reintentar acta y cumplimiento' : 'Retry minutes and compliance'}
-                    </Button>
-                  )}
-                  <Button
-                    variant={canResumePhase || showRepair ? 'secondary' : 'primary'}
-                    onClick={handleToggleRepair}
-                    aria-expanded={showRepair}
-                    aria-controls="repair-chat-panel"
-                  >
-                    {repairLabel}
-                  </Button>
-                  <Button variant="secondary" onClick={handleContinueAnyway}>
-                    {es ? 'Continuar de todas formas' : 'Continue anyway'}
-                  </Button>
-                </div>
-              </div>
+            {failure && (
+              <PhaseFailureNotice
+                failure={failure}
+                language={language}
+                reviewOpen={showRepair}
+                onRetry={() => handleResumePhase(failure.phase)}
+                onChangeData={handleChangeData}
+                onToggleReview={handleToggleRepair}
+                onShowReport={lastCompletedReport ? handleShowReport : null}
+              />
             )}
 
             {/*
@@ -3923,7 +3995,7 @@ export function PipelineWorkspace() {
               la corrida haya terminado bien, que es precisamente el caso
               peligroso.
             */}
-            {validationWarnings.length > 0 && (
+            {validationWarnings.length > 0 && failure?.phase !== 'niif' && (
               <div
                 role="status"
                 aria-live="polite"
@@ -3949,11 +4021,11 @@ export function PipelineWorkspace() {
               </div>
             )}
 
-            {showRepair && pipelineInput && error && (
+            {showRepair && pipelineInput && failure && (
               <div id="repair-chat-panel" className="mt-6">
               <RepairChat
                 context={{
-                  errorMessage: error,
+                  errorMessage: phaseFailureText(failure, language),
                   rawCsv: pipelineInput.rawData ?? null,
                   language,
                   companyName: pipelineInput.company?.name,
@@ -3966,12 +4038,8 @@ export function PipelineWorkspace() {
                 confirmedAdjustments={(pipelineInput as NiifRunIntake).adjustmentLedger?.adjustments}
                 onMarkProvisional={handleMarkProvisional}
                 onRegenerateWithAdjustments={handleRegenerateWithAdjustments}
-                onClose={() => {
-                  setShowRepair(false);
-                  setRepairSeed(null);
-                }}
+                onClose={() => setShowRepair(false)}
                 language={language}
-                initialUserMessage={repairSeed ?? undefined}
                 // Phase 3 P1 fix #4: el provisional flag vive en el pipelineInput
                 // como campo runtime (no declarado en NiifReportIntake). Lo
                 // pasamos al chat para que el autosave del hook lo persista en DB.
