@@ -139,7 +139,12 @@ export const runBodySchema = z.object({
 
 // ── Fixed Assets ──────────────────────────────────────────────────────────
 
-export const fixedAssetCreateSchema = z.object({
+// En zod 4 `.partial()` conserva los `.default()`: un PATCH que no menciona un
+// campo lo recibiría con su valor por defecto y lo sobrescribiría en la base.
+// Por eso cada esquema `*Fields` va SIN defaults, la edición deriva de él y los
+// valores por defecto se añaden sólo en el esquema de creación.
+
+const fixedAssetFields = z.object({
   code: z.string().min(1).max(32),
   name: z.string().min(1),
   category: z.string().min(1).max(32),
@@ -148,7 +153,7 @@ export const fixedAssetCreateSchema = z.object({
   expenseAccountId: z.string().uuid(),
   acquisitionDate: z.string().datetime({ offset: true }),
   acquisitionCost: z.string().regex(/^\d+(\.\d{1,2})?$/, 'NUMERIC string requerido'),
-  salvageValue: z.string().regex(/^\d+(\.\d{1,2})?$/).optional().default('0'),
+  salvageValue: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
   usefulLifeMonths: z.number().int().min(1).max(1200),
   // Sólo línea recta está implementada (auditoría contab-nomina-14): aceptar
   // 'accelerated' / 'units_of_production' hacía que el calculador aplicara
@@ -157,21 +162,25 @@ export const fixedAssetCreateSchema = z.object({
     .enum(['straight_line'], {
       message: 'Sólo se admite depreciación en línea recta (straight_line).',
     })
-    .optional()
-    .default('straight_line'),
+    .optional(),
   notes: z.string().optional().nullable(),
 });
 
-export const fixedAssetUpdateSchema = fixedAssetCreateSchema.partial().extend({
+export const fixedAssetCreateSchema = fixedAssetFields.extend({
+  salvageValue: fixedAssetFields.shape.salvageValue.default('0'),
+  depreciationMethod: fixedAssetFields.shape.depreciationMethod.default('straight_line'),
+});
+
+export const fixedAssetUpdateSchema = fixedAssetFields.partial().extend({
   active: z.boolean().optional(),
   disposedAt: z.string().datetime({ offset: true }).optional().nullable(),
 });
 
 // ── Deferred Assets ───────────────────────────────────────────────────────
 
-export const deferredAssetCreateSchema = z.object({
+const deferredAssetFields = z.object({
   description: z.string().min(1),
-  category: z.string().min(1).max(32).optional().default('other'),
+  category: z.string().min(1).max(32).optional(),
   assetAccountId: z.string().uuid(),
   expenseAccountId: z.string().uuid(),
   totalAmount: z.string().regex(/^\d+(\.\d{1,2})?$/),
@@ -179,21 +188,30 @@ export const deferredAssetCreateSchema = z.object({
   amortizationEnd: z.string().datetime({ offset: true }),
 });
 
-export const deferredAssetUpdateSchema = deferredAssetCreateSchema
+export const deferredAssetCreateSchema = deferredAssetFields.extend({
+  category: deferredAssetFields.shape.category.default('other'),
+});
+
+export const deferredAssetUpdateSchema = deferredAssetFields
   .partial()
   .extend({ active: z.boolean().optional() });
 
 // ── Provisions Config ─────────────────────────────────────────────────────
 
-export const provisionsConfigCreateSchema = z.object({
+const provisionsConfigFields = z.object({
   provisionType: z.string().min(1).max(32),
   rate: z.string().regex(/^\d+(\.\d{1,6})?$/),
-  baseAccountCodes: z.array(z.string()).optional().default([]),
+  baseAccountCodes: z.array(z.string()).optional(),
   expenseAccountId: z.string().uuid(),
   liabilityAccountId: z.string().uuid(),
-  cadence: z.enum(['monthly', 'annual']).optional().default('monthly'),
-  active: z.boolean().optional().default(true),
+  cadence: z.enum(['monthly', 'annual']).optional(),
+  active: z.boolean().optional(),
 });
 
-export const provisionsConfigUpdateSchema =
-  provisionsConfigCreateSchema.partial();
+export const provisionsConfigCreateSchema = provisionsConfigFields.extend({
+  baseAccountCodes: provisionsConfigFields.shape.baseAccountCodes.default([]),
+  cadence: provisionsConfigFields.shape.cadence.default('monthly'),
+  active: provisionsConfigFields.shape.active.default(true),
+});
+
+export const provisionsConfigUpdateSchema = provisionsConfigFields.partial();
