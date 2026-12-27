@@ -68,9 +68,9 @@ Helpers:
 
 ### Reutilización de las Partes IV/V
 
-`/api/financial-audit` y `/api/financial-quality` escriben una línea `[audit-result]` con JSON cuando
-responden un resultado ya guardado en vez de volver a correr los agentes. Esa respuesta no genera filas
-en `agent_telemetry`, porque no hubo llamada al modelo.
+`/api/financial-audit` y `/api/financial-quality` escriben por petición una línea `[audit-result]` con
+JSON: parte, informe, si se pidió regenerar, duración y desenlace. No va a `agent_telemetry`, que mide
+llamadas al modelo: una respuesta reutilizada no hace ninguna.
 
 ## Inspeccionar telemetría agregada
 
