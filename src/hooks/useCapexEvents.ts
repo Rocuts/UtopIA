@@ -4,13 +4,14 @@
  * useCapexEvents — Persistencia de Eventos de Futuro en localStorage.
  *
  * Almacena la lista de CapexEvent bajo la clave
- * `utopia:capex-events:<workspaceId>`. SSR-safe: lee localStorage solo
- * después del primer montaje.
+ * `utopia:capex-events:<workspaceId>`. SSR-safe: el servidor y la hidratación
+ * ven la lista vacía.
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { z } from 'zod';
 import type { CapexEvent } from '@/lib/pillars/futuro-bars';
+import { updateLocalStorageItem, useLocalStorageItem } from './useLocalStorageItem';
 
 const CapexEventSchema = z.object({
   id: z.string().min(1),
@@ -24,25 +25,15 @@ function storageKey(workspaceId: string): string {
   return `utopia:capex-events:${workspaceId}`;
 }
 
-function readFromStorage(workspaceId: string): CapexEvent[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(storageKey(workspaceId));
-    if (!raw) return [];
-    const parsed = CapexEventsArraySchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) return [];
-    return parsed.data;
-  } catch {
-    return [];
-  }
-}
+const NO_EVENTS: CapexEvent[] = [];
 
-function writeToStorage(workspaceId: string, events: CapexEvent[]): void {
-  if (typeof window === 'undefined') return;
+function parseEvents(raw: string | null): CapexEvent[] {
+  if (!raw) return NO_EVENTS;
   try {
-    window.localStorage.setItem(storageKey(workspaceId), JSON.stringify(events));
+    const parsed = CapexEventsArraySchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : NO_EVENTS;
   } catch {
-    // quota exceeded — fail silently
+    return NO_EVENTS;
   }
 }
 
@@ -54,18 +45,18 @@ export interface UseCapexEventsReturn {
 }
 
 export function useCapexEvents(workspaceId: string): UseCapexEventsReturn {
-  // Initialize with empty array (SSR-safe). Real values load after mount.
-  const [events, setEvents] = useState<CapexEvent[]>([]);
+  // La fuente única es localStorage: no hay copia en estado que sincronizar. El
+  // par de efectos anterior (leer y, en el mismo montaje, escribir la lista aún
+  // vacía) podía pisar lo guardado.
+  const key = storageKey(workspaceId);
+  const raw = useLocalStorageItem(key);
+  const events = useMemo(() => parseEvents(raw), [raw]);
 
-  // Read from localStorage after first mount.
-  useEffect(() => {
-    setEvents(readFromStorage(workspaceId));
-  }, [workspaceId]);
-
-  // Persist to localStorage on every change (after mount).
-  useEffect(() => {
-    writeToStorage(workspaceId, events);
-  }, [workspaceId, events]);
+  const update = useCallback(
+    (updater: (prev: CapexEvent[]) => CapexEvent[]) =>
+      updateLocalStorageItem(key, (prev) => JSON.stringify(updater(parseEvents(prev)))),
+    [key],
+  );
 
   const addEvent = useCallback((event: Omit<CapexEvent, 'id'>) => {
     // Validate: monthOffset must be 1-12, amountCop must be >= 0.
@@ -80,16 +71,16 @@ export function useCapexEvents(workspaceId: string): UseCapexEventsReturn {
       amountCop: amount,
     };
 
-    setEvents((prev) => [...prev, newEvent]);
-  }, []);
+    update((prev) => [...prev, newEvent]);
+  }, [update]);
 
   const removeEvent = useCallback((id: string) => {
-    setEvents((prev) => prev.filter((e) => e.id !== id));
-  }, []);
+    update((prev) => prev.filter((e) => e.id !== id));
+  }, [update]);
 
   const clearAll = useCallback(() => {
-    setEvents([]);
-  }, []);
+    update(() => []);
+  }, [update]);
 
   return { events, addEvent, removeEvent, clearAll };
 }

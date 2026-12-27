@@ -12,7 +12,7 @@
  * contenedor con scroll interno lleva `data-lenis-prevent` o el wheel muere.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { cn } from '@/lib/utils';
 
 // ── Tipos (espejo de la respuesta del endpoint) ────────────────────────────
@@ -153,9 +154,6 @@ export function ActivityLogViewer({
   const [page, setPage] = useState(0);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
-  const [data, setData] = useState<ActivityResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   // Debounce de la búsqueda libre.
@@ -164,10 +162,14 @@ export function ActivityLogViewer({
     return () => clearTimeout(id);
   }, [q]);
 
-  // Reset a la primera página cuando cambia cualquier filtro.
-  useEffect(() => {
+  // Al cambiar cualquier filtro se vuelve a la primera página. Ajuste durante el
+  // render (no en un efecto): así no se pide antes la página vieja.
+  const filterKey = JSON.stringify([hours, levels, categories, sources, debouncedQ]);
+  const [pageFilterKey, setPageFilterKey] = useState(filterKey);
+  if (pageFilterKey !== filterKey) {
+    setPageFilterKey(filterKey);
     setPage(0);
-  }, [hours, levels, categories, sources, debouncedQ]);
+  }
 
   const queryString = useMemo(() => {
     const p = new URLSearchParams();
@@ -181,45 +183,38 @@ export function ActivityLogViewer({
     return p.toString();
   }, [hours, page, levels, categories, sources, debouncedQ]);
 
-  const fetchData = useCallback(
-    async (opts?: { silent?: boolean }) => {
-      if (!opts?.silent) setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch(`/api/admin/activity?${queryString}`, {
-          headers: { 'x-admin-token': token },
-          cache: 'no-store',
-        });
-        if (res.status === 401) {
-          onLogout();
-          return;
-        }
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body?.detail || body?.error || `HTTP ${res.status}`);
-        }
-        setData(await res.json());
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Error desconocido');
-      } finally {
-        setLoading(false);
+  const load = useCallback(
+    async (signal: AbortSignal): Promise<ActivityResponse | undefined> => {
+      const res = await fetch(`/api/admin/activity?${queryString}`, {
+        headers: { 'x-admin-token': token },
+        cache: 'no-store',
+        signal,
+      });
+      if (res.status === 401) {
+        onLogout();
+        return undefined;
       }
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body?.detail || body?.error || `HTTP ${res.status}`);
+      }
+      return (await res.json()) as ActivityResponse;
     },
     [queryString, token, onLogout],
   );
-
-  useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
+  const { data, loading, error: loadError, reload } = useAsyncResource(load);
+  const error = loadError
+    ? loadError instanceof Error
+      ? loadError.message
+      : 'Error desconocido'
+    : null;
 
   // Auto-refresh sólo en la primera página (no interrumpe la paginación).
-  const fetchRef = useRef(fetchData);
-  fetchRef.current = fetchData;
   useEffect(() => {
     if (!autoRefresh || page !== 0) return;
-    const id = setInterval(() => void fetchRef.current({ silent: true }), AUTO_REFRESH_MS);
+    const id = setInterval(() => void reload({ silent: true }), AUTO_REFRESH_MS);
     return () => clearInterval(id);
-  }, [autoRefresh, page]);
+  }, [autoRefresh, page, reload]);
 
   const events = data?.events ?? [];
   const total = data?.total ?? 0;
@@ -269,7 +264,7 @@ export function ActivityLogViewer({
               Auto
             </button>
             <button
-              onClick={() => void fetchData()}
+              onClick={() => void reload()}
               disabled={loading}
               className="h-9 w-9 rounded-lg border border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100 transition-colors inline-flex items-center justify-center disabled:opacity-50"
               title="Actualizar"

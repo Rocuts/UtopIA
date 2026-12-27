@@ -299,16 +299,14 @@ export function ExecutiveDashboard() {
   const [kpis, setKpis] = useState<DashboardKPIs | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(true);
-  const [connections, setConnections] = useState<ErpConnectionLite[]>([]);
-
-  useEffect(() => {
-    setConnections(readStoredConnections());
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
+        // localStorage se lee en el efecto (sólo cliente): el HTML del servidor
+        // y la primera pintura coinciden, y los KPIs se piden una sola vez.
+        const connections = readStoredConnections();
         const [kpisResult, alertsResult] = await Promise.allSettled([
           getDashboardKpis(connections),
           getAlerts({ erpConnections: connections }),
@@ -324,7 +322,7 @@ export function ExecutiveDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [connections]);
+  }, []);
 
   return (
     <div className="h-full w-full overflow-y-auto styled-scrollbar">

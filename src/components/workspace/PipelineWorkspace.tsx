@@ -2608,7 +2608,7 @@ export function PipelineWorkspace() {
   // report.ancora en los checkpoints setLastCompletedReport y se envía a El
   // Escudo vía POST. Consumido por las 4 áreas vía `useAncoraView`.
   const ancoraRef = useRef<NiifAncora | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorMessage] = useState<string | null>(null);
   // ─── Advertencias de validación contable ──────────────────────────────────
   // Auditoría 2026-08: el backend emitía por `event: warning` los errores del
   // validador de identidades (ecuación patrimonial, EFE contra PUC 11, ECP
@@ -2690,19 +2690,20 @@ export function PipelineWorkspace() {
   // reanudable, y leer un ref durante el render no dispara re-render.
   const [hasCheckpoint, setHasCheckpoint] = useState(false);
 
-  // Repair chat lifecycle: tied to the presence of an error in the UI.
-  // - new error  -> mint conv id, ensure chat starts collapsed
+  // Repair chat lifecycle: tied to the presence of an error in the UI. Se
+  // actualiza junto con el error (no en un efecto posterior).
+  // - new error  -> mint conv id
   // - error gone -> clear conv id and collapse chat
-  useEffect(() => {
-    if (error) {
-      setRepairConvId((prev) =>
-        prev || `repair-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      );
+  const setError = useCallback((message: string | null) => {
+    setErrorMessage(message);
+    if (message) {
+      const freshId = `repair-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      setRepairConvId((prev) => prev || freshId);
     } else {
       setRepairConvId('');
       setShowRepair(false);
     }
-  }, [error]);
+  }, []);
 
   // Al montar rehidratamos el reporte persistido.
   //
@@ -2722,6 +2723,7 @@ export function PipelineWorkspace() {
     if (lastCompletedReport && !report) {
       const consolidated = lastCompletedReport.report.consolidatedReport;
       const missing = detectMissingPhases(lastCompletedReport.report);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- rehidratación única al montar: lee sessionStorage y el registro de módulo `runtimeRun`, que no existen en el servidor, y actualiza el contexto; en el render rompería la hidratación.
       setReport({
         content: consolidated,
         sections: splitReportIntoSections(consolidated),
@@ -3450,6 +3452,7 @@ export function PipelineWorkspace() {
       pipelineInput,
       pendingRun,
       collectWarnings,
+      setError,
       clearPendingRun,
       setPipelineState,
       setLastCompletedReport,
@@ -3464,6 +3467,7 @@ export function PipelineWorkspace() {
     if (!pipelineInput) return;
     if (runtimeRun.dispatchedInput === pipelineInput) return;
     runtimeRun.dispatchedInput = pipelineInput;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- arranca un trabajo externo (corrida SSE de 3-5 min) con el guard de módulo de arriba; el estado que toca describe esa corrida.
     void runPipeline('niif');
     // Sin cleanup que aborte: desmontar el componente ya no cancela una corrida
     // de 3-5 minutos ya pagada. Los checkpoints se escriben en el contexto
@@ -3547,7 +3551,7 @@ export function PipelineWorkspace() {
       phase2Error: undefined,
       phase3Error: undefined,
     }));
-  }, [setPipelineInput, setPipelineState]);
+  }, [setError, setPipelineInput, setPipelineState]);
 
   /**
    * Reintento por sub-fase. Reutiliza `runPipeline` (mismo camino de código que
@@ -3624,7 +3628,7 @@ export function PipelineWorkspace() {
       const next = { ...pipelineInput, provisional } as NiifReportIntake;
       setPipelineInput(next);
     },
-    [pipelineInput, setPipelineInput],
+    [pipelineInput, setError, setPipelineInput],
   );
 
   // ─── Repair chat: regenerate with applied adjustments (Phase 2) ──────────
@@ -3664,7 +3668,7 @@ export function PipelineWorkspace() {
       // Los ajustes pasan tal cual, con su `period` (cross-dep I1-4).
       setPipelineInput(buildRegenerationIntake(pipelineInput, applied));
     },
-    [pipelineInput, setPipelineInput, backendReport, report],
+    [pipelineInput, setError, setPipelineInput, backendReport, report],
   );
 
   // ─── Wave 4.F8 — Generar reporte HTML 1+1 v8.1 (cap-stone visual) ───────

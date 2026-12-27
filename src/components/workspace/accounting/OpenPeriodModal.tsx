@@ -9,7 +9,7 @@
  * ya existe en el mismo año (evita roundtrip).
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CalendarPlus, Loader2 } from 'lucide-react';
 import { GlassModal } from '@/components/ui/GlassModal';
 import { useLanguage } from '@/context/LanguageContext';
@@ -41,21 +41,24 @@ export function OpenPeriodModal({
   const monthOptions = periodMonthOptions(isEs ? 'es' : 'en');
   const monthName = (m: number) => periodMonthLabel(m, isEs ? 'es' : 'en');
 
-  // Estable entre renders: con `new Date()` en cada render el efecto de abajo
-  // (que depende de `now`) se re-ejecutaba tras cada cambio y devolvía el mes y
-  // el año seleccionados a los de hoy — no se podía elegir el período 13.
+  // Estable entre renders.
   const now = useMemo(() => new Date(), []);
   const [year, setYear] = useState<number>(defaultYear);
   const [month, setMonth] = useState<number>(now.getMonth() + 1);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (open) {
-      setYear(defaultYear);
+  // Al abrir, el formulario vuelve a los valores por defecto. Se ajusta en el
+  // render de la transición: nunca se pinta la selección de la vez anterior.
+  const openKey = open ? defaultYear : null;
+  const [lastOpenKey, setLastOpenKey] = useState<number | null>(null);
+  if (openKey !== lastOpenKey) {
+    setLastOpenKey(openKey);
+    if (openKey !== null) {
+      setYear(openKey);
       setMonth(now.getMonth() + 1);
       setSubmitting(false);
     }
-  }, [open, defaultYear, now]);
+  }
 
   const yearOptions = useMemo(() => {
     const cy = now.getFullYear();

@@ -19,6 +19,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import {
   ArrowRight,
   BookOpen,
@@ -43,42 +44,26 @@ interface CreateBookResponse {
   error?: string;
 }
 
+async function fetchBooks(signal: AbortSignal): Promise<PymeBook[]> {
+  const res = await fetch('/api/pyme/books', { method: 'GET', signal });
+  const json = (await res.json()) as BooksResponse;
+  if (!res.ok || !json.ok || !json.books) throw new Error(json.error ?? 'load_failed');
+  return json.books;
+}
+
 export function PymeBooksClassic() {
   const { t, language } = useLanguage();
   const tt = t.pyme.landing;
-  const [books, setBooks] = useState<PymeBook[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [errored, setErrored] = useState(false);
+  const { data: books, loading, error, reload, setData } = useAsyncResource(fetchBooks);
+  const errored = error !== null;
   const [showCreate, setShowCreate] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setErrored(false);
-    try {
-      const res = await fetch('/api/pyme/books', { method: 'GET' });
-      const json = (await res.json()) as BooksResponse;
-      if (!res.ok || !json.ok || !json.books) {
-        throw new Error(json.error ?? 'load_failed');
-      }
-      setBooks(json.books);
-    } catch {
-      setErrored(true);
-      setBooks(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const handleCreated = useCallback(
     (created: PymeBook) => {
-      setBooks((prev) => (prev ? [created, ...prev] : [created]));
+      setData((prev) => (prev ? [created, ...prev] : [created]));
       setShowCreate(false);
     },
-    [],
+    [setData],
   );
 
   return (
@@ -118,7 +103,7 @@ export function PymeBooksClassic() {
       {loading && <BooksSkeleton />}
 
       {!loading && errored && (
-        <ErrorState message={tt.error} retryLabel={tt.retry} onRetry={load} />
+        <ErrorState message={tt.error} retryLabel={tt.retry} onRetry={() => void reload()} />
       )}
 
       {!loading && !errored && books && books.length === 0 && (

@@ -9,12 +9,13 @@
  * Hace fetch a `/api/sentinel/alerts` — GET lista paginada + PATCH resolve/snooze.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle, Clock, Inbox, Loader2 } from 'lucide-react';
 
 import { GlassModal } from '@/components/ui/GlassModal';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { cn } from '@/lib/utils';
 
 import type { Insight } from '@/lib/notifications/insight-types';
@@ -66,39 +67,36 @@ export function hallazgoLegible(
   return typeof label === 'string' && label.trim() ? label : null;
 }
 
+const NO_ALERTS: InboxAlert[] = [];
+
+/** Alertas activas. Un fallo de red o de permisos se muestra como bandeja vacía. */
+async function fetchAlerts(signal: AbortSignal): Promise<InboxAlert[]> {
+  try {
+    const res = await fetch('/api/sentinel/alerts?status=pending,snoozed,escalated', {
+      cache: 'no-store',
+      signal,
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { alerts?: InboxAlert[] } | InboxAlert[];
+    return Array.isArray(json) ? json : (json.alerts ?? []);
+  } catch {
+    return [];
+  }
+}
+
 export function InsightInbox({ open, onClose }: Props) {
   const { language, t } = useLanguage();
   const isEs = language === 'es';
   const alertasEscudo = t.elite.areas.escudo.fiscalAnchor.alertas as Readonly<
     Record<string, string | undefined>
   >;
-  const [alerts, setAlerts] = useState<InboxAlert[]>([]);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterKey>('all');
   const [actionId, setActionId] = useState<string | null>(null);
 
-  const fetchAlerts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/sentinel/alerts?status=pending,snoozed,escalated', {
-        cache: 'no-store',
-      });
-      if (!res.ok) {
-        setAlerts([]);
-        return;
-      }
-      const json = (await res.json()) as { alerts?: InboxAlert[] } | InboxAlert[];
-      setAlerts(Array.isArray(json) ? json : json.alerts ?? []);
-    } catch {
-      setAlerts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (open) fetchAlerts();
-  }, [open, fetchAlerts]);
+  // Cerrada no consulta; cada apertura es una petición nueva.
+  const load = useMemo(() => (open ? (signal: AbortSignal) => fetchAlerts(signal) : null), [open]);
+  const { data, loading, reload } = useAsyncResource(load);
+  const alerts = data ?? NO_ALERTS;
 
   const visible = useMemo(() => {
     if (filter === 'all') return alerts;
@@ -114,7 +112,7 @@ export function InsightInbox({ open, onClose }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ alertId: id, action }),
       });
-      await fetchAlerts();
+      await reload();
     } finally {
       setActionId(null);
     }

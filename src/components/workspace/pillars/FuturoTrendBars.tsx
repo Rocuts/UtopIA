@@ -302,7 +302,6 @@ export function FuturoTrendBars({ series, language, density, balance, workspaceI
         },
       ],
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveSeries, tokens, isEs, capexMarkPoints, capexNamesByMonth]);
 
   const title = isEs ? 'Caja Proyectada' : 'Projected Cash';

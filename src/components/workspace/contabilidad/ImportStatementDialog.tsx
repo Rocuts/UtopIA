@@ -85,21 +85,31 @@ export function ImportStatementDialog({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
+  function handleRetry() {
+    setState('idle');
+    setErrorMsg(null);
+    setResult(null);
+    setFile(null);
+  }
+
   // Abrir/cerrar el <dialog> nativo en sync con la prop `open`
   useEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
     if (open) {
       if (!el.open) el.showModal();
-    } else {
-      if (el.open) el.close();
-      // Reset state al cerrar
-      setFile(null);
-      setState('idle');
-      setResult(null);
-      setErrorMsg(null);
+    } else if (el.open) {
+      el.close();
     }
   }, [open]);
+
+  // Al cerrar se descarta el archivo y el resultado, para que la próxima
+  // apertura empiece limpia.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) handleRetry();
+  }
 
   // Cierre con Escape nativo — sincronizar estado
   useEffect(() => {
@@ -183,13 +193,6 @@ export function ImportStatementDialog({
       setErrorMsg((err as Error).message ?? 'Error desconocido al importar.');
       setState('error');
     }
-  }
-
-  function handleRetry() {
-    setState('idle');
-    setErrorMsg(null);
-    setResult(null);
-    setFile(null);
   }
 
   function handleSuccessClose() {

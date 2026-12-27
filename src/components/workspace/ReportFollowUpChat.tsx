@@ -192,8 +192,8 @@ export function ReportFollowUpChat({
   const abortRef = useRef<AbortController | null>(null);
 
   // ID estable del reporte: prop > localId. Solo se genera una vez por mount.
-  const fallbackIdRef = useRef<string>(conversationIdProp ?? `report-${Date.now()}`);
-  const conversationId = conversationIdProp ?? fallbackIdRef.current;
+  const [fallbackId] = useState(() => conversationIdProp ?? `report-${Date.now()}`);
+  const conversationId = conversationIdProp ?? fallbackId;
 
   // Notificar cambios al padre solo si efectivamente cambio la lista.
   // (evita loops si el padre pasa `initialTurns` como mismo array).

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Building2, ChevronRight, Upload, CheckCircle, AlertCircle, FileText } from 'lucide-react';
+import { Building2, ChevronRight, Upload, CheckCircle, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -61,39 +61,35 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
   const [period, setPeriod] = useState('2025');
   const [instructions, setInstructions] = useState('');
 
-  // Pre-fill from extraction — guarded by a ref so debounced re-renders
-  // (e.g. autosave from useIntakePersistence) can't re-trigger prefill and
-  // yank the user back to step 0 mid-edit.
-  const hasAutoAdvancedRef = useRef(false);
-  useEffect(() => {
-    if (extractionState.status === 'idle') {
-      hasAutoAdvancedRef.current = false;
-      return;
-    }
-    if (
-      extractionState.status === 'done' &&
-      extractionState.extracted &&
-      !hasAutoAdvancedRef.current
-    ) {
-      hasAutoAdvancedRef.current = true;
-      const ext = extractionState.extracted;
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCompany(prev => ({
+  // Prefill una sola vez por extracción, en el render en que llega (la
+  // identidad del resultado la distingue de los re-renders posteriores, así que
+  // una edición del usuario nunca se pisa). Sin extracción vigente vuelve a null.
+  const extraction = extractionState.status === 'done' ? extractionState.extracted : null;
+  const [prefilledFrom, setPrefilledFrom] = useState<typeof extraction>(null);
+  if (extraction !== prefilledFrom) {
+    setPrefilledFrom(extraction);
+    if (extraction) {
+      const { company: found, fiscalPeriod } = extraction;
+      setCompany((prev) => ({
         ...prev,
-        name: ext.company.name || prev.name,
-        nit: ext.company.nit || prev.nit,
-        entityType: ext.company.entityType || prev.entityType,
-        city: ext.company.city || prev.city,
-        legalRepresentative: ext.company.legalRepresentative || prev.legalRepresentative,
-        accountant: ext.company.accountant || prev.accountant,
-        sector: ext.company.sector || prev.sector,
+        name: found.name || prev.name,
+        nit: found.nit || prev.nit,
+        entityType: found.entityType || prev.entityType,
+        city: found.city || prev.city,
+        legalRepresentative: found.legalRepresentative || prev.legalRepresentative,
+        accountant: found.accountant || prev.accountant,
+        sector: found.sector || prev.sector,
       }));
-      if (ext.fiscalPeriod) setPeriod(ext.fiscalPeriod);
-      // Auto-advance to review step
-      const timer = setTimeout(() => setCurrentStep(1), 800);
-      return () => clearTimeout(timer);
+      if (fiscalPeriod) setPeriod(fiscalPeriod);
     }
-  }, [extractionState.status, extractionState.extracted]);
+  }
+
+  // Auto-avance al paso de revisión, con una pausa para leer el resultado.
+  useEffect(() => {
+    if (!prefilledFrom) return;
+    const timer = setTimeout(() => setCurrentStep(1), 800);
+    return () => clearTimeout(timer);
+  }, [prefilledFrom]);
 
   const handleSubmit = () => {
     startNewConsultation(useCase);

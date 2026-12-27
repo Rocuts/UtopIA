@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { Bell, Plus, Trash2, RefreshCw } from 'lucide-react';
 import type { NotificationLogRow, NotificationSubscriptionRow } from '@/lib/notifications/types';
 import { SubscriptionForm } from './notifications/SubscriptionForm';
@@ -18,50 +19,34 @@ import { NotificationLogList } from './notifications/NotificationLogList';
 // AreaCard conventions (rounded-xl border border-zinc-800 bg-zinc-900/50).
 // ---------------------------------------------------------------------------
 
+async function fetchSubscriptions(signal: AbortSignal): Promise<NotificationSubscriptionRow[]> {
+  const res = await fetch('/api/notifications/subscriptions', { signal });
+  if (!res.ok) throw new Error(`${res.status}`);
+  const data = (await res.json()) as { items: NotificationSubscriptionRow[] };
+  return data.items ?? [];
+}
+
+async function fetchLog(signal: AbortSignal): Promise<NotificationLogRow[]> {
+  try {
+    const res = await fetch('/api/notifications/log', { signal });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { items: NotificationLogRow[] };
+    return data.items ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export function AlertDashboard() {
-  const [subscriptions, setSubscriptions] = useState<NotificationSubscriptionRow[]>([]);
-  const [logItems, setLogItems] = useState<NotificationLogRow[]>([]);
-  const [loadingSubs, setLoadingSubs] = useState(true);
-  const [loadingLog, setLoadingLog] = useState(true);
+  const subs = useAsyncResource(fetchSubscriptions);
+  const log = useAsyncResource(fetchLog);
+  const subscriptions = subs.data ?? [];
+  const logItems = log.data ?? [];
+  const loadingSubs = subs.loading;
+  const loadingLog = log.loading;
+  const fetchError = subs.error ? 'No se pudieron cargar las suscripciones.' : null;
   const [showForm, setShowForm] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [fetchError, setFetchError] = useState<string | null>(null);
-
-  async function fetchSubscriptions() {
-    setLoadingSubs(true);
-    try {
-      const res = await fetch('/api/notifications/subscriptions');
-      if (!res.ok) throw new Error(`${res.status}`);
-      const data = (await res.json()) as { items: NotificationSubscriptionRow[] };
-      setSubscriptions(data.items ?? []);
-    } catch {
-      setFetchError('No se pudieron cargar las suscripciones.');
-    } finally {
-      setLoadingSubs(false);
-    }
-  }
-
-  async function fetchLog() {
-    setLoadingLog(true);
-    try {
-      const res = await fetch('/api/notifications/log');
-      if (!res.ok) {
-        setLogItems([]);
-        return;
-      }
-      const data = (await res.json()) as { items: NotificationLogRow[] };
-      setLogItems(data.items ?? []);
-    } catch {
-      setLogItems([]);
-    } finally {
-      setLoadingLog(false);
-    }
-  }
-
-  useEffect(() => {
-    void fetchSubscriptions();
-    void fetchLog();
-  }, []);
 
   async function handleDelete(id: string) {
     if (!confirm('¿Cancelar esta suscripción? Ya no recibirás notificaciones en este correo.')) return;
@@ -71,7 +56,7 @@ export function AlertDashboard() {
         method: 'DELETE',
       });
       if (!res.ok) throw new Error(`${res.status}`);
-      setSubscriptions((prev) => prev.filter((s) => s.id !== id));
+      subs.setData((prev) => (prev ?? []).filter((s) => s.id !== id));
     } catch {
       alert('Error al eliminar la suscripción. Por favor intenta de nuevo.');
     } finally {
@@ -80,7 +65,8 @@ export function AlertDashboard() {
   }
 
   function handleFormSuccess(row: NotificationSubscriptionRow) {
-    setSubscriptions((prev) => {
+    subs.setData((rows) => {
+      const prev = rows ?? [];
       const exists = prev.findIndex((s) => s.id === row.id);
       if (exists >= 0) {
         return prev.map((s) => (s.id === row.id ? row : s));
@@ -108,7 +94,7 @@ export function AlertDashboard() {
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => { void fetchSubscriptions(); void fetchLog(); }}
+              onClick={() => { void subs.reload(); void log.reload(); }}
               title="Actualizar"
               className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-300"
             >

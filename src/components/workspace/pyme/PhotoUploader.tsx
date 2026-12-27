@@ -126,21 +126,22 @@ export function PhotoUploader({ bookId, onUploadsComplete }: PhotoUploaderProps)
   }, []);
 
   const goTo = useCallback((s: Stage) => {
+    if (s === 'reading') setProgress(0);
     setStage(s);
   }, []);
 
   // Animate progress bar during reading
   useEffect(() => {
-    if (stage !== 'reading') { setProgress(0); return; }
-    setProgress(0);
+    if (stage !== 'reading') return;
     const start = performance.now();
     const dur = 1_800;
     const tick = () => {
       const p = Math.min(1, (performance.now() - start) / dur);
       setProgress(p * 100);
-      if (p < 1) requestAnimationFrame(tick);
+      if (p < 1) raf = requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
+    let raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [stage]);
 
   const startUpload = useCallback(async (file: File) => {

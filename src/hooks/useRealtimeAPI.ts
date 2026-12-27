@@ -69,13 +69,16 @@ export function useRealtimeAPI(): RealtimeAPIResult {
   }, []);
 
   const calculateVolume = useCallback(() => {
-    if (!analyserRef.current || !dataArrayRef.current) return;
-    analyserRef.current.getByteFrequencyData(dataArrayRef.current as Uint8Array<ArrayBuffer>);
-    const sum = dataArrayRef.current.reduce((a, b) => a + b, 0);
-    const avg = sum / dataArrayRef.current.length;
-    // Normalize volume 0-1
-    setVolume(Math.min(avg / 128, 1));
-    animationFrameRef.current = requestAnimationFrame(calculateVolume);
+    const tick = () => {
+      if (!analyserRef.current || !dataArrayRef.current) return;
+      analyserRef.current.getByteFrequencyData(dataArrayRef.current as Uint8Array<ArrayBuffer>);
+      const sum = dataArrayRef.current.reduce((a, b) => a + b, 0);
+      const avg = sum / dataArrayRef.current.length;
+      // Normalize volume 0-1
+      setVolume(Math.min(avg / 128, 1));
+      animationFrameRef.current = requestAnimationFrame(tick);
+    };
+    tick();
   }, []);
 
   const startSession = useCallback(async () => {

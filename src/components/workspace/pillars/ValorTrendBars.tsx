@@ -71,14 +71,13 @@ export function ValorTrendBars({ series, language, density }: ValorTrendBarsProp
   const hasInterpolated = series.some((p) => p.isInterpolated);
   const empty = series.length === 0;
 
-  // Color base según métrica.
-  const baseColor: Record<Metric, string> = {
-    ebitda: tokens.info,
-    fcf: tokens.success,
-    ingresos: tokens.gold,
-  };
-
   const option = useMemo(() => {
+    // Color base según métrica.
+    const baseColor: Record<Metric, string> = {
+      ebitda: tokens.info,
+      fcf: tokens.success,
+      ingresos: tokens.gold,
+    };
     const labels = series.map((p) => p.label);
     const values = series.map((p) => {
       const v = getValue(p, metric);
@@ -157,7 +156,7 @@ export function ValorTrendBars({ series, language, density }: ValorTrendBarsProp
         },
       ],
     };
-  }, [series, metric, tokens, baseColor, isEs, language]);
+  }, [series, metric, tokens, isEs, language]);
 
   const subtitle = hasInterpolated
     ? (isEs

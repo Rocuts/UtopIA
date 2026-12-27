@@ -548,6 +548,15 @@ function PersonaCard({
 
 // ─── View ────────────────────────────────────────────────────────────────────
 
+async function fetchEmpleados(): Promise<{
+  ok: boolean;
+  empleados?: EmpleadoWire[];
+  empleador114_1?: boolean | null;
+}> {
+  const res = await fetch('/api/pyme/empleados');
+  return res.json();
+}
+
 export function MisEmpleadosView() {
   const { t } = useLanguage();
   const et = t.pyme.empleados;
@@ -558,22 +567,17 @@ export function MisEmpleadosView() {
   const [empleadorSaving, setEmpleadorSaving] = useState(false);
   const [empleadorError, setEmpleadorError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch('/api/pyme/empleados');
-      const json = (await res.json()) as {
-        ok: boolean;
-        empleados?: EmpleadoWire[];
-        empleador114_1?: boolean | null;
-      };
-      setItems(json.ok && json.empleados ? json.empleados : []);
-      if (json.ok) setEmpleador114_1(json.empleador114_1 ?? null);
-    } catch {
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    () =>
+      fetchEmpleados()
+        .then((json) => {
+          setItems(json.ok && json.empleados ? json.empleados : []);
+          if (json.ok) setEmpleador114_1(json.empleador114_1 ?? null);
+        })
+        .catch(() => setItems([]))
+        .finally(() => setLoading(false)),
+    [],
+  );
 
   const saveEmpleador = async (value: boolean | null) => {
     setEmpleadorSaving(true);

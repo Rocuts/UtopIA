@@ -157,7 +157,6 @@ export function VerdadTrendBars({ series, language, density }: VerdadTrendBarsPr
         },
       ],
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [series, metric, tokens, color, isEs]);
 
   const subtitle = hasInterpolated

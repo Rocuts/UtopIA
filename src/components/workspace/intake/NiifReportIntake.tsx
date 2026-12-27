@@ -390,15 +390,13 @@ export function NiifReportIntake() {
   const [manualUnit, setManualUnit] = useState<UnidadMonetaria | ''>('');
 
   // Derive confidence map: when extraction is done, use it; otherwise all 'none'
-  const confidenceMap: Record<string, FieldConfidence> =
-    extractionState.status === 'done' && extractionState.extracted
-      ? extractionState.extracted.confidence
-      : {};
+  const confidenceMap: Record<string, FieldConfidence> | undefined =
+    extractionState.status === 'done' ? extractionState.extracted?.confidence : undefined;
 
   const getFieldConfidence = useCallback(
     (field: string): FieldConfidence => {
       if (skippedUpload || extractionState.status !== 'done') return 'none';
-      return confidenceMap[field] ?? 'none';
+      return confidenceMap?.[field] ?? 'none';
     },
     [skippedUpload, extractionState.status, confidenceMap],
   );
@@ -414,21 +412,21 @@ export function NiifReportIntake() {
   // true cuando el usuario eligió el periodo fiscal a mano en esta sesión del
   // intake: su elección gana sobre el periodo extraído del balance.
   const fiscalPeriodEditedRef = useRef(false);
+  const { status: extractionStatus, extracted } = extractionState;
   useEffect(() => {
-    if (extractionState.status === 'idle') {
+    if (extractionStatus === 'idle') {
       hasAutoAdvancedRef.current = false;
       return;
     }
-    if (extractionState.status === 'uploading' || extractionState.status === 'extracting') {
+    if (extractionStatus === 'uploading' || extractionStatus === 'extracting') {
       stepAtUploadRef.current = step;
     }
     if (
-      extractionState.status === 'done' &&
-      extractionState.extracted &&
+      extractionStatus === 'done' &&
+      extracted &&
       !hasAutoAdvancedRef.current
     ) {
       hasAutoAdvancedRef.current = true;
-      const { extracted } = extractionState;
 
       // Pre-fill values from extraction — but never overwrite a field the
       // user already typed. OCR runs async; if they jumped ahead and started
@@ -476,7 +474,7 @@ export function NiifReportIntake() {
         return () => clearTimeout(timer);
       }
     }
-  }, [extractionState.status, extractionState.extracted, setValues, step]);
+  }, [extractionStatus, extracted, setValues, step]);
 
   const updateCompany = useCallback(
     <K extends keyof CompanyMetadata>(key: K, val: CompanyMetadata[K]) => {
@@ -734,7 +732,7 @@ export function NiifReportIntake() {
 
       {/* Detection summary banner */}
       {hasExtraction && (
-        <DetectionSummary confidence={confidenceMap} />
+        <DetectionSummary confidence={confidenceMap ?? {}} />
       )}
 
       {/* Balance de prueba.

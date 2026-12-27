@@ -668,7 +668,6 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
     if (resolvedMessages.length === 0) resolvedMessages = [initialWelcome('es')];
     setConversationId(resolvedId);
     setMessages(resolvedMessages);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Persist active conversation id
@@ -951,7 +950,7 @@ export function ChatSidebar({ className }: ChatSidebarProps) {
         userAbortedRef.current = false;
       }
     },
-    [conversationId, language, workspace],
+    [conversationId, language, resolvedUseCase, workspace],
   );
 
   const handleSubmit = useCallback(

@@ -16,7 +16,7 @@
  *   - Empty state contextual (con QuickStart si no hay ningún periodo)
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CalendarPlus,
@@ -26,6 +26,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useToast } from '@/design-system/components/Toast';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -58,6 +59,29 @@ function statusBadgeStatus(s: AccountingPeriod['status']): 'success' | 'info' | 
   return 'warning';
 }
 
+const NO_PERIODS: AccountingPeriod[] = [];
+
+interface PeriodsPayload {
+  /** Periodos del año filtrado. */
+  periods: AccountingPeriod[];
+  /** Total sin filtro (distingue "nada creado" de "nada en este año"); `null` = N/D. */
+  total: number | null;
+}
+
+async function fetchPeriods(year: number, signal: AbortSignal): Promise<PeriodsPayload> {
+  type Wire = { ok: true; periods: AccountingPeriod[] } | AccountingPeriod[];
+  const toList = (json: Wire) => (Array.isArray(json) ? json : (json.periods ?? []));
+  const [resYear, resAll] = await Promise.all([
+    fetch(`/api/accounting/periods?year=${year}`, { cache: 'no-store', signal }),
+    fetch(`/api/accounting/periods`, { cache: 'no-store', signal }),
+  ]);
+  if (!resYear.ok) throw new Error('periods_fetch_failed');
+  return {
+    periods: toList((await resYear.json()) as Wire),
+    total: resAll.ok ? toList((await resAll.json()) as Wire).length : null,
+  };
+}
+
 export function PeriodsManagementView() {
   const { t, language } = useLanguage();
   const { toast } = useToast();
@@ -68,56 +92,21 @@ export function PeriodsManagementView() {
   const currentYear = now.getFullYear();
 
   const [year, setYear] = useState<number>(currentYear);
-  const [periods, setPeriods] = useState<AccountingPeriod[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [allPeriodsCount, setAllPeriodsCount] = useState<number | null>(null);
 
   // Modales
   const [openModal, setOpenModal] = useState(false);
   const [closeTarget, setCloseTarget] = useState<AccountingPeriod | null>(null);
   const [actionInFlightId, setActionInFlightId] = useState<string | null>(null);
 
-  const fetchPeriods = useCallback(
-    async (targetYear: number) => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // Lista filtrada por año + lista global (para detectar empty global vs filtro)
-        const [resYear, resAll] = await Promise.all([
-          fetch(`/api/accounting/periods?year=${targetYear}`, { cache: 'no-store' }),
-          fetch(`/api/accounting/periods`, { cache: 'no-store' }),
-        ]);
-
-        if (!resYear.ok) throw new Error('periods_fetch_failed');
-        const jsonYear = (await resYear.json()) as
-          | { ok: true; periods: AccountingPeriod[] }
-          | AccountingPeriod[];
-        const yearList: AccountingPeriod[] = Array.isArray(jsonYear)
-          ? jsonYear
-          : jsonYear.periods ?? [];
-        setPeriods(yearList);
-
-        if (resAll.ok) {
-          const jsonAll = (await resAll.json()) as
-            | { ok: true; periods: AccountingPeriod[] }
-            | AccountingPeriod[];
-          const allList = Array.isArray(jsonAll) ? jsonAll : jsonAll.periods ?? [];
-          setAllPeriodsCount(allList.length);
-        }
-      } catch {
-        setError(isEs ? 'No se pudieron cargar los periodos.' : 'Could not load periods.');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [isEs],
-  );
-
-  useEffect(() => {
-    fetchPeriods(year);
-  }, [year, fetchPeriods]);
+  const load = useCallback((signal: AbortSignal) => fetchPeriods(year, signal), [year]);
+  const { data, loading, error: loadError, reload } = useAsyncResource(load);
+  const periods = data?.periods ?? NO_PERIODS;
+  const allPeriodsCount = data?.total ?? null;
+  const error = loadError
+    ? isEs
+      ? 'No se pudieron cargar los periodos.'
+      : 'Could not load periods.'
+    : null;
 
   // ─── Mutaciones ────────────────────────────────────────────────────────
 
@@ -154,14 +143,14 @@ export function PeriodsManagementView() {
               ? `Periodo reabierto`
               : `Period reopened`;
         toast('success', okMsg);
-        await fetchPeriods(year);
+        await reload();
       } catch {
         toast('error', isEs ? 'Falla de red.' : 'Network failure.');
       } finally {
         setActionInFlightId(null);
       }
     },
-    [fetchPeriods, isEs, toast, year],
+    [reload, isEs, toast],
   );
 
   // ─── Render ────────────────────────────────────────────────────────────
@@ -249,7 +238,7 @@ export function PeriodsManagementView() {
               year={now.getFullYear()}
               month={now.getMonth() + 1}
               variant="card"
-              onPeriodOpened={() => fetchPeriods(year)}
+              onPeriodOpened={() => void reload()}
             />
           </div>
         ) : (
@@ -369,7 +358,7 @@ export function PeriodsManagementView() {
         defaultYear={year}
         onPeriodOpened={() => {
           setOpenModal(false);
-          fetchPeriods(year);
+          void reload();
         }}
       />
       <ClosePeriodConfirmDialog
@@ -377,7 +366,7 @@ export function PeriodsManagementView() {
         onClose={() => setCloseTarget(null)}
         onClosed={() => {
           setCloseTarget(null);
-          fetchPeriods(year);
+          void reload();
         }}
       />
     </div>

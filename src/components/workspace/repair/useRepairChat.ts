@@ -160,6 +160,14 @@ export function useRepairChat(
   const [autosaveError, setAutosaveError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Ref espejo de `isLoading` para usar dentro del `consumeSSE` sin re-cerrar
+  // closures.
+  const isLoadingRef = useRef(false);
+  useEffect(() => {
+    isLoadingRef.current = isLoading;
+  }, [isLoading]);
 
   // Mantenemos el contexto inicial en una ref para que `sendMessage` no se
   // re-cree cada vez que el host pase una referencia nueva (objetos inline).
@@ -211,7 +219,6 @@ export function useRepairChat(
   // Track del conversationId que ya hidratamos, para re-hidratar si el
   // host cambia el contexto a una sesión distinta (raro, pero posible).
   const hydratedConversationIdRef = useRef<string | null>(null);
-  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightAutosaveRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -608,13 +615,6 @@ export function useRepairChat(
     },
     [isLoading, messages],
   );
-
-  // Ref espejo de `isLoading` para usar dentro del `consumeSSE` sin re-cerrar
-  // closures.
-  const isLoadingRef = useRef(false);
-  useEffect(() => {
-    isLoadingRef.current = isLoading;
-  }, [isLoading]);
 
   // Ref espejo de los nombres de tool_call por id, para que el handler de
   // `tool_result` pueda discriminar por nombre sin depender del `toolCalls`
