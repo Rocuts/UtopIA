@@ -116,6 +116,52 @@ habrían causado daño si se aplicaban tal cual**:
 
 ---
 
+## Correcciones del 2026-12-27
+
+Segunda pasada, contrastada con OWASP Top 10 (2025). Sólo se lista lo corregido.
+
+### Control de acceso (A01)
+
+- Resolver la empresa sin sesión responde **401** en todas las rutas que la usan, con un único helper
+  (`src/lib/auth/workspace-auth-response.ts`). Una prueba recorre `src/app/api/**` y exige una puerta
+  de acceso en cada ruta; las públicas están declaradas de forma explícita.
+- Las cuentas, terceros y centros de costo que llegan en una solicitud se comprueban contra la
+  empresa de la sesión (`src/lib/accounting/ownership.ts`).
+- Un objeto ajeno y uno inexistente responden el mismo 404 en suscripciones y archivos.
+- La detección de autenticación configurada usa una sola función (`isAuthConfigured`).
+
+### Destinos salientes (A01, antes SSRF)
+
+- Un solo guard de direcciones (`src/lib/security/ssrf-guard.ts`) para webhooks y ERP, con los rangos
+  no públicos de IPv4 e IPv6. La entrega de webhooks valida la IP **al conectar** y no sigue
+  redirecciones.
+- Los conectores ERP no reenvían credenciales al cambiar de origen en una redirección.
+
+### Cadena de suministro (A03)
+
+- CI con token de sólo lectura, `npm audit` crítico de producción como puerta, SBOM CycloneDX,
+  CodeQL y Dependabot agrupado.
+- `SECURITY.md` y `/.well-known/security.txt`.
+
+### Archivos y cuerpos (A06 / A08)
+
+- `.xlsx`, `.docx` y `.pdf` se miden por los bytes que **producen**, no por los que declaran; en los
+  libros se limitan además hojas, celdas y rangos combinados. El balance de apertura usa los mismos
+  topes que la carga general.
+- El tipo se comprueba por firma y, en Office, por la parte principal del documento.
+- Los textos exportados a Excel no se interpretan como fórmula; números, importes con signo y códigos
+  PUC no cambian.
+- Tope de cuerpo por ruta en el proxy y lectura acotada en `/api/v1` y en la descarga desde Blob.
+
+### Configuración y errores (A02 / A10)
+
+- `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` en las rutas con datos de empresa y
+  `Permissions-Policy` ampliada.
+- Los errores internos del Centinela, las notificaciones y el balance de apertura responden un código
+  estable; el detalle queda en el servidor.
+
+---
+
 ## Riesgos aceptados
 
 **Cluster `@workflow/*` — 13 *high* que no se pueden parchear.** Las alertas son circulares entre los

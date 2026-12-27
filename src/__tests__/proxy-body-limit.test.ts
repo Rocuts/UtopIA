@@ -32,3 +32,10 @@ describe('tope de cuerpo en el proxy', () => {
     expect((await post('/api/v1/trial-balances', 3 * MB)).status).toBe(200);
   });
 });
+
+it('security.txt se sirve sin sesión', async () => {
+  vi.stubEnv('BETTER_AUTH_SECRET', 'test-only-secret');
+  const res = await proxy(new NextRequest('https://example.com/.well-known/security.txt'));
+  expect(res.status).toBe(200);
+  expect(res.headers.get('location')).toBeNull();
+});

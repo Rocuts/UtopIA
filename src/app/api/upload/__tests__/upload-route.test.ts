@@ -608,7 +608,7 @@ describe('/api/upload — descarga desde Blob', () => {
     );
 
   it('no sigue redirecciones y corta el contenido que supera el tope', async () => {
-    const f = vi.fn(async (_url: string, _init?: RequestInit) =>
+    const f = vi.fn<typeof fetch>(async () =>
       new Response('x', { headers: { 'content-length': String(101 * 1024 * 1024) } }),
     );
     vi.stubGlobal('fetch', f);
