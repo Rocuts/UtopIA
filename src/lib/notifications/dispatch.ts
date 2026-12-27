@@ -108,25 +108,7 @@ export async function dispatch(
     return { attempted: 0, sent: 0, skipped: 0, failed: 0, perRecipient: [] };
   }
 
-  // 1. Idempotency check.
-  const existing = await repo.checkIdempotency(input.workspaceId, input.idempotencyKey);
-  if (existing.length > 0) {
-    return {
-      attempted: existing.length,
-      sent: 0,
-      skipped: existing.length,
-      failed: 0,
-      perRecipient: existing.map((e) => ({
-        subscriptionId: e.subscriptionId ?? '',
-        channel: e.channel as NotificationChannel,
-        recipientId: e.recipientId,
-        status: 'skipped' as const,
-        errorMessage: 'idempotency_hit',
-      })),
-    };
-  }
-
-  // 2. Load active subscriptions for this workspace + event.
+  // 1. Load active subscriptions for this workspace + event.
   const subs = await repo.getActiveSubscriptions(
     input.workspaceId,
     input.event,
@@ -136,6 +118,15 @@ export async function dispatch(
   if (subs.length === 0) {
     return { attempted: 0, sent: 0, skipped: 0, failed: 0, perRecipient: [] };
   }
+
+  // 2. Idempotency per recipient: the log stores one key per subscription, so a
+  // retried run only reaches the people who have not been served yet.
+  const keyFor = (subscriptionId: string) => `${input.idempotencyKey}:${subscriptionId}`;
+  const handled = new Set(
+    (await repo.checkIdempotency(input.workspaceId, subs.map((s) => keyFor(s.id)))).map(
+      (row) => row.idempotencyKey,
+    ),
+  );
 
   const resend = getResend();
   const from = fromAddress();
@@ -150,6 +141,18 @@ export async function dispatch(
   // 3. Dispatch per subscription.
   for (const sub of subs) {
     const channel = sub.channel as NotificationChannel;
+
+    if (handled.has(keyFor(sub.id))) {
+      perRecipient.push({
+        subscriptionId: sub.id,
+        channel,
+        recipientId: sub.recipientId,
+        status: 'skipped',
+        errorMessage: 'idempotency_hit',
+      });
+      skipped++;
+      continue;
+    }
 
     if (channel === 'email') {
       if (!resend) {
@@ -170,7 +173,7 @@ export async function dispatch(
           channel,
           recipientId: sub.recipientId,
           payload: input.payload,
-          idempotencyKey: `${input.idempotencyKey}:${sub.id}`,
+          idempotencyKey: keyFor(sub.id),
           status: 'skipped',
           errorMessage: 'resend_key_missing',
           attempts: 1,
@@ -195,7 +198,7 @@ export async function dispatch(
           channel,
           recipientId: sub.recipientId,
           payload: input.payload,
-          idempotencyKey: `${input.idempotencyKey}:${sub.id}`,
+          idempotencyKey: keyFor(sub.id),
           status: 'failed',
           errorMessage: 'render_failed',
           attempts: 1,
@@ -210,8 +213,10 @@ export async function dispatch(
           subject,
           html,
         });
+        // The SDK reports a rejection in `error`; it does not throw.
+        if (result.error) throw new Error(result.error.message);
 
-        const messageId = (result.data as { id?: string } | null)?.id;
+        const messageId = result.data?.id;
         perRecipient.push({
           subscriptionId: sub.id,
           channel,
@@ -228,7 +233,7 @@ export async function dispatch(
           recipientId: sub.recipientId,
           payload: input.payload,
           providerMessageId: messageId ?? null,
-          idempotencyKey: `${input.idempotencyKey}:${sub.id}`,
+          idempotencyKey: keyFor(sub.id),
           status: 'sent',
           attempts: 1,
         });
@@ -249,7 +254,7 @@ export async function dispatch(
           channel,
           recipientId: sub.recipientId,
           payload: input.payload,
-          idempotencyKey: `${input.idempotencyKey}:${sub.id}`,
+          idempotencyKey: keyFor(sub.id),
           status: 'failed',
           errorMessage: msg,
           attempts: 1,
@@ -266,7 +271,7 @@ export async function dispatch(
         channel,
         recipientId: sub.recipientId,
         payload: input.payload,
-        idempotencyKey: `${input.idempotencyKey}:${sub.id}`,
+        idempotencyKey: keyFor(sub.id),
         status: 'skipped',
         errorMessage: rec.errorMessage ?? null,
         attempts: 1,
@@ -282,7 +287,7 @@ export async function dispatch(
         channel,
         recipientId: sub.recipientId,
         payload: input.payload,
-        idempotencyKey: `${input.idempotencyKey}:${sub.id}`,
+        idempotencyKey: keyFor(sub.id),
         status: 'skipped',
         errorMessage: rec.errorMessage ?? null,
         attempts: 1,

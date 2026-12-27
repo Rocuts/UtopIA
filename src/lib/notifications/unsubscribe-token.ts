@@ -1,13 +1,16 @@
 /**
- * HMAC-SHA256 tokens for one-click unsubscribe links.
+ * Enlaces firmados (HMAC-SHA256) de los correos de avisos: se usan sin iniciar
+ * sesión.
  *
- * token = base64url(HMAC-SHA256(subscriptionId, UTOPIA_INTERNAL_SECRET))
+ *   baja         → base64url(HMAC(subscriptionId)); no vence.
+ *   confirmación → `<vence>.<base64url(HMAC("confirm:" + id + ":" + vence))>`.
  *
- * The token is appended to the email as ?token=<x> so recipients can
- * unsubscribe without logging in. The route /api/notifications/unsubscribe
- * verifies the signature before deactivating the subscription.
+ * El prefijo separa los dos usos: un enlace de baja no sirve para confirmar.
  */
 import { createHmac, timingSafeEqual } from 'crypto';
+import { publicBaseUrl } from './public-url';
+
+const CONFIRM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function secret(): string {
   const s = process.env.UTOPIA_INTERNAL_SECRET;
@@ -15,33 +18,45 @@ function secret(): string {
   return s;
 }
 
-export function buildUnsubscribeToken(subscriptionId: string): string {
-  const mac = createHmac('sha256', secret())
-    .update(subscriptionId)
-    .digest('base64url');
-  return mac;
+function sign(message: string): string {
+  return createHmac('sha256', secret()).update(message).digest('base64url');
 }
 
-export function verifyUnsubscribeToken(
-  subscriptionId: string,
-  token: string,
-): boolean {
+function matches(message: string, token: string): boolean {
   try {
-    const expected = buildUnsubscribeToken(subscriptionId);
-    const a = Buffer.from(expected);
+    const a = Buffer.from(sign(message));
     const b = Buffer.from(token);
-    if (a.length !== b.length) return false;
-    return timingSafeEqual(a, b);
+    return a.length === b.length && timingSafeEqual(a, b);
   } catch {
     return false;
   }
 }
 
-export function buildUnsubscribeUrl(
-  subscriptionId: string,
-  baseUrl?: string,
-): string {
-  const base = baseUrl ?? process.env.NEXTAUTH_URL ?? process.env.NEXT_PUBLIC_BASE_URL ?? 'https://app.utopia.co';
-  const token = buildUnsubscribeToken(subscriptionId);
-  return `${base}/api/notifications/unsubscribe?token=${encodeURIComponent(token)}&id=${encodeURIComponent(subscriptionId)}`;
+export function buildUnsubscribeToken(subscriptionId: string): string {
+  return sign(subscriptionId);
+}
+
+export function verifyUnsubscribeToken(subscriptionId: string, token: string): boolean {
+  return matches(subscriptionId, token);
+}
+
+export function buildUnsubscribeUrl(subscriptionId: string, baseUrl = publicBaseUrl()): string {
+  const query = new URLSearchParams({ token: buildUnsubscribeToken(subscriptionId), id: subscriptionId });
+  return `${baseUrl}/api/notifications/unsubscribe?${query}`;
+}
+
+export function buildConfirmToken(subscriptionId: string, now = Date.now()): string {
+  const expires = now + CONFIRM_TTL_MS;
+  return `${expires}.${sign(`confirm:${subscriptionId}:${expires}`)}`;
+}
+
+export function verifyConfirmToken(subscriptionId: string, token: string, now = Date.now()): boolean {
+  const [expires, mac, ...rest] = token.split('.');
+  if (!mac || rest.length > 0 || !/^\d{1,15}$/.test(expires) || Number(expires) < now) return false;
+  return matches(`confirm:${subscriptionId}:${expires}`, mac);
+}
+
+export function buildConfirmUrl(subscriptionId: string): string {
+  const query = new URLSearchParams({ id: subscriptionId, token: buildConfirmToken(subscriptionId) });
+  return `${publicBaseUrl()}/avisos/confirmar?${query}`;
 }

@@ -3,8 +3,8 @@
 // por la IA» con cifras presentadas como datos del cliente ($1.240M en saldos
 // a favor, tasa efectiva 28,4 %, TRM $4.300, «NIT dígito 7 · vence en 6
 // días»). Ahora lista las alertas reales del Centinela (/api/sentinel/alerts)
-// o un estado vacío/errores rotulados; las suscripciones (que no persistían)
-// quedan rotuladas «Módulo en preparación».
+// o un estado vacío/errores rotulados. Los avisos por correo ya funcionan: la
+// página carga la lista de la API (ver email-subscriptions.test.tsx).
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
@@ -19,6 +19,7 @@ vi.mock('@/context/LanguageContext', async () => {
 
 import AlertasPage from '../page';
 import { AlertCenterView } from '../AlertCenterView';
+import { ToastProvider } from '@/design-system/components/Toast';
 import { sortAlerts, toAlerts, type AlertItem } from '@/components/notifications/alerts';
 
 const text = (html: string) =>
@@ -49,12 +50,14 @@ describe('/workspace/alertas — sin alertas de maqueta', () => {
     expect(src).toContain("fetch('/api/sentinel/alerts?status=pending,snoozed,escalated'");
   });
 
-  it('render inicial (cargando): ninguna alerta fija ni cifra de maqueta; suscripciones rotuladas en preparación', () => {
+  it('render inicial (cargando): ninguna alerta fija ni cifra de maqueta; los avisos por correo se cargan, sin rótulo «en preparación»', () => {
     state.lang = 'es';
-    const html = text(renderToStaticMarkup(<AlertasPage />));
+    const html = text(renderToStaticMarkup(<ToastProvider><AlertasPage /></ToastProvider>));
     for (const re of CIFRAS_MAQUETA) expect(html).not.toMatch(re);
     expect(html).toContain('Alertas');
-    expect(html).toContain('Módulo en preparación');
+    expect(html).toContain('Avisos por correo');
+    expect(html).toContain('Cargando los correos');
+    expect(html).not.toContain('Módulo en preparación');
     expect(html).not.toMatch(/Renta Grandes Contribuyentes|Saldo a favor IVA sin radicar/);
   });
 

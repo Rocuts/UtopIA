@@ -178,6 +178,7 @@ export function IntakeUploadStep({
   total,
   c,
   onSkip,
+  keptNote,
   accept = '.pdf,.docx,.doc,.xlsx,.xls,.csv,.jpg,.jpeg,.png',
 }: {
   extraction: ReturnType<typeof useDocumentExtraction>;
@@ -187,6 +188,8 @@ export function IntakeUploadStep({
   total: number;
   c: IntakeCommon;
   onSkip: () => void;
+  /** Hay un documento de antes: se puede seguir con él o subir otro. */
+  keptNote?: string | null;
   accept?: string;
 }) {
   const { state, uploadAndExtract, reset } = extraction;
@@ -235,6 +238,7 @@ export function IntakeUploadStep({
         </div>
       ) : (
         <>
+          {keptNote && <p className="border-l-2 border-n-900 pl-3 text-md text-n-1000">{keptNote}</p>}
           <FileUploadZone
             accept={accept}
             onUpload={uploadAndExtract}
@@ -242,9 +246,11 @@ export function IntakeUploadStep({
             label={c.dropzoneLabel}
             sublabel={sublabel}
           />
-          <button type="button" onClick={onSkip} className={TEXT_BUTTON}>
-            {c.manualFill}
-          </button>
+          {!keptNote && (
+            <button type="button" onClick={onSkip} className={TEXT_BUTTON}>
+              {c.manualFill}
+            </button>
+          )}
         </>
       )}
     </div>

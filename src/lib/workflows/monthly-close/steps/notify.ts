@@ -16,11 +16,10 @@
 
 import type { CloseMonthInput } from '@/lib/accounting/closing/types';
 import type { NotificationsPort, PeriodLockedPayload } from '@/lib/notifications/types';
+import { publicBaseUrl } from '@/lib/notifications/public-url';
 import { getDb } from '@/lib/db/client';
 import { queryDocumentsVerifiedPct } from '@/lib/kpis/pillar-view';
 import { getPeriodById, getWorkspaceName } from '../repository';
-
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://app.utopia.co';
 
 export async function sendLockNotification(
   input: CloseMonthInput & {
@@ -70,6 +69,7 @@ export async function sendLockNotification(
     return { sent: false, error: String(err) };
   }
 
+  const baseUrl = publicBaseUrl();
   const payload: PeriodLockedPayload = {
     workspaceName,
     periodLabel,
@@ -84,9 +84,9 @@ export async function sendLockNotification(
       futuro: { freeCashFlowProjectedCop: null },
     },
     links: {
-      viewReportUrl: `${BASE_URL}/workspace/contabilidad?run=${runId}`,
-      shareReportUrl: input.pdfUrl ?? `${BASE_URL}/workspace/contabilidad?run=${runId}`,
-      viewAnomaliesUrl: `${BASE_URL}/workspace/contabilidad/cierre?run=${runId}`,
+      viewReportUrl: `${baseUrl}/workspace/contabilidad?run=${runId}`,
+      shareReportUrl: input.pdfUrl ?? `${baseUrl}/workspace/contabilidad?run=${runId}`,
+      viewAnomaliesUrl: `${baseUrl}/workspace/contabilidad/asientos?period=${periodId}`,
     },
   };
 

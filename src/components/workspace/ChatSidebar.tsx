@@ -37,7 +37,7 @@ import type { SuggestedRoute } from '@/lib/agents/types';
 import { resolveNav } from '@/components/workspace/shell/nav-map';
 import { uploadDocument } from '@/lib/upload/blob-client';
 import { Answer, CitedNorms, Composer, IconButton, Question, Turn, Working } from './chat/Conversation';
-import { loadConnections } from './erp-connections';
+import { connectedErpProviders } from './erp-connections-store';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -506,12 +506,8 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
       userAbortedRef.current = false;
 
       try {
-        // Read connected ERP provider names from localStorage (provider names only — no credentials).
-        // Credentials are resolved server-side from the encrypted erp_credentials table.
-        let erpProviders: string[] = [];
-        try {
-          erpProviders = loadConnections(window.localStorage).map((c) => c.provider);
-        } catch { erpProviders = []; }
+        // Sólo los nombres: el servidor busca la llave de cada uno en su propia base.
+        const erpProviders = await connectedErpProviders();
 
         const payload = {
           messages: history.map((m) => ({ id: m.id, role: m.role, content: m.content })),

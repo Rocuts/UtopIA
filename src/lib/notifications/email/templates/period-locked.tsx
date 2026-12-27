@@ -92,9 +92,19 @@ export function PeriodLockedEmail({
     ? '⚠️ 1+1 | Cierre de Mes con Salvedades'
     : '🛡️ 1+1 | Cierre de Mes Exitoso';
 
-  const bodyText = withWarnings
-    ? `el ciclo contable de <strong>${workspaceName}</strong> ha sido cerrado con salvedades. Revisa las advertencias antes de distribuir los estados financieros. Período: <strong>${periodLabel}</strong> — Estatus: <strong>CERRADO CON SALVEDADES ⚠️</strong>.`
-    : `el ciclo contable de <strong>${workspaceName}</strong> ha sido cerrado y blindado. Tu Verdad Financiera está lista para revisión. Período: <strong>${periodLabel}</strong> — Estatus: <strong>BLOQUEADO 🔒</strong>.`;
+  const bodyText = withWarnings ? (
+    <>
+      Hola, el ciclo contable de <strong>{workspaceName}</strong> ha sido cerrado con salvedades. Revisa las
+      advertencias antes de distribuir los estados financieros. Período: <strong>{periodLabel}</strong> —
+      Estatus: <strong>CERRADO CON SALVEDADES ⚠️</strong>.
+    </>
+  ) : (
+    <>
+      Hola, el ciclo contable de <strong>{workspaceName}</strong> ha sido cerrado y blindado. Tu Verdad
+      Financiera está lista para revisión. Período: <strong>{periodLabel}</strong> — Estatus:{' '}
+      <strong>BLOQUEADO 🔒</strong>.
+    </>
+  );
 
   return (
     <html lang="es">
@@ -199,10 +209,9 @@ export function PeriodLockedEmail({
                     {/* Body text */}
                     <tr>
                       <td style={{ padding: '28px 32px 20px' }}>
-                        <p
-                          style={{ margin: 0, fontSize: '15px', lineHeight: 1.7, color: TEXT }}
-                          dangerouslySetInnerHTML={{ __html: `Hola, ${bodyText}` }}
-                        />
+                        <p style={{ margin: 0, fontSize: '15px', lineHeight: 1.7, color: TEXT }}>
+                          {bodyText}
+                        </p>
                       </td>
                     </tr>
 

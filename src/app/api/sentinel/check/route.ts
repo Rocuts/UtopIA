@@ -93,9 +93,12 @@ export async function POST(req: Request) {
     // ya suscrita y activa en ESTE workspace; en cualquier otro caso se cae a
     // la suscripción registrada, y si no hay ninguna no se envía nada.
     // Auditoría 2026-08 — `sentinel-recipient-arbitrario`.
+    //
+    // Las alertas no son uno de los avisos que se ofrecen al suscribirse: sólo
+    // van a quien aceptó recibir todo (`'*'`), no a quien pidió los cierres.
     // ---------------------------------------------------------------------
     const subs = await db
-      .select({ email: notificationSubscriptions.email })
+      .select({ email: notificationSubscriptions.email, events: notificationSubscriptions.events })
       .from(notificationSubscriptions)
       .where(
         and(
@@ -104,8 +107,9 @@ export async function POST(req: Request) {
           eq(notificationSubscriptions.active, true),
         ),
       );
+    const optedIn = subs.filter((s) => s.events.includes('*'));
     const allowed = new Set(
-      subs
+      optedIn
         .map((s) => s.email?.trim().toLowerCase())
         .filter((e): e is string => Boolean(e)),
     );
@@ -113,7 +117,7 @@ export async function POST(req: Request) {
     const recipient =
       requested && allowed.has(requested)
         ? requested
-        : (subs[0]?.email?.trim().toLowerCase() ?? undefined);
+        : (optedIn[0]?.email?.trim().toLowerCase() ?? undefined);
 
     // Cargar preprocessed (con curator inyectado) si hay periodo.
     let preprocessed = null;

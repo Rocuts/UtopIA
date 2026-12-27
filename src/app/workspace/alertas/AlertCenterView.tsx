@@ -3,9 +3,11 @@
 /**
  * AlertCenterView — lista de alertas por gravedad y fecha (sin fetch).
  *
- * Sólo pinta las alertas registradas que carga la página. Las suscripciones no
- * persistían (e2e-niif-15): siguen rotuladas «Módulo en preparación».
+ * Sólo pinta las alertas registradas que carga la página, y debajo la sección
+ * de avisos por correo que ésta le pasa.
  */
+
+import type { ReactNode } from 'react';
 
 import { AlertList } from '@/components/notifications/AlertList';
 import type { AlertAction, AlertItem } from '@/components/notifications/alerts';
@@ -27,6 +29,7 @@ export interface AlertCenterViewProps {
   onAction?: (id: string, action: AlertAction) => void;
   busyId?: string | null;
   actionFailed?: boolean;
+  subscriptions?: ReactNode;
 }
 
 const FILTERS: AlertCenterFilter[] = ['todas', 'escudo', 'verdad', 'valor', 'futuro'];
@@ -40,6 +43,7 @@ export function AlertCenterView({
   onAction,
   busyId,
   actionFailed,
+  subscriptions,
 }: AlertCenterViewProps) {
   const { t } = useLanguage();
   const ac = t.elite.alertCenter;
@@ -113,12 +117,7 @@ export function AlertCenterView({
         )}
       </section>
 
-      <section className="mt-14 max-w-2xl" data-module-status="in-preparation">
-        <h2 className="font-heading text-xl text-n-1000">{ac.subscriptionsTitle}</h2>
-        <p className="mt-2 text-sm text-n-700">
-          {t.elite.dataStatus.moduleInPreparation}. {ac.subscriptionsBody}
-        </p>
-      </section>
+      {subscriptions && <div className="mt-14">{subscriptions}</div>}
     </div>
   );
 }

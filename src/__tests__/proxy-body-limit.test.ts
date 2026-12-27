@@ -51,3 +51,19 @@ it('la lectura del último balance no comparte el cupo del análisis fiscal con 
   expect(await status('/api/escudo/fiscal-anchor', 60)).toBe(200);
   expect(await status('/api/escudo/fiscal', 11)).toBe(429);
 });
+
+it('desconectar un ERP: sólo desde el propio sitio y con su propio cupo', async () => {
+  const pedir = (origin: string | null, ip: string) =>
+    proxy(
+      new NextRequest('https://example.com/api/erp/disconnect', {
+        method: 'POST',
+        headers: { host: 'example.com', 'x-real-ip': ip, ...(origin ? { origin } : {}) },
+      }),
+    );
+  expect((await pedir('https://example.com', '203.0.113.8')).status).toBe(200);
+  expect((await pedir('https://otro.example', '203.0.113.8')).status).toBe(403);
+  expect((await pedir(null, '203.0.113.8')).status).toBe(403);
+  let last = 0;
+  for (let i = 0; i < 11; i++) last = (await pedir('https://example.com', '203.0.113.9')).status;
+  expect(last).toBe(429);
+});

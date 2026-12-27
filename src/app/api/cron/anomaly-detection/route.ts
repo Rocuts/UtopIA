@@ -24,6 +24,7 @@ import { getDb } from '@/lib/db/client';
 import { workspaces, accountingPeriods, reports } from '@/lib/db/schema';
 import { runForensicScan } from '@/lib/agents/financial/audit/forensic';
 import type { ForensicScanResult } from '@/lib/agents/financial/audit/forensic';
+import { publicBaseUrl } from '@/lib/notifications/public-url';
 import { checkCronAuth } from '@/lib/security/cron-auth';
 
 export const maxDuration = 300;
@@ -44,8 +45,11 @@ function buildIdempotencyKey(
 // Dispatch notification (dynamic import para no crear coupling duro con WS6)
 // ---------------------------------------------------------------------------
 
+/** En un correo una ruta relativa no abre nada. */
+const absolute = (url: string) => (url.startsWith('/') ? `${publicBaseUrl()}${url}` : url);
+
 async function maybeSendAnomalyNotification(
-  workspaceId: string,
+  { id: workspaceId, name }: { id: string; name: string | null },
   result: ForensicScanResult,
   periodLabel: string,
   idempotencyKey: string,
@@ -63,6 +67,7 @@ async function maybeSendAnomalyNotification(
         `evaluaron (${result.rulesFailed.join(', ') || 'omitidas'}); el puntaje no equivale a "limpio".`
       : null;
     if (!topAnomaly && !coberturaNota) return;
+    const workspaceName = name ?? 'su empresa';
     const defaultReviewUrl = `/workspace/contabilidad/asientos?period=${result.periodId}`;
 
     await dispatch({
@@ -71,22 +76,22 @@ async function maybeSendAnomalyNotification(
       idempotencyKey: `${idempotencyKey}:notify`,
       payload: topAnomaly
         ? {
-            workspaceName: workspaceId, // Se enriquece con nombre real si disponible
+            workspaceName,
             periodLabel,
             anomalyKind: topAnomaly.kind,
             description: coberturaNota
               ? `${topAnomaly.description} ${coberturaNota}`
               : topAnomaly.description,
             severity: topAnomaly.severity,
-            reviewUrl: topAnomaly.reviewUrl ?? defaultReviewUrl,
+            reviewUrl: absolute(topAnomaly.reviewUrl ?? defaultReviewUrl),
           }
         : {
-            workspaceName: workspaceId,
+            workspaceName,
             periodLabel,
             anomalyKind: 'cobertura_parcial',
             description: coberturaNota ?? '',
             severity: 'medium',
-            reviewUrl: defaultReviewUrl,
+            reviewUrl: absolute(defaultReviewUrl),
           },
     });
   } catch (err) {
@@ -209,7 +214,7 @@ export async function GET(request: NextRequest) {
         // parcial (un escaneo incompleto con score 100 no es "limpio").
         const hasHighAnomaly = result.bySeverity.high > 0;
         if (result.score < 70 || hasHighAnomaly || result.coverage === 'parcial') {
-          await maybeSendAnomalyNotification(ws.id, result, periodLabel, idempotencyKey);
+          await maybeSendAnomalyNotification(ws, result, periodLabel, idempotencyKey);
         }
 
         summary.push({

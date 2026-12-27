@@ -124,7 +124,7 @@ describe('ERPConnector — diálogos modales', () => {
   });
 
   it('las acciones de cada fila nombran el programa sobre el que actúan', () => {
-    for (const accion of ['Conectar', 'Leer datos de', 'Quitar']) {
+    for (const accion of ['Conectar', 'Leer datos de', 'Desconectar']) {
       expect(limpio).toContain(`aria-label={es ? \`${accion} \${p.name}\``);
     }
   });

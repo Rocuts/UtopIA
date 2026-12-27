@@ -39,7 +39,7 @@ import { UserMessage } from './chat/UserMessage';
 import { AssistantMessage } from './chat/AssistantMessage';
 import { StarterChips } from './chat/StarterChips';
 import { REPORT_MESSAGE_PREFIX } from '@/context/useIntakeReports';
-import { loadConnections } from './erp-connections';
+import { connectedErpProviders } from './erp-connections-store';
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -280,12 +280,8 @@ export function ChatWorkspace({
     userAbortedRef.current = false;
 
     try {
-      // Read connected ERP provider names from localStorage (provider names only — no credentials).
-      // Credentials are resolved server-side from the encrypted erp_credentials table.
-      let erpProviders: string[] = [];
-      try {
-        erpProviders = loadConnections(window.localStorage).map((c) => c.provider);
-      } catch { /* ignore malformed data */ }
+      // Sólo los nombres: el servidor busca la llave de cada uno en su propia base.
+      const erpProviders = await connectedErpProviders();
 
       // El servidor (chatRequestSchema) rechaza >50 mensajes y mensajes
       // >10.000 chars — recortamos defensivamente antes de enviar.

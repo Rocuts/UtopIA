@@ -4,8 +4,8 @@
  * ERPConnector — tabla de programas contables: qué entrega cada uno, si está
  * conectado, cuándo se leyó y la acción que sigue.
  *
- * La lista de conexiones es la de este navegador (`erp-connections.ts`); las
- * llaves viven en el servidor.
+ * La lista de conexiones es la de la empresa en el servidor, donde también viven
+ * las llaves (`erp-connections-store.ts`).
  */
 
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -16,7 +16,15 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import type { ERPProvider } from '@/lib/erp/types';
 import { controlClass, Notice, TableScroll, TextLink } from './accounting/ui';
-import { ERP_NAMES, loadConnections, quedoGuardada, saveConnections, type StoredConnection } from './erp-connections';
+import { ERP_NAMES, quedoGuardada } from './erp-connections';
+import {
+  disconnectErp,
+  markErpRead,
+  refreshErpConnections,
+  useErpConnections,
+  type DisconnectOutcome,
+  type ErpConnection,
+} from './erp-connections-store';
 
 // ─── Provider data ───────────────────────────────────────────────────────────
 
@@ -49,6 +57,8 @@ const INTERNATIONAL_PROVIDERS: Provider[] = [
   provider('xero', ['Balance', 'Facturas', 'Contactos']),
   provider('odoo', ['PUC', 'Balance', 'Facturas', 'Movimientos', 'Contactos']),
 ];
+
+const LISTED = new Set([...COLOMBIAN_PROVIDERS, ...INTERNATIONAL_PROVIDERS].map((p) => p.id));
 
 const CAPABILITY_LABELS: Record<Capability, { es: string; en: string }> = {
   PUC: { es: 'plan de cuentas', en: 'chart of accounts' },
@@ -216,7 +226,8 @@ function ConnectModal({
 }: {
   provider: Provider;
   onClose: () => void;
-  onConnected: (companyName: string) => void;
+  /** Se espera a que la lista de la empresa ya muestre la conexión. */
+  onConnected: () => Promise<void>;
 }) {
   const { language } = useLanguage();
   const es = language === 'es';
@@ -240,7 +251,7 @@ function ConnectModal({
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
       if (quedoGuardada(response.ok, data)) {
-        onConnected(fields.companyId?.trim() || provider.name);
+        await onConnected();
         return;
       }
       const detail = data?.error ?? '';
@@ -325,27 +336,79 @@ function ConnectModal({
   );
 }
 
-// ─── Remove from the list ────────────────────────────────────────────────────
+// ─── Disconnect ──────────────────────────────────────────────────────────────
 
-function RemoveModal({ provider, onConfirm, onCancel }: { provider: Provider; onConfirm: () => void; onCancel: () => void }) {
+function DisconnectModal({
+  provider,
+  connectionId,
+  onClose,
+  onDisconnected,
+}: {
+  provider: Provider;
+  connectionId: string;
+  onClose: () => void;
+  onDisconnected: (outcome: 'done' | 'gone') => void;
+}) {
   const { language } = useLanguage();
   const es = language === 'es';
+  const [working, setWorking] = useState(false);
+  const [failure, setFailure] = useState<Exclude<DisconnectOutcome, 'done' | 'gone'> | null>(null);
+
+  async function confirm() {
+    setWorking(true);
+    setFailure(null);
+    const outcome = await disconnectErp(connectionId);
+    setWorking(false);
+    if (outcome === 'done' || outcome === 'gone') onDisconnected(outcome);
+    else setFailure(outcome);
+  }
+
   return (
     <Dialog
-      title={es ? `Quitar ${provider.name}` : `Remove ${provider.name}`}
-      onClose={onCancel}
+      title={es ? `Desconectar ${provider.name}` : `Disconnect ${provider.name}`}
+      onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onCancel}>{es ? 'Cancelar' : 'Cancel'}</Button>
-          <Button variant="danger" onClick={onConfirm}>{es ? 'Quitar de la lista' : 'Remove from the list'}</Button>
+          <Button variant="secondary" onClick={onClose}>{es ? 'Cancelar' : 'Cancel'}</Button>
+          <Button variant="danger" onClick={() => void confirm()} loading={working}>
+            {es ? 'Desconectar' : 'Disconnect'}
+          </Button>
         </>
       }
     >
-      <p className="leading-body">
-        {es
-          ? `Este navegador deja de mostrar la conexión y el asistente deja de consultarla. La llave sigue guardada en el servidor: para anularla, revóquela en ${provider.name}.`
-          : `This browser stops showing the connection and the assistant stops using it. The key stays on the server: to void it, revoke it in ${provider.name}.`}
-      </p>
+      <div className="space-y-3 leading-body">
+        <p>
+          {es
+            ? `Se deja de traer información de ${provider.name} para toda la empresa, también desde otros equipos, y el asistente deja de consultarlo. La llave guardada en el servidor se borra.`
+            : `Information from ${provider.name} stops coming in for the whole company, on other computers too, and the assistant stops consulting it. The key stored on the server is deleted.`}
+        </p>
+        <p>
+          {es
+            ? 'Lo ya registrado se conserva: asientos, balances e informes no cambian.'
+            : 'What is already recorded is kept: journal entries, balances and reports do not change.'}
+        </p>
+        <p className="text-n-700">
+          {es
+            ? `Para volver a conectarlo tendrá que escribir los datos de acceso. Si además quiere anular la llave, hágalo en ${provider.name}.`
+            : `To connect it again you will need to enter the access details. To void the key itself, do it in ${provider.name}.`}
+        </p>
+        {failure && (
+          <Notice alert>
+            {failure === 'session' ? (
+              <>
+                {es
+                  ? 'No se desconectó porque no hay una sesión iniciada. '
+                  : 'It was not disconnected because you are not signed in. '}
+                <TextLink href="/login">{es ? 'Iniciar sesión' : 'Sign in'}</TextLink>
+              </>
+            ) : es ? (
+              'No se pudo confirmar la desconexión. Vuelva a intentar en un momento.'
+            ) : (
+              'The disconnection could not be confirmed. Try again in a moment.'
+            )}
+          </Notice>
+        )}
+      </div>
     </Dialog>
   );
 }
@@ -486,50 +549,78 @@ function SyncModal({ provider, onClose, onSyncComplete }: { provider: Provider; 
 
 // ─── Format helpers ──────────────────────────────────────────────────────────
 
+function formatDay(iso: string, language: 'es' | 'en'): string {
+  return new Date(iso).toLocaleDateString(language === 'es' ? 'es-CO' : 'en-US', { dateStyle: 'medium' });
+}
+
 function formatReadDate(iso: string, language: 'es' | 'en'): string {
   return new Date(iso).toLocaleString(language === 'es' ? 'es-CO' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 // ─── Table ───────────────────────────────────────────────────────────────────
 
-type OpenDialog = { kind: 'connect' | 'sync' | 'remove'; provider: Provider };
+type OpenDialog =
+  | { kind: 'connect' | 'sync'; provider: Provider }
+  | { kind: 'disconnect'; provider: Provider; connectionId: string };
 
 export function ERPConnector() {
   const { t, language } = useLanguage();
   const es = language === 'es';
-  const [connections, setConnections] = useState<StoredConnection[]>([]);
+  const { status, list: connections } = useErpConnections();
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage sólo existe en el navegador
-    setConnections(loadConnections(window.localStorage));
-  }, []);
-
-  /** Reemplaza (o quita, con `null`) la entrada de un proveedor. */
-  const store = useCallback((id: ERPProvider, next: StoredConnection | null) => {
-    const others = loadConnections(window.localStorage).filter((c) => c.provider !== id);
-    const list = next ? [...others, next] : others;
-    saveConnections(window.localStorage, list);
-    setConnections(list);
+    void refreshErpConnections();
   }, []);
 
   const close = useCallback(() => setDialog(null), []);
-  const open = (kind: OpenDialog['kind'], provider: Provider) => {
+  const open = (next: OpenDialog) => {
     setDone(null);
-    setDialog({ kind, provider });
+    setDialog(next);
   };
 
   const groups = [
     { title: es ? 'Colombianos' : 'Colombian', providers: COLOMBIAN_PROVIDERS },
     { title: es ? 'Internacionales' : 'International', providers: INTERNATIONAL_PROVIDERS },
   ];
+  // Conectado por otra vía (API) y sin formulario aquí: también se ve y se quita.
+  const others = connections.filter((c) => !LISTED.has(c.provider));
+  if (others.length > 0) {
+    groups.push({
+      title: es ? 'Otros' : 'Other',
+      providers: others.map((c) => provider(c.provider, [])),
+    });
+  }
+
+  const statusOf = (connection: ErpConnection | undefined): ReactNode => {
+    if (status === 'failed') return <span className="text-n-700">{es ? 'Sin confirmar' : 'Not confirmed'}</span>;
+    if (connection) return <Badge variant="status" status="success">{es ? 'Conectado' : 'Connected'}</Badge>;
+    if (status === 'loading') return <span className="text-n-700">{es ? 'Consultando' : 'Checking'}</span>;
+    return <span className="text-n-700">{es ? 'Sin conectar' : 'Not connected'}</span>;
+  };
 
   return (
     <>
       <div role="status">{done && <p className="mb-4 text-sm font-semibold text-n-1000">{done}</p>}</div>
+      {status === 'failed' && (
+        <div className="mb-4">
+          <Notice
+            alert
+            action={
+              <Button variant="secondary" onClick={() => void refreshErpConnections()}>
+                {t.accounting.retry}
+              </Button>
+            }
+          >
+            {es
+              ? 'No se pudo leer qué programas tiene conectados la empresa. Vuelva a cargar la lista; si sigue igual, inicie sesión de nuevo.'
+              : 'We could not read which programs the company has connected. Reload the list; if it stays the same, sign in again.'}
+          </Notice>
+        </div>
+      )}
       <TableScroll>
-        <table className="tabla sm:min-w-[52rem]">
+        <table className="tabla sm:min-w-[43rem]" aria-busy={status === 'loading'}>
           <caption className="sr-only">{es ? 'Programas contables' : 'Accounting software'}</caption>
           <thead>
             <tr>
@@ -558,10 +649,11 @@ export function ERPConnector() {
                       </th>
                       <td className="hidden max-w-72 text-n-700 sm:table-cell">{capabilityList(p, language)}</td>
                       <td>
-                        {connection ? (
-                          <Badge variant="status" status="success">{es ? 'Conectado' : 'Connected'}</Badge>
-                        ) : (
-                          <span className="text-n-700">{es ? 'Sin conectar' : 'Not connected'}</span>
+                        {statusOf(connection)}
+                        {connection?.connectedAt && status !== 'failed' && (
+                          <span className="mt-1 block text-n-700">
+                            {es ? 'Desde el' : 'Since'} {formatDay(connection.connectedAt, language)}
+                          </span>
                         )}
                         {connection?.lastSync && (
                           <span className="mt-1 block text-n-700 sm:hidden">
@@ -573,21 +665,23 @@ export function ERPConnector() {
                         {connection?.lastSync
                           ? formatReadDate(connection.lastSync, language)
                           : connection
-                            ? es ? 'Ninguna todavía' : 'None yet'
+                            ? es ? 'Ninguna en este navegador' : 'None in this browser'
                             : ''}
                       </td>
                       <td className="cifra">
                         {connection ? (
-                          <span className="inline-flex flex-col gap-2 sm:flex-row">
-                            <Button size="sm" variant="secondary" aria-label={es ? `Leer datos de ${p.name}` : `Read data from ${p.name}`} onClick={() => open('sync', p)}>
+                          <span className="inline-flex flex-col gap-1">
+                            <Button size="sm" variant="secondary" aria-label={es ? `Leer datos de ${p.name}` : `Read data from ${p.name}`} onClick={() => open({ kind: 'sync', provider: p })}>
                               {es ? 'Leer datos' : 'Read data'}
                             </Button>
-                            <Button size="sm" variant="ghost" aria-label={es ? `Quitar ${p.name}` : `Remove ${p.name}`} onClick={() => open('remove', p)}>
-                              {es ? 'Quitar' : 'Remove'}
-                            </Button>
+                            {connection.id && (
+                              <Button size="sm" variant="ghost" aria-label={es ? `Desconectar ${p.name}` : `Disconnect ${p.name}`} onClick={() => open({ kind: 'disconnect', provider: p, connectionId: connection.id as string })}>
+                                {es ? 'Desconectar' : 'Disconnect'}
+                              </Button>
+                            )}
                           </span>
                         ) : (
-                          <Button size="sm" variant="secondary" aria-label={es ? `Conectar ${p.name}` : `Connect ${p.name}`} onClick={() => open('connect', p)}>
+                          <Button size="sm" variant="secondary" aria-label={es ? `Conectar ${p.name}` : `Connect ${p.name}`} onClick={() => open({ kind: 'connect', provider: p })}>
                             {es ? 'Conectar' : 'Connect'}
                           </Button>
                         )}
@@ -602,17 +696,17 @@ export function ERPConnector() {
       </TableScroll>
       <p className="mt-4 max-w-[62ch] text-sm leading-body text-n-700">
         {es
-          ? 'La lista muestra las conexiones hechas desde este navegador.'
-          : 'The list shows the connections made from this browser.'}
+          ? 'Son las conexiones de la empresa, hechas desde cualquier equipo. La última lectura es la de este navegador.'
+          : 'These are the company’s connections, made from any computer. The last read is the one from this browser.'}
       </p>
 
       {dialog?.kind === 'connect' && (
         <ConnectModal
           provider={dialog.provider}
           onClose={close}
-          onConnected={(companyName) => {
+          onConnected={async () => {
             const p = dialog.provider;
-            store(p.id, { provider: p.id, connectedAt: new Date().toISOString(), lastSync: null, companyName });
+            await refreshErpConnections({ force: true });
             setDone(es ? `${p.name} quedó conectado. Ya puede leer sus datos.` : `${p.name} is connected. You can now read its data.`);
             setDialog(null);
           }}
@@ -622,20 +716,23 @@ export function ERPConnector() {
         <SyncModal
           provider={dialog.provider}
           onClose={close}
-          onSyncComplete={() => {
-            const existing = connections.find((c) => c.provider === dialog.provider.id);
-            if (existing) store(existing.provider, { ...existing, lastSync: new Date().toISOString() });
-          }}
+          onSyncComplete={() => markErpRead(dialog.provider.id)}
         />
       )}
-      {dialog?.kind === 'remove' && (
-        <RemoveModal
+      {dialog?.kind === 'disconnect' && (
+        <DisconnectModal
           provider={dialog.provider}
-          onConfirm={() => {
-            store(dialog.provider.id, null);
+          connectionId={dialog.connectionId}
+          onClose={close}
+          onDisconnected={(outcome) => {
+            const { name } = dialog.provider;
+            setDone(
+              outcome === 'done'
+                ? es ? `${name} quedó desconectado. Lo ya registrado se conserva.` : `${name} is disconnected. What is already recorded is kept.`
+                : es ? `${name} ya estaba desconectado.` : `${name} was already disconnected.`,
+            );
             setDialog(null);
           }}
-          onCancel={close}
         />
       )}
     </>

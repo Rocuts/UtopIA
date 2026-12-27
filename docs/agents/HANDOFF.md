@@ -12,14 +12,23 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
 - La franja superior muestra la ecuación patrimonial del último informe; Inicio, los pendientes reales.
 - El diario, los periodos, el mayor y la conciliación están conectados al servidor. Mi negocio guarda sin conexión y
   sincroniza una sola vez (`src/lib/pyme/localDB.ts`).
+- Terceros y centros de costo (`src/lib/accounting/auxiliaries`): páginas, buscador en la línea del asiento y columnas
+  NIT / Centro de costo en el archivo de saldos iniciales.
+- Alertas administra los avisos por correo (`src/lib/notifications`): nadie los recibe sin aceptar desde su buzón, y la
+  baja pide un clic. Sólo se ofrecen los eventos que algún proceso despacha.
+- Ajustes lista y desconecta los ERP guardados en el servidor (`erp-connections-store.ts`).
+- Revisoría fiscal calcula la obligación de tener revisor (`src/lib/normativa/revisor-fiscal.ts`).
+- Las tres etapas del informe comparten fallos y reintento (`phase-failure.ts`); si el cliente se desconecta, el servidor
+  deja de generar.
 - `/admin` ya es una consola con datos reales; sólo está en español.
 - Lo que sale de `localStorage` se lee después de hidratar (`useLocalStorageItem`, `WorkspaceContext`).
 
 ## Referencias
 
 - Punto de partida: `main` `d23a137`. Rama de integración: `claude/optimistic-brahmagupta-arelkb`.
-- Verificación tras el rediseño: vitest 624 archivos / 6.643 pruebas con Postgres 16 real (4 omitidas), `tsc`, build y
-  recorrido en navegador de 45 rutas en claro, oscuro, móvil e inglés. Sin probar: IA real, Neon, ERP real y voz.
+- Última verificación: vitest 636 archivos / 6.774 pruebas con Postgres 16 real (4 omitidas), `tsc`, build y ESLint sin
+  errores; recorrido en navegador de lo nuevo (claro y oscuro, móvil, ES/EN) con correo simulado. Sin probar: IA real,
+  Neon, ERP real, correo real y voz.
 - Verificación sobre el conjunto integrado: (antes del rediseño) vitest 613 archivos / 6.551 pruebas con Postgres 16 real (4 omitidas); la
   misma suite con el reloj en enero de 2027, sin Postgres, 6.500 (55 omitidas); `tsc` sin errores; ESLint 0 errores
   (143 avisos); strict-mode y `npm run build` con credenciales ficticias, correctos. Recorrido en Chromium de
@@ -79,7 +88,8 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
 
 ## Operación pendiente
 
-1. `npm run db:migrate` (0024; y 0022 y 0023 si no se aplicaron). Hasta entonces `/api/privacidad/*` responde 503 y no
+1. `npm run db:migrate` (0024 y 0025; y 0022 y 0023 si no se aplicaron). La 0025 crea `erp_account_mapping`,
+   `macro_factors` y `agent_telemetry` donde falten. Hasta aplicar la 0024 `/api/privacidad/*` responde 503 y no
    queda constancia de las autorizaciones.
 2. `npm run db:seed-tax-rules` (antes fallaba siempre), `npm run db:seed-calendar` y `npm run db:ingest`.
 3. Cifrado: con este código en **todos** los entornos, seguir `docs/security/CRIPTOGRAFIA_POSCUANTICA.md`. Respaldar la
@@ -101,14 +111,14 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
 - El dictamen de revisoría fiscal se pide desde el informe NIIF, por `reportRef`/`auditRef`, y no puede ser limpio si el
   informe tiene bloqueantes o su Parte IV no es favorable. No se persiste en el servidor: queda en el historial local.
 - Los cinco informes especializados corren en la pestaña: cambiar de área no los corta, cerrarla sí.
-- `erp_account_mapping`, `agent_telemetry` y `macro_factors` están en el esquema y ninguna migración las crea.
 - 15 vulnerabilidades altas transitivas sin parche compatible (0 críticas); motivo en `docs/AUDITORIA_OWASP_2026-08.md`.
 - Lector de pantalla real.
-- Sin pantalla: listar o borrar conexiones ERP guardadas en el servidor, suscripción a avisos por correo.
+- Avisos por correo: comprobar en producción la bandera, el proveedor, `NOTIFICATIONS_FROM`, `UTOPIA_INTERNAL_SECRET` y
+  `NEXT_PUBLIC_APP_URL`. Salen sólo en español. Las alertas del Centinela y un cierre detenido no envían correo.
+- Topes del revisor fiscal y salario mínimo de 2025: confirmados por extractos de búsqueda, no con el texto oficial.
+- Al cambiar el archivo tras un fallo hay que volver a excluir los hechos del negocio.
 - Saldos de apertura sin tercero o centro de costo: entran con aviso (`allowMissingAuxiliaries`, sólo asientos que deriva
-  el sistema) y se enlazan los que ya existan; el lector del archivo aún no reconoce columnas de tercero ni de centro.
-- El mayor, el asiento nuevo y la conciliación
-  sólo ofrecen periodos del año en curso.
+  el sistema) y se enlazan los que ya existan; no se crean terceros desde el archivo.
 - Los textos de alertas, obligaciones y riesgos que redacta el servidor salen sólo en español.
 - `0020_workspaces_user_id_uq.sql` se aplica a mano (índice `CONCURRENTLY`): no está en el diario a propósito.
 - Designar un contacto de seguridad y publicar `SECURITY.md` y `security.txt`.

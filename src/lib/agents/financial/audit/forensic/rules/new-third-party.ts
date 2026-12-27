@@ -41,7 +41,7 @@ const newThirdPartyRule: ForensicRule = {
             : 'Perfil tributario registrado pero primera transacción. Confirmar relación comercial.'),
         affectedEntryIds: tp.entryIds,
         affectedAmountCop: centsToNumeric(tp.totalAmountCents),
-        reviewUrl: `/workspace/contabilidad/terceros/${tp.thirdPartyId}`,
+        reviewUrl: '/workspace/contabilidad/terceros',
         evidence: {
           thirdPartyId: tp.thirdPartyId,
           totalAmountCop: centsToNumeric(tp.totalAmountCents),

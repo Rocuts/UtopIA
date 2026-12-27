@@ -285,6 +285,10 @@ export function NiifReportIntake() {
   const extractedRawText =
     extractionState.status === 'done' ? extractionState.extracted?.rawText : undefined;
   const resolvedRawData = resolveNiifRawData(extractedRawText, values.rawData);
+  // Balance de un borrador (p. ej. de una corrida que falló): se puede seguir con
+  // él. Al reemplazarlo hay que esperar a que el archivo nuevo quede leído.
+  const keepsBalance =
+    extractionState.status === 'idle' && !skippedUpload && Boolean(values.rawData?.trim());
   // P4-a: unidad declarada por el archivo subido y su confirmación.
   const unitInfo =
     extractionState.status === 'done' && !skippedUpload
@@ -740,7 +744,7 @@ export function NiifReportIntake() {
     {
       id: 'upload',
       label: c.stepDocument,
-      isValid: extractionState.status === 'done' || skippedUpload,
+      isValid: extractionState.status === 'done' || skippedUpload || keepsBalance,
       component: (
         <IntakeUploadStep
           extraction={extraction}
@@ -750,6 +754,7 @@ export function NiifReportIntake() {
           total={TRACKED_FIELDS.length}
           c={c}
           onSkip={handleSkipUpload}
+          keptNote={keepsBalance ? t.keptBalance : null}
           accept=".csv,.xlsx,.xls,.pdf,.docx"
         />
       ),

@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { notificationLog, notificationSubscriptions } from '@/lib/db/schema';
 import type { NewNotificationLogRow, NotificationSubscriptionRow } from '@/lib/db/schema';
@@ -51,13 +51,11 @@ export async function getActiveSubscriptions(
 // ---------------------------------------------------------------------------
 
 /**
- * Returns existing log rows for a (workspaceId, idempotencyKey) pair that
- * have already been sent or skipped.  An empty array means "not seen yet".
+ * Returns the log rows of this workspace that already used one of `keys` and
+ * were sent or skipped.  An empty array means "not seen yet".
  */
-export async function checkIdempotency(
-  workspaceId: string,
-  idempotencyKey: string,
-) {
+export async function checkIdempotency(workspaceId: string, keys: string[]) {
+  if (keys.length === 0) return [];
   const db = getDb();
   return db
     .select()
@@ -65,7 +63,7 @@ export async function checkIdempotency(
     .where(
       and(
         eq(notificationLog.workspaceId, workspaceId),
-        eq(notificationLog.idempotencyKey, idempotencyKey),
+        inArray(notificationLog.idempotencyKey, keys),
         inArray(notificationLog.status, ['sent', 'skipped']),
       ),
     );
@@ -92,13 +90,69 @@ export async function insertLog(row: NewNotificationLogRow) {
 export async function insertLogs(rows: NewNotificationLogRow[]) {
   if (rows.length === 0) return;
   const db = getDb();
-  await db.insert(notificationLog).values(rows).onConflictDoNothing();
+  // Sólo se repite una llave al reintentar un envío fallido: queda el último resultado.
+  await db
+    .insert(notificationLog)
+    .values(rows)
+    .onConflictDoUpdate({
+      target: [notificationLog.workspaceId, notificationLog.idempotencyKey],
+      set: {
+        status: sql`excluded.status`,
+        errorMessage: sql`excluded.error_message`,
+        providerMessageId: sql`excluded.provider_message_id`,
+        attempts: sql`${notificationLog.attempts} + 1`,
+        sentAt: sql`excluded.sent_at`,
+      },
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Correos de confirmación (ver confirmation.ts)
+// ---------------------------------------------------------------------------
+
+export const CONFIRMATION_EVENT = 'subscription.confirmation';
+
+/** Confirmaciones enviadas o en curso desde `since`, por empresa o por destinatario. */
+export async function countConfirmations(
+  filter: { since: Date } & ({ workspaceId: string } | { recipientId: string }),
+): Promise<number> {
+  const db = getDb();
+  const [row] = await db
+    .select({ n: count() })
+    .from(notificationLog)
+    .where(
+      and(
+        'workspaceId' in filter
+          ? eq(notificationLog.workspaceId, filter.workspaceId)
+          : eq(notificationLog.recipientId, filter.recipientId),
+        eq(notificationLog.event, CONFIRMATION_EVENT),
+        inArray(notificationLog.status, ['pending', 'sent']),
+        gte(notificationLog.sentAt, filter.since),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+export async function finishLog(
+  id: string,
+  set: Partial<Pick<NewNotificationLogRow, 'status' | 'providerMessageId' | 'errorMessage' | 'idempotencyKey'>>,
+) {
+  await getDb().update(notificationLog).set(set).where(eq(notificationLog.id, id));
 }
 
 // ---------------------------------------------------------------------------
 // Subscription CRUD helpers (used by API routes)
 // ---------------------------------------------------------------------------
 
+// Estados de una suscripción (sin columna propia):
+//   active                      → el destinatario confirmó; recibe avisos.
+//   !active y con eventos       → falta que confirme; no recibe nada.
+//   !active y sin eventos       → quitada por la empresa o de baja; no se lista.
+
+/**
+ * Crea la suscripción sin confirmar o cambia los eventos de la existente. Nunca
+ * la activa: eso lo hace el destinatario desde el enlace de su correo.
+ */
 export async function createSubscription(
   workspaceId: string,
   channel: NotificationChannel,
@@ -116,7 +170,7 @@ export async function createSubscription(
       email: email.toLowerCase(),
       events,
       label: label ?? null,
-      active: true,
+      active: false,
     })
     .onConflictDoUpdate({
       target: [
@@ -124,20 +178,49 @@ export async function createSubscription(
         notificationSubscriptions.channel,
         notificationSubscriptions.recipientId,
       ],
-      set: { events, active: true, label: label ?? null },
+      set: label === undefined ? { events } : { events, label },
     })
     .returning();
   return row;
 }
 
-export async function listSubscriptions(workspaceId: string) {
+/** Suscripciones por correo vigentes de la empresa: confirmadas o por confirmar. */
+export async function listEmailSubscriptions(workspaceId: string) {
   const db = getDb();
-  return db
+  const rows = await db
     .select()
     .from(notificationSubscriptions)
-    .where(eq(notificationSubscriptions.workspaceId, workspaceId));
+    .where(
+      and(
+        eq(notificationSubscriptions.workspaceId, workspaceId),
+        eq(notificationSubscriptions.channel, 'email'),
+      ),
+    )
+    .orderBy(notificationSubscriptions.recipientId);
+  return rows.filter((r) => r.active || r.events.length > 0);
 }
 
+/** Cambia los eventos de una suscripción vigente de esta empresa. */
+export async function updateSubscriptionEvents(
+  id: string,
+  workspaceId: string,
+  events: NotificationEvent[],
+) {
+  const db = getDb();
+  const [row] = await db
+    .update(notificationSubscriptions)
+    .set({ events })
+    .where(
+      and(
+        eq(notificationSubscriptions.id, id),
+        eq(notificationSubscriptions.workspaceId, workspaceId),
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
+/** Al activar guarda cuándo confirmó el destinatario; al desactivar, vacía los eventos. */
 export async function updateSubscriptionActive(
   id: string,
   workspaceId: string,
@@ -146,7 +229,7 @@ export async function updateSubscriptionActive(
   const db = getDb();
   const [row] = await db
     .update(notificationSubscriptions)
-    .set({ active })
+    .set(active ? { active, lastSeenAt: new Date() } : { active, events: [] })
     .where(
       and(
         eq(notificationSubscriptions.id, id),

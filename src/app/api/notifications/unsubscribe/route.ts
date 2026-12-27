@@ -4,65 +4,49 @@ import { verifyUnsubscribeToken } from '@/lib/notifications/unsubscribe-token';
 import * as repo from '@/lib/notifications/repository';
 
 // ---------------------------------------------------------------------------
-// GET /api/notifications/unsubscribe?token=X&id=subscriptionId
+// /api/notifications/unsubscribe?token=X&id=subscriptionId
 //
-// Public route — no cookie auth needed. The token is clicked from an email
-// link. We verify the HMAC signature via verifyUnsubscribeToken, then
-// soft-delete the subscription.
-//
-// Returns HTML (text/html) in Spanish so the user sees a human-readable page.
-// GET is not subject to CSRF protection (proxy.ts only checks mutating methods).
+// Pública: autoriza la firma del enlace, que sólo llega al buzón del
+// destinatario. GET muestra el botón y POST da la baja: los filtros de correo
+// abren solos los enlaces de un mensaje y no deben dar de baja a nadie.
 // ---------------------------------------------------------------------------
 
-function htmlPage(title: string, body: string, success: boolean): NextResponse {
-  const color = success ? '#166534' : '#991b1b';
-  const bgColor = success ? '#f0fdf4' : '#fff1f2';
-  const borderColor = success ? '#86efac' : '#fca5a5';
-
+function htmlPage(title: string, body: string, success: boolean, action = ''): NextResponse {
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${title} — UtopIA</title>
+  <title>${title}, 1+1</title>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: #fffbeb;
-      color: #1c1917;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem;
+      margin: 0;
+      padding: 48px 20px;
+      background: #ffffff;
+      color: #1a1a1a;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      line-height: 1.6;
     }
-    .card {
-      background: ${bgColor};
-      border: 1.5px solid ${borderColor};
-      border-radius: 12px;
-      padding: 2.5rem 3rem;
-      max-width: 480px;
-      width: 100%;
-      text-align: center;
-    }
-    .icon { font-size: 2.5rem; margin-bottom: 1rem; }
-    h1 { font-size: 1.25rem; font-weight: 700; color: ${color}; margin-bottom: 0.75rem; }
-    p { font-size: 0.95rem; color: #44403c; line-height: 1.6; }
-    .brand {
-      margin-top: 2rem;
-      font-size: 0.8rem;
-      color: #a8a29e;
+    main { max-width: 34rem; margin: 0 auto; }
+    h1 { font-size: 24px; font-weight: 500; margin: 0 0 12px; }
+    p { margin: 0; }
+    button {
+      margin-top: 24px;
+      padding: 10px 16px;
+      border: 0;
+      background: #1a1a1a;
+      color: #ffffff;
+      font: inherit;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="icon">${success ? '✅' : '⚠️'}</div>
+  <main>
     <h1>${title}</h1>
     <p>${body}</p>
-    <p class="brand">UtopIA — Plataforma de asesoría contable y tributaria colombiana</p>
-  </div>
+    ${action}
+  </main>
 </body>
 </html>`;
 
@@ -72,55 +56,58 @@ function htmlPage(title: string, body: string, success: boolean): NextResponse {
   });
 }
 
+/** Id de la suscripción si el enlace trae su firma; si no, la página que lo explica. */
+function readLink(req: NextRequest): { id: string } | { page: NextResponse } {
+  const token = req.nextUrl.searchParams.get('token');
+  const id = req.nextUrl.searchParams.get('id');
+  if (!token || !id) {
+    return {
+      page: htmlPage(
+        'El enlace está incompleto',
+        'Al enlace le falta una parte. Ábralo de nuevo desde el correo.',
+        false,
+      ),
+    };
+  }
+  if (!verifyUnsubscribeToken(id, token)) {
+    return {
+      page: htmlPage(
+        'El enlace no es válido',
+        'Ábralo de nuevo desde el correo, o pida a la empresa que lo quite de su lista de avisos.',
+        false,
+      ),
+    };
+  }
+  return { id };
+}
+
 export async function GET(req: NextRequest) {
-  const searchParams = req.nextUrl.searchParams;
-  const token = searchParams.get('token');
-  const subscriptionId = searchParams.get('id');
+  const link = readLink(req);
+  if ('page' in link) return link.page;
+  // Sin `action`: el formulario vuelve a esta misma dirección, con su firma.
+  return htmlPage(
+    'Dejar de recibir avisos',
+    'Su correo saldrá de la lista de avisos de la empresa.',
+    true,
+    '<form method="post"><button type="submit">Dejar de recibirlos</button></form>',
+  );
+}
 
-  if (!token || !subscriptionId) {
-    return htmlPage(
-      'Enlace inválido',
-      'Este enlace de cancelación es inválido o está incompleto. Si crees que es un error, contacta a soporte.',
-      false,
-    );
-  }
-
-  // Verify HMAC signature.
-  const valid = verifyUnsubscribeToken(subscriptionId, token);
-  if (!valid) {
-    return htmlPage(
-      'Token inválido o expirado',
-      'El enlace de cancelación no es válido o ya expiró. Si deseas cancelar tu suscripción, puedes hacerlo desde la configuración de tu cuenta en UtopIA.',
-      false,
-    );
-  }
+export async function POST(req: NextRequest) {
+  const link = readLink(req);
+  if ('page' in link) return link.page;
 
   try {
-    // Soft-delete: set active=false. Pass a dummy workspaceId bypass — we trust
-    // the HMAC signature as the ownership proof for one-click unsubscribe.
-    const sub = await repo.findSubscriptionById(subscriptionId);
-    if (!sub) {
-      // Already deleted — treat as success (idempotent).
-      return htmlPage(
-        'Suscripción cancelada',
-        'Ya no recibirás notificaciones de UtopIA en este correo.',
-        true,
-      );
-    }
-
-    await repo.updateSubscriptionActive(subscriptionId, sub.workspaceId, false);
-
+    // Si la suscripción ya no existe, el resultado que pidió la persona es el mismo.
+    const sub = await repo.findSubscriptionById(link.id);
+    if (sub) await repo.updateSubscriptionActive(link.id, sub.workspaceId, false);
     return htmlPage(
-      'Suscripción cancelada',
-      'Ya no recibirás notificaciones de UtopIA en este correo. Si cambias de opinión, puedes volver a suscribirte desde la plataforma.',
+      'Ya no recibirá estos avisos',
+      'Su correo se quitó de la lista de avisos de la empresa. Si cambia de opinión, pídale que lo agregue de nuevo.',
       true,
     );
   } catch (err) {
     console.error('[api/notifications/unsubscribe] error', err);
-    return htmlPage(
-      'Error al cancelar',
-      'Ocurrió un error al procesar tu solicitud. Por favor intenta de nuevo o contacta a soporte.',
-      false,
-    );
+    return htmlPage('No se pudo procesar la baja', 'Vuelva a abrir el enlace en unos minutos.', false);
   }
 }

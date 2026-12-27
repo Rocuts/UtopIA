@@ -95,6 +95,14 @@ describe('cron anomaly-detection — cobertura parcial', () => {
     expect(payload.description).toMatch(/benford_violation/);
   });
 
+  it('el correo nombra la empresa y enlaza con dirección completa', async () => {
+    scan.result = result({ coverage: 'parcial' });
+    await GET(req);
+    const payload = (dispatch.mock.calls[0] as unknown as [{ payload: { workspaceName: string; reviewUrl: string } }])[0].payload;
+    expect(payload.workspaceName).toBe('Empresa');
+    expect(payload.reviewUrl).toMatch(/^https?:\/\/[^/]+\/workspace\/contabilidad\/asientos/);
+  });
+
   it('escaneo completo y limpio no notifica', async () => {
     scan.result = result({});
     await GET(req);

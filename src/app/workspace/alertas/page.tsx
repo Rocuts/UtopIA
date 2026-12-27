@@ -10,6 +10,7 @@
 
 import { useState } from 'react';
 
+import { EmailSubscriptions } from '@/components/notifications/EmailSubscriptions';
 import { useAlerts } from '@/components/notifications/useAlerts';
 
 import { AlertCenterView, type AlertCenterFilter } from './AlertCenterView';
@@ -28,6 +29,7 @@ export default function AlertasPage() {
       onAction={act}
       busyId={busyId}
       actionFailed={actionFailed}
+      subscriptions={<EmailSubscriptions />}
     />
   );
 }

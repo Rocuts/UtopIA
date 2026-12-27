@@ -228,7 +228,7 @@ export const CRYPTO_INVENTORY: readonly CryptoAsset[] = [
   },
   {
     id: 'baja-notificaciones',
-    use: 'Token de baja en los correos de notificación',
+    use: 'Enlaces de confirmación y de baja en los correos de notificación',
     purpose: 'autenticidad',
     algorithm: 'HMAC-SHA-256 con UTOPIA_INTERNAL_SECRET',
     files: ['src/lib/notifications/unsubscribe-token.ts'],

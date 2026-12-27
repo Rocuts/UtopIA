@@ -10,24 +10,9 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useAncoraView } from '@/hooks/useAncoraView';
 import { getAlertFeed, type AlertFeed } from '@/lib/alerts/feed';
 import { groupPending, type PendingGroupKey, type PendingItem } from '@/lib/alerts/pending';
-import type { ErpConnectionLite } from '@/lib/alerts/types';
 import { formatCop } from '@/lib/charts/format';
 import { cn } from '@/lib/utils';
 import { BalanceUnread } from './areas/shared/links';
-import { loadConnections } from './erp-connections';
-
-function readStoredConnections(): ErpConnectionLite[] {
-  try {
-    return loadConnections(window.localStorage).map((c) => ({
-      provider: c.provider,
-      status: 'connected',
-      lastSync: c.lastSync ?? undefined,
-      companyName: c.companyName,
-    }));
-  } catch {
-    return [];
-  }
-}
 
 const GROUP_LABEL: Record<PendingGroupKey, { es: string; en: string }> = {
   fix: { es: 'Por corregir', en: 'To fix' },
@@ -132,7 +117,7 @@ export function ExecutiveDashboard() {
     if (loadingView) return;
     let cancelled = false;
     // Nunca lanza: si falla el calendario devuelve lo demás y lo indica.
-    getAlertFeed({ erpConnections: readStoredConnections(), userNit: nit, maxItems: 500 }).then((f) => {
+    getAlertFeed({ userNit: nit, maxItems: 500 }).then((f) => {
       if (!cancelled) setFeed(f);
     });
     return () => {

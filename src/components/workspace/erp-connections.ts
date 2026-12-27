@@ -1,7 +1,7 @@
 /**
- * Lista de ERP conectados que recuerda este navegador: sólo proveedor, fechas y
- * nombre. Las llaves las guarda y las usa el servidor (`/api/erp/connect` y
- * `/api/erp/sync`); aquí no se escriben.
+ * Copia de la lista de ERP conectados en este navegador: sólo proveedor, fechas
+ * y nombre. La lista que vale es la del servidor (`erp-connections-store.ts`);
+ * ésta se muestra mientras responde y guarda la fecha de la última lectura.
  */
 import type { ERPProvider } from '@/lib/erp/types';
 
@@ -21,6 +21,8 @@ export const ERP_NAMES: Record<string, string> = {
   world_office: 'World Office',
   contapyme: 'ContaPyme',
   sap_b1: 'SAP Business One',
+  sap_s4hana: 'SAP S/4HANA Cloud',
+  oracle_fusion: 'Oracle Fusion ERP Cloud',
   dynamics_365: 'Dynamics 365',
   quickbooks: 'QuickBooks Online',
   xero: 'Xero',
