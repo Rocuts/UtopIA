@@ -41,7 +41,7 @@ function stamp(signed: boolean): ArtifactProvenance {
   };
 }
 
-async function render(signed: boolean): Promise<string> {
+async function render(signed: boolean): Promise<{ text: string; pages: number }> {
   const doc = appendPdfProvenance(
     {
       meta: { companyName: 'Demo SAS', nit: '900', fiscalPeriod: '2025', generatedAt: '2026-12-27', language: 'es', niifGroup: 2 },
@@ -56,8 +56,8 @@ async function render(signed: boolean): Promise<string> {
     </Document>,
   );
   const { PDFParse } = await import('pdf-parse');
-  const text = (await new PDFParse({ data: new Uint8Array(buffer) }).getText()).text;
-  return text.replace(/\s+/g, ' ');
+  const parsed = await new PDFParse({ data: new Uint8Array(buffer) }).getText();
+  return { text: parsed.text.replace(/\s+/g, ' '), pages: parsed.total };
 }
 
 beforeAll(() => {
@@ -66,14 +66,16 @@ beforeAll(() => {
 
 describe('PDF renderizado — firma de integridad', () => {
   it('imprime código, kid, algoritmo, URL y lo que la firma no es', async () => {
-    const text = await render(true);
+    const { text, pages } = await render(true);
     for (const s of [CODE, KID, 'Ed25519+ML-DSA-65', 'https://ejemplo.test/verificar', 'No es una firma digital certificada', 'revisor fiscal']) {
       expect(text).toContain(s);
     }
+    // Cabe bajo la procedencia: el margen inferior no debe mandarla a otra página.
+    expect(pages).toBe(1);
   });
 
   it('sin firma lo declara y no imprime código', async () => {
-    const text = await render(false);
+    const { text } = await render(false);
     expect(text).toContain('Este documento no lleva firma de la plataforma');
     expect(text).not.toContain('Código de verificación');
   });

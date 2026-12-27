@@ -448,9 +448,11 @@ function WarningsSection({ warnings }: { warnings: string[] }) {
 }
 
 // ─── Firma de integridad ────────────────────────────────────────────────────
-function IntegritySealSection({ seal }: { seal: { title: string; lines: string[] } }) {
+// `last`: sin margen inferior. react-pdf lo cuenta al decidir si el bloque cabe,
+// y como última sección la mandaba a una página nueva habiendo espacio.
+function IntegritySealSection({ seal, last }: { seal: { title: string; lines: string[] }; last: boolean }) {
   return (
-    <View style={{ marginBottom: S5 }} wrap={false}>
+    <View style={{ marginBottom: last ? 0 : S5 }} wrap={false}>
       <SectionBar title={seal.title} accent={AREA_VERDAD} />
       {seal.lines.map((line, i) => (
         <Text
@@ -686,7 +688,7 @@ export function NormativeAppendix({ doc }: Props) {
       )}
 
       {/* Firma de integridad de la versión (o "sin firma") */}
-      {apx.integritySeal && <IntegritySealSection seal={apx.integritySeal} />}
+      {apx.integritySeal && <IntegritySealSection seal={apx.integritySeal} last={normRefs.length === 0} />}
 
       {/* Section 4: Marco Normativo */}
       {normRefs.length > 0 && (

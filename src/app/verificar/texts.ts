@@ -5,21 +5,27 @@ const es = {
   languageLabel: 'Idioma',
   title: 'Verificar un informe',
   intro:
-    'Compruebe si un informe financiero corresponde a una versión emitida y firmada por la plataforma. No necesita una cuenta.',
+    'Compruebe si el PDF o el Excel que recibió es idéntico al que emitió la plataforma, o si un código corresponde a una versión firmada. No necesita una cuenta.',
+  fileTitle: 'Comprobar el archivo',
+  fileLabel: 'Seleccione o suelte aquí el PDF o el Excel',
+  fileHint:
+    'Es la comprobación más completa. El archivo no se sube: su navegador calcula la huella y sólo envía ese número. También admite el JSON de verificación, que sí se envía.',
+  codeTitle: 'Comprobar el código',
   inputLabel: 'Código de verificación',
   inputHint:
     'Está en la sección de firma del PDF y en la hoja Resumen del Excel. También puede pegar el identificador y la huella SHA-256, o el contenido del archivo JSON de verificación.',
-  fileLabel: 'O suba el archivo JSON de verificación',
   submit: 'Verificar',
   submitting: 'Verificando…',
   unrecognized:
     'No reconocemos ese texto. Pegue el código completo (8 grupos de 5 caracteres), el identificador con la huella, o el JSON de verificación.',
-  fileTooLarge: 'El archivo es demasiado grande para ser un JSON de verificación.',
+  fileTooLarge: 'El archivo es demasiado grande para comprobarlo aquí.',
+  hashFailed:
+    'Su navegador no pudo leer el archivo o calcular su huella. Pruebe con otro navegador actualizado. Este resultado no dice nada sobre el archivo.',
   rateLimited: 'Demasiadas consultas seguidas. Espere un minuto y vuelva a intentarlo.',
   unavailable: 'La verificación no está disponible en este momento. Este resultado no dice nada sobre el informe.',
   results: {
     valid: {
-      title: 'Firma válida',
+      title: 'Firma válida de la versión',
       body: 'La plataforma emitió esta versión del informe y su declaración no ha cambiado desde entonces.',
     },
     invalid: {
@@ -34,13 +40,28 @@ const es = {
       title: 'Clave desconocida',
       body: 'La declaración dice estar firmada con una clave que la plataforma no publica. No podemos comprobarla: no la tome como válida.',
     },
+    file_valid: {
+      title: 'Archivo idéntico al emitido',
+      body: 'Es, byte por byte, un archivo que la plataforma entregó y registró. No se ha modificado desde entonces.',
+    },
+    file_invalid: {
+      title: 'Este archivo no coincide con ninguno emitido',
+      body: 'Pudo modificarse o volver a guardarse: basta abrirlo y guardarlo para que cambie. También puede ser una descarga que no quedó registrada, por ejemplo una anterior a este servicio. No dé por buenas sus cifras: pida al emisor una descarga nueva.',
+    },
+    receipt_valid: {
+      title: 'Recibo de archivo válido',
+      body: 'La plataforma emitió un archivo con esta huella, pero todavía no se ha comprobado ninguno. Seleccione arriba el archivo que recibió.',
+    },
   },
   draft: 'Esta versión es un BORRADOR: la firma acredita su origen, no que sea definitiva.',
-  compareTitle: 'Falta un paso: compare la huella',
+  draftFile: 'Este archivo se emitió como BORRADOR: es auténtico, pero no definitivo.',
+  compareTitle: 'Falta comprobar el archivo',
   compareBody:
-    'La firma cubre la versión guardada por la plataforma, no el archivo que usted recibió. Compare esta huella con la impresa en el documento. Aun si coinciden, alguien pudo editar las cifras del archivo: si tiene dudas, pida al emisor una descarga nueva.',
+    'Este resultado sólo acredita la versión guardada por la plataforma, no el archivo que usted recibió: alguien pudo editar las cifras y dejar intacto el código. Seleccione el archivo arriba para saber si es idéntico al emitido. Si sólo tiene una copia impresa, compare la huella con la del documento y pida al emisor el archivo original.',
   fields: {
-    reportHash: 'Huella SHA-256',
+    file: 'Archivo',
+    fileSha256: 'Huella SHA-256 del archivo',
+    reportHash: 'Huella SHA-256 de la versión',
     reportId: 'Versión del informe',
     period: 'Periodo',
     issuedAt: 'Fecha de emisión',
@@ -60,6 +81,7 @@ const es = {
     'No es una firma digital certificada por una entidad de certificación (Ley 527 de 1999, artículos 28 y siguientes).',
     'No es la firma del representante legal ni del contador público que certifican los estados financieros (Ley 222 de 1995, artículo 37), ni la opinión del revisor fiscal (artículo 38).',
     'No dice que las cifras sean correctas ni que una autoridad las haya aceptado.',
+    'La fecha es la del reloj de la plataforma, no un estampado cronológico de un tercero.',
   ],
   technical:
     'Firma híbrida Ed25519 y ML-DSA-65 (FIPS 204): se exigen las dos, para que siga siendo comprobable aunque una deje de ser segura.',
@@ -71,21 +93,27 @@ const en: typeof es = {
   languageLabel: 'Language',
   title: 'Verify a report',
   intro:
-    'Check whether a financial report corresponds to a version issued and signed by the platform. No account needed.',
+    'Check whether the PDF or Excel file you received is identical to the one the platform issued, or whether a code corresponds to a signed version. No account needed.',
+  fileTitle: 'Check the file',
+  fileLabel: 'Select or drop the PDF or Excel file here',
+  fileHint:
+    'This is the most complete check. The file is not uploaded: your browser computes its fingerprint and sends only that number. The verification JSON also works; that one is sent.',
+  codeTitle: 'Check the code',
   inputLabel: 'Verification code',
   inputHint:
     'It is in the signature section of the PDF and in the Resumen sheet of the Excel file. You can also paste the identifier and the SHA-256 fingerprint, or the contents of the verification JSON file.',
-  fileLabel: 'Or upload the verification JSON file',
   submit: 'Verify',
   submitting: 'Verifying…',
   unrecognized:
     'We do not recognize that text. Paste the full code (8 groups of 5 characters), the identifier with the fingerprint, or the verification JSON.',
-  fileTooLarge: 'The file is too large to be a verification JSON.',
+  fileTooLarge: 'The file is too large to be checked here.',
+  hashFailed:
+    'Your browser could not read the file or compute its fingerprint. Try another up-to-date browser. This result says nothing about the file.',
   rateLimited: 'Too many requests in a row. Wait a minute and try again.',
   unavailable: 'Verification is not available right now. This result says nothing about the report.',
   results: {
     valid: {
-      title: 'Valid signature',
+      title: 'Valid version signature',
       body: 'The platform issued this version of the report and its declaration has not changed since.',
     },
     invalid: {
@@ -100,13 +128,28 @@ const en: typeof es = {
       title: 'Unknown key',
       body: 'The declaration claims to be signed with a key the platform does not publish. We cannot check it: do not take it as valid.',
     },
+    file_valid: {
+      title: 'File identical to the one issued',
+      body: 'It is, byte for byte, a file the platform delivered and registered. It has not been modified since.',
+    },
+    file_invalid: {
+      title: 'This file does not match any issued file',
+      body: 'It may have been modified or saved again: opening and saving it is enough to change it. It may also be a download that was not registered, for example one made before this service existed. Do not rely on its figures: ask the issuer for a fresh download.',
+    },
+    receipt_valid: {
+      title: 'Valid file receipt',
+      body: 'The platform issued a file with this fingerprint, but no file has been checked yet. Select the file you received above.',
+    },
   },
   draft: 'This version is a DRAFT: the signature proves its origin, not that it is final.',
-  compareTitle: 'One step left: compare the fingerprint',
+  draftFile: 'This file was issued as a DRAFT: it is genuine, but not final.',
+  compareTitle: 'The file has not been checked yet',
   compareBody:
-    'The signature covers the version stored by the platform, not the file you received. Compare this fingerprint with the one printed in the document. Even if they match, someone may have edited the figures in the file: if in doubt, ask the issuer for a fresh download.',
+    'This result only proves the version stored by the platform, not the file you received: someone may have edited the figures and left the code intact. Select the file above to find out whether it is identical to the one issued. If you only have a printed copy, compare the fingerprint with the one in the document and ask the issuer for the original file.',
   fields: {
-    reportHash: 'SHA-256 fingerprint',
+    file: 'File',
+    fileSha256: 'SHA-256 fingerprint of the file',
+    reportHash: 'SHA-256 fingerprint of the version',
     reportId: 'Report version',
     period: 'Period',
     issuedAt: 'Issue date',
@@ -126,6 +169,7 @@ const en: typeof es = {
     'It is not a digital signature certified by a certification authority (Law 527 of 1999, articles 28 ff.).',
     'It is not the signature of the legal representative or the public accountant who certify the financial statements (Law 222 of 1995, article 37), nor the statutory auditor’s opinion (article 38).',
     'It does not say that the figures are correct or that any authority has accepted them.',
+    'The date is that of the platform clock, not a third-party timestamp.',
   ],
   technical:
     'Hybrid Ed25519 and ML-DSA-65 (FIPS 204) signature: both are required, so it remains verifiable even if one stops being secure.',

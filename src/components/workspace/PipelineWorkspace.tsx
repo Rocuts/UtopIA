@@ -84,6 +84,7 @@ import { derivePeriodBounds } from '@/lib/reports/period-bounds';
 import { foldReportQualifications } from '@/lib/reports/fold-qualifications';
 import { isProvisionalDraft } from '@/lib/reports/provenance-stamp';
 import { isReusedAuditResult } from '@/lib/reports/audit-result-notice';
+import { fileReceiptNotice } from '@/lib/reports/signature-texts';
 import {
   attachServerVersion,
   detachServerVersion,
@@ -2115,6 +2116,7 @@ function ReportViewer({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+      setExportError(fileReceiptNotice(res.headers, language));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error desconocido';
       setExportError(
@@ -2191,6 +2193,7 @@ function ReportViewer({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+      setExportError(fileReceiptNotice(res.headers, language));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error desconocido';
       setExportError(

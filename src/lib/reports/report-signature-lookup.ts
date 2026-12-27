@@ -9,8 +9,9 @@ import { readStoredSignature, type StoredSignature } from './report-signature';
 // ---------------------------------------------------------------------------
 // Consulta pública de la firma de una versión
 // ---------------------------------------------------------------------------
-// ÚNICA lectura de `reports` sin workspace de sesión: la hace un tercero que
-// tiene el documento. Por eso:
+// Lectura de `reports` sin workspace de sesión (la otra es la del recibo de un
+// archivo, file-receipt-store.ts): la hace un tercero que tiene el documento.
+// Por eso:
 //   - exige id Y huella (completa o el prefijo de 72 bits del código) en la
 //     misma condición SQL: un id correcto con otra huella es indistinguible de
 //     un id inexistente;
