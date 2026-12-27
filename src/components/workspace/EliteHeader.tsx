@@ -290,7 +290,7 @@ export function EliteHeader({ menuOpen, onToggleMenu }: EliteHeaderProps) {
       <Link
         href="/workspace"
         prefetch={false}
-        className={cn('font-heading shrink-0 rounded-sm text-xl leading-none lg:w-52', BAR_FOCUS)}
+        className={cn('font-heading shrink-0 rounded-sm text-2xl leading-none tracking-normal lg:w-52', BAR_FOCUS)}
       >
         1<span className="text-bar-gold">+</span>1
       </Link>

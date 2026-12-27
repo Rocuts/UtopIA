@@ -3,7 +3,8 @@
 /* ============================================================
    Tokens de diseño 1+1. Contrato: docs/spec/diseno-interfaz.md
    Paleta cálida (neutros n-*, dorado, vino, verde, petróleo) con
-   una sola familia: Archivo. Sin brillos, vidrio ni degradados.
+   la letra de orbexs.co: Zalando Sans en títulos, Geist en lo demás.
+   Sin brillos, vidrio ni degradados.
    ============================================================ */
 
 /* ---- Custom variant so components can use `dark:` prefix ---- */
@@ -112,11 +113,11 @@
   --shadow-glow-pyme-soft: none;
 
   /* ---- Typography: families ---- */
-  --font-sans:    var(--font-archivo), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  --font-display: var(--font-archivo), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-sans:    var(--font-geist-sans), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-display: var(--font-zalando), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   /* `font-mono` marca cifras y códigos de cuenta: misma familia, dígitos tabulares.
      El código de verdad usa `font-code`. */
-  --font-mono:    var(--font-archivo), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-mono:    var(--font-geist-sans), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   --font-mono--font-feature-settings: "tnum", "lnum";
   --font-code:    var(--font-geist-mono), ui-monospace, Menlo, monospace;
 
@@ -261,7 +262,7 @@
   --text-tertiary:   var(--color-n-500);
 
   /* ---- Legacy: font (points to Fraunces for old Instrument-Serif refs) ---- */
-  --font-instrument-serif: var(--font-archivo);
+  --font-instrument-serif: var(--font-zalando);
 
   /* ---- Legacy: workspace layout ---- */
   --workspace-sidebar-width:     260px;
@@ -596,15 +597,14 @@ body {
 }
 
 /* ============================================================
-   Títulos: Archivo algo más estrecha y firme. `font-serif-elite` es el nombre
-   heredado de la misma clase.
+   Títulos: Zalando Sans en peso medio y apretada, como en orbexs.co.
+   `font-serif-elite` es el nombre heredado de la misma clase.
    ============================================================ */
 .font-heading,
 .font-serif-elite {
   font-family: var(--font-display);
-  font-stretch: 92%;
-  font-weight: 700;
-  letter-spacing: var(--tracking-tight);
+  font-weight: 500;
+  letter-spacing: -0.035em;
 }
 
 /* Tabla de cifras: encabezado tenue, renglones de 1px, totales con línea firme. */
@@ -747,7 +747,7 @@ body {
   --color-text-success:         var(--color-success);
   --color-text-danger:          var(--color-danger);
   --color-text-warning:         var(--color-warning);
-  --font-sans:                  var(--font-archivo), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:                  var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --border-radius-md:           var(--radius-md, 0.5rem);
   --border-radius-lg:           var(--radius-lg, 0.75rem);
 }

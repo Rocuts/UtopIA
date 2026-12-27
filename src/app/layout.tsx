@@ -2,17 +2,17 @@ import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import Script from 'next/script';
 import { GeistMono } from 'geist/font/mono';
-import { Archivo } from 'next/font/google';
+import { GeistSans } from 'geist/font/sans';
+import { Zalando_Sans } from 'next/font/google';
 import './globals.css';
 import SmoothScroll from '@/components/layout/SmoothScroll';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { ThemeProvider, THEME_INIT_SCRIPT } from '@/components/providers/ThemeProvider';
 import { DensityProvider, DENSITY_INIT_SCRIPT } from '@/components/providers/DensityProvider';
 
-const archivo = Archivo({
+const zalando = Zalando_Sans({
   subsets: ['latin', 'latin-ext'],
-  axes: ['wdth'],
-  variable: '--font-archivo',
+  variable: '--font-zalando',
   display: 'swap',
 });
 
@@ -308,7 +308,7 @@ export default async function RootLayout({
   return (
     <html
       lang="es-CO"
-      className={`${archivo.variable} ${GeistMono.variable} antialiased`}
+      className={`${GeistSans.variable} ${GeistMono.variable} ${zalando.variable} antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-screen font-sans">

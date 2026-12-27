@@ -67,7 +67,7 @@ function PendingTable({ items, es, label }: { items: PendingItem[]; es: boolean;
   return (
     <section className="mt-8 first:mt-6">
       <h3 className="text-lg font-semibold text-n-1000">{label}</h3>
-      <table className="tabla mt-2 table-fixed">
+      <table className="tabla mt-2">
         <thead className="sr-only">
           <tr>
             {dated && <th scope="col">{es ? 'Fecha' : 'Date'}</th>}
@@ -79,7 +79,7 @@ function PendingTable({ items, es, label }: { items: PendingItem[]; es: boolean;
           {items.map((item) => (
             <tr key={item.id}>
               {dated && (
-                <td className="hidden w-32 whitespace-nowrap text-n-700 sm:table-cell">
+                <td className="hidden w-28 whitespace-nowrap text-n-700 sm:table-cell">
                   {formatDates(item, es ? 'es-CO' : 'en-US')}
                 </td>
               )}

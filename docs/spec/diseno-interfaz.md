@@ -27,7 +27,7 @@ Una herramienta de trabajo para contadores: papel, tinta y cifras que cuadran. E
 
 ## Tipografía
 
-Archivo para todo. Títulos con `font-heading`. `h1` 34px, `h2` 20px, `h3` 16–18px, cuerpo 14–15px, mínimo 12px. Mayúscula sólo inicial. Cifras tabulares, alineadas a la derecha, negativos con el formato del repositorio. `font-code` sólo para código o llaves técnicas.
+La letra es la de orbexs.co, por decisión de la persona dueña del producto: **Zalando Sans** en títulos (peso 500, espaciado −0.035em, con la clase `font-heading`; no agregar `font-bold` ni `font-semibold` encima) y **Geist** en todo lo demás, cifras incluidas. `h1` 34px, `h2` 20px, `h3` 16–18px, cuerpo 14–15px, mínimo 12px. Mayúscula sólo inicial. Cifras tabulares, alineadas a la derecha, negativos con el formato del repositorio. `font-code` sólo para código o llaves técnicas.
 
 ## Color
 
