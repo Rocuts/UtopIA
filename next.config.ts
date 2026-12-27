@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
 
   // Tree-shake barrel re-exports for heavy icon/markdown packages on the client.
   experimental: {
-    optimizePackageImports: ['lucide-react', 'motion', 'react-markdown', 'remark-gfm', 'rehype-sanitize'],
+    optimizePackageImports: ['motion', 'react-markdown', 'remark-gfm', 'rehype-sanitize'],
   },
 
   // Cache Components (Next 16): activación pendiente de Ola 4. Activar

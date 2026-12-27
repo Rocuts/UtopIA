@@ -1,7 +1,19 @@
 # Continuidad — UtopIA
 
 Actualizado: 2026-12-27. Estado de `main` tras la actualización de cierre de 2026: normativa 2027, cifrado poscuántico,
-firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
+firma de informes, Ley 1581, seguridad, accesibilidad y dependencias; y del rediseño completo de la interfaz.
+
+## Interfaz
+
+Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo antes de tocar una pantalla.
+
+- Zalando Sans en títulos y Geist en el resto; los colores no cambiaron. Iconos de Phosphor, sólo desde
+  `src/components/ui/icons.ts`.
+- La franja superior muestra la ecuación patrimonial del último informe; Inicio, los pendientes reales.
+- El diario, los periodos, el mayor y la conciliación están conectados al servidor. Mi negocio guarda sin conexión y
+  sincroniza una sola vez (`src/lib/pyme/localDB.ts`).
+- `/admin` ya es una consola con datos reales; sólo está en español.
+- Lo que sale de `localStorage` se lee después de hidratar (`useLocalStorageItem`, `WorkspaceContext`).
 
 ## Referencias
 
@@ -89,7 +101,12 @@ firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
 - Los cinco informes especializados corren en la pestaña: cambiar de área no los corta, cerrarla sí.
 - `erp_account_mapping`, `agent_telemetry` y `macro_factors` están en el esquema y ninguna migración las crea.
 - 15 vulnerabilidades altas transitivas sin parche compatible (0 críticas); motivo en `docs/AUDITORIA_OWASP_2026-08.md`.
-- Contraste de la landing (`/`), lector de pantalla real y `/admin`, que es una maqueta.
+- Lector de pantalla real.
+- Sin pantalla: listar o borrar conexiones ERP guardadas en el servidor, suscripción a avisos por correo.
+- Tercero y centro de costo de un asiento piden el identificador interno; el mayor, el asiento nuevo y la conciliación
+  sólo ofrecen periodos del año en curso.
+- Los textos de alertas, obligaciones y riesgos que redacta el servidor salen sólo en español.
+- `0020_workspaces_user_id_uq.sql` se aplica a mano (índice `CONCURRENTLY`): no está en el diario a propósito.
 - Designar un contacto de seguridad y publicar `SECURITY.md` y `security.txt`.
 - Los de la auditoría del 2026-09-24 que siguen abiertos: filas del dashboard de la Parte II sin ancla, límites del
   validador de prosa y saldos de ERP que sólo
