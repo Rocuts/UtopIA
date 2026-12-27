@@ -491,7 +491,7 @@ function renderShareholderMinutes(
     );
     lines.push('', '_Sustento normativo:_ Arts. 207-209 C.Co., Ley 43 de 1990, NIA 700/705/706.');
   } else {
-    lines.push(op.exemptionReason ?? 'Entidad no obligada a Revisor Fiscal por umbral Art. 203 C.Co.');
+    lines.push(op.exemptionReason ?? 'Entidad no obligada a Revisor Fiscal: no alcanza los topes del Art. 13 par. 2 de la Ley 43 de 1990.');
   }
 
   lines.push('', '**FIN DEL ACTA**', '');

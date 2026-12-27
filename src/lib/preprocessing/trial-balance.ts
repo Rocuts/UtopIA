@@ -96,6 +96,12 @@ export interface RawAccountRow {
    * como errores de lectura.
    */
   notasIngesta?: NotaIngesta[];
+  /**
+   * Tercero y centro de costo de la fila, tal como los trae el archivo. Sólo
+   * con `leerAuxiliares`: son datos de otras personas y el informe no los usa.
+   */
+  tercero?: string;
+  centroCosto?: string;
 }
 
 /** Problema de lectura de una fila (o del archivo completo) del balance. */
@@ -981,6 +987,8 @@ function classifyBalanceHeader(header: string): BalanceColumnKind {
 
 /** Opciones del parser CSV. */
 export interface ParseTrialBalanceOptions {
+  /** Lee las columnas de tercero (NIT o documento) y centro de costo. Default `false`. */
+  leerAuxiliares?: boolean;
   /**
    * Periodo fiscal "actual" cuando los headers no traen año. Si los headers
    * tienen "saldo anterior" sin año explicito, el periodo anterior se infiere
@@ -1184,6 +1192,26 @@ function detectHeaderLayout(
   };
 }
 
+/** Columnas del documento del tercero y del código del centro de costo, o -1. */
+function columnasAuxiliares(layout: HeaderLayout): { terceroIdx: number; centroIdx: number } {
+  const headers = layout.rawHeaders.map((h) => headerVariants(normalizeHeaderText(h)));
+  const usadas = new Set([
+    layout.codeIdx,
+    layout.nameIdx,
+    layout.debitIdx,
+    layout.creditIdx,
+    ...layout.balance.columns.flatMap((c) => [c.index, c.creditIndex ?? -1]),
+  ]);
+  const excluir = (i: number, h: string) => usadas.has(i) || /\b(tipo|dv)\b/.test(h) || NAME_LIKE_HEADER.test(h);
+  const centroIdx = findColumnIndex(headers, ['centro de costo', 'centro de costos', 'centro costo', 'cost center'], excluir);
+  const terceroIdx = findColumnIndex(
+    headers,
+    ['nit', 'identificacion', 'documento', 'tercero', 'third party'],
+    (i, h) => i === centroIdx || excluir(i, h),
+  );
+  return { terceroIdx, centroIdx };
+}
+
 function isUsableHeader(layout: HeaderLayout): boolean {
   return (
     layout.codeIdx !== -1 &&
@@ -1314,6 +1342,10 @@ export function parseTrialBalanceCSVWithMeta(
   const balanceColumns = layout.balance.columns;
   const dcPeriod = options.forcePeriod ?? options.currentYear ?? DEFAULT_PERIOD;
 
+  const { terceroIdx, centroIdx } = options.leerAuxiliares
+    ? columnasAuxiliares(layout)
+    : { terceroIdx: -1, centroIdx: -1 };
+
   const rows: RawAccountRow[] = [];
   const numericPeriods = new Set<string>();
 
@@ -1440,6 +1472,10 @@ export function parseTrialBalanceCSVWithMeta(
       balancesByPeriod,
     };
     if (rowIssues.length > 0) row.parseIssues = rowIssues;
+    const tercero = (cols[terceroIdx] ?? '').trim();
+    const centroCosto = (cols[centroIdx] ?? '').trim();
+    if (tercero) row.tercero = tercero;
+    if (centroCosto) row.centroCosto = centroCosto;
     rows.push(row);
   }
 

@@ -35,7 +35,7 @@ async function fetchAccounts(signal: AbortSignal): Promise<BankAccountRow[]> {
   return Array.isArray(data) ? data : [];
 }
 
-const loadPeriods = (signal: AbortSignal) => fetchPeriods(new Date().getFullYear(), signal);
+const loadPeriods = (signal: AbortSignal) => fetchPeriods(undefined, signal);
 
 export function ReconciliationView() {
   const { t, language } = useLanguage();

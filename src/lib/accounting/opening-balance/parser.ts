@@ -101,7 +101,7 @@ export async function parseOpeningBalanceFile(
 function parseCSVContent(csvText: string): ParseFileResult {
   const warnings: string[] = [];
 
-  const rows = parseTrialBalanceCSV(csvText);
+  const rows = parseTrialBalanceCSV(csvText, { leerAuxiliares: true });
   if (rows.length === 0) {
     throw new OpeningBalanceError(
       OPENING_ERR.PARSE_FAILED,
@@ -197,7 +197,7 @@ async function parseXLSXContent(buffer: Buffer): Promise<ParseFileResult> {
     if (csvRows.length < 2) return; // Hoja vacia o solo header.
 
     const csvText = csvRows.join('\n');
-    const sheetRows = parseTrialBalanceCSV(csvText);
+    const sheetRows = parseTrialBalanceCSV(csvText, { leerAuxiliares: true });
     if (sheetRows.length === 0) {
       warnings.push(
         `Hoja "${worksheet.name}" no contiene filas validas de balance. Se omitio.`,
@@ -283,11 +283,20 @@ function rowsToOpeningLines(
   );
   const transCodes = new Set(transOrAux.map((r) => r.code));
 
+  const totals = accountTotalRows(rows, period);
+  if (totals.size > 0) {
+    warnings.push(
+      `${totals.size === 1 ? 'Una cuenta trae' : `${totals.size} cuentas traen`} su total y el detalle por tercero o centro de costo: ` +
+        `se cargó el detalle, que suma lo mismo.`,
+    );
+  }
+
   let doubleSidedCount = 0;
   let zeroSkipped = 0;
   let invalidCodeSkipped = 0;
 
   for (const r of rows) {
+    if (totals.has(r)) continue;
     // Solo hojas pasan al asiento.
     const isLeaf =
       r.transactional ||
@@ -334,6 +343,8 @@ function rowsToOpeningLines(
       accountName: r.name || undefined,
       debitBalance: debit,
       creditBalance: credit,
+      ...(r.tercero && { thirdPartyDocument: r.tercero }),
+      ...(r.centroCosto && { costCenterCode: r.centroCosto }),
     });
   }
 
@@ -354,6 +365,29 @@ function rowsToOpeningLines(
     );
   }
 
+  return out;
+}
+
+/**
+ * Filas de total de una cuenta que también viene detallada por tercero o centro
+ * de costo con el mismo código. Sólo se descartan si el detalle suma exactamente
+ * el total; si no, quedan y el cuadre del asiento decide.
+ */
+function accountTotalRows(rows: RawAccountRow[], period: string): Set<RawAccountRow> {
+  const byCode = new Map<string, { plain: RawAccountRow[]; detail: number; count: number }>();
+  const cents = (r: RawAccountRow) => Math.round((r.balancesByPeriod[period] ?? 0) * 100);
+  for (const r of rows) {
+    const group = byCode.get(r.code) ?? { plain: [], detail: 0, count: 0 };
+    if (r.tercero || r.centroCosto) {
+      group.detail += cents(r);
+      group.count++;
+    } else group.plain.push(r);
+    byCode.set(r.code, group);
+  }
+  const out = new Set<RawAccountRow>();
+  for (const { plain, detail, count } of byCode.values()) {
+    if (plain.length === 1 && count > 0 && cents(plain[0]) !== 0 && cents(plain[0]) === detail) out.add(plain[0]);
+  }
   return out;
 }
 

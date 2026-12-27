@@ -1,17 +1,18 @@
 'use client';
 
-/** Revisoría fiscal: sin proceso propio todavía; la página lo dice y no muestra cifras. */
-import { TextLink } from '@/components/workspace/areas/shared/links';
-import { ReportStart } from '@/components/workspace/areas/shared/ReportStart';
+/** Revisoría fiscal: comprueba si la empresa debe tener revisor fiscal. */
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { AreaShell } from '@/components/workspace/layouts/AreaShell';
+import { StatutoryAuditorCheck } from '@/components/workspace/verdad/StatutoryAuditorCheck';
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function RevisoriaFiscalPage() {
-  const { t, language } = useLanguage();
-  const { revisoriaFiscal, dictamenes } = t.elite.areas.verdad.submodules;
+  const { t } = useLanguage();
+  const { title, description } = t.elite.areas.verdad.submodules.revisoriaFiscal;
   return (
-    <ReportStart area="verdad" title={revisoriaFiscal.title} description={revisoriaFiscal.description}>
-      {language === 'es' ? 'Para el dictamen del revisor fiscal, vaya a ' : 'For the statutory auditor’s opinion, go to '}
-      <TextLink href="/workspace/verdad/dictamenes">{dictamenes.title}</TextLink>.
-    </ReportStart>
+    <AreaShell areaAccent="verdad">
+      <SectionHeader titleAs="h1" title={title} subtitle={description} />
+      <StatutoryAuditorCheck />
+    </AreaShell>
   );
 }

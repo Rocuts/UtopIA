@@ -9,7 +9,7 @@ import { activePeriodOf, fetchPeriods } from './periods';
 import { QuickStartPeriodButton } from './QuickStartPeriodButton';
 import { LoadingRows, Notice, Page } from './ui';
 
-const load = (signal: AbortSignal) => fetchPeriods(new Date().getFullYear(), signal);
+const load = (signal: AbortSignal) => fetchPeriods(undefined, signal);
 
 export function NewEntryWorkspace() {
   const { t, language } = useLanguage();

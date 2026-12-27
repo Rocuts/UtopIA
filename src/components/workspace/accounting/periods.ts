@@ -1,4 +1,5 @@
 /** Periodos contables en el cliente: tipo, carga y rótulos. */
+import { fechaBogota } from '@/data/calendars/vigencia';
 import { periodMonthLabel } from './period-close';
 
 export type Lang = 'es' | 'en';
@@ -39,6 +40,16 @@ export function activePeriodOf(list: AccountingPeriod[], today = new Date()): Ac
     list.at(-1) ??
     null
   );
+}
+
+/** Fecha que se propone para un asiento del periodo: hoy si cae dentro; si no, su último día. */
+export function defaultEntryDate(period: Pick<AccountingPeriod, 'startsAt' | 'endsAt'> | null, today = fechaBogota()): string {
+  if (!period || inPeriod(period, today)) return today;
+  return period.endsAt.slice(0, 10);
+}
+
+export function inPeriod(period: Pick<AccountingPeriod, 'startsAt' | 'endsAt'>, day: string): boolean {
+  return day >= period.startsAt.slice(0, 10) && day <= period.endsAt.slice(0, 10);
 }
 
 /** «Junio de 2026»; el 13 es «Cierre anual de 2026». */

@@ -68,7 +68,8 @@ const CON_PROCESO = new Set([
 
 // Las de Impuestos abren formularios y análisis que funcionan: «en preparación»
 // sería falso. Las cifras que muestran salen del informe cargado o de la norma.
-const esImpuestos = (name: string) => name.startsWith('escudo/');
+// Revisoría fiscal calcula con lo que escribe la persona: ni cifras ni rótulo.
+const esHerramienta = (name: string) => name.startsWith('escudo/') || name === 'verdad/revisoria-fiscal';
 
 /** Texto visible (sin etiquetas ni atributos). */
 function visibleText(html: string): string {
@@ -90,7 +91,7 @@ describe('Subpáginas de área sin cifras literales', () => {
     it(`${name}: rótulo visible y sin montos/porcentajes (es)`, () => {
       langRef.value = 'es';
       const text = visibleText(renderToStaticMarkup(<Page />));
-      if (esImpuestos(name)) expect(text).not.toMatch(/en preparación/i);
+      if (esHerramienta(name)) expect(text).not.toMatch(/en preparación/i);
       else
         expect(text).toContain(
           CON_PROCESO.has(name) ? 'Sin datos de su empresa' : 'Módulo en preparación — sin datos de su empresa',
@@ -103,7 +104,7 @@ describe('Subpáginas de área sin cifras literales', () => {
     it(`${name}: rótulo visible (en)`, () => {
       langRef.value = 'en';
       const text = visibleText(renderToStaticMarkup(<Page />));
-      if (esImpuestos(name)) expect(text).not.toMatch(/in preparation/i);
+      if (esHerramienta(name)) expect(text).not.toMatch(/in preparation/i);
       else
         expect(text).toContain(
           CON_PROCESO.has(name) ? 'No data from your company' : 'Module in preparation — no data from your company',

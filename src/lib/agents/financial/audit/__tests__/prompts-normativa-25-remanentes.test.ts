@@ -18,12 +18,12 @@
 // (d) Contexto 2026: «35% vigente desde el ejercicio 2023 por Ley 2277». La
 //     fuente primaria del corpus (ley_2155_2021.md, art. 7) fija el 35% «a
 //     partir del año gravable 2022»; la Ley 2277 (art. 10) lo conserva.
-// auditoria-calidad-31: el texto de la Ley 43/1990 art. 13 par. 2 no está en
-//     el corpus, así que el operador de los umbrales del revisor fiscal no se
-//     cambia; la prueba fija que ambos prompts usan el mismo y lo documentan.
+// auditoria-calidad-31: los umbrales del revisor fiscal (Ley 43/1990 art. 13
+//     par. 2) obligan cuando las cifras "sean o excedan" el tope, medidas con
+//     el año anterior; la SAS no queda obligada por ser por acciones.
 // ---------------------------------------------------------------------------
 
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -98,18 +98,19 @@ describe('(d) Contexto 2026 — vigencia del 35% del Art. 240 E.T.', () => {
   });
 });
 
-describe('auditoria-calidad-31 — umbrales del revisor fiscal sin fuente en el corpus', () => {
-  it('la Ley 43/1990 no está en el corpus: el operador no se cambia', () => {
-    expect(existsSync(join(process.cwd(), 'src/data/tax_docs/ley_0043_1990.md'))).toBe(false);
-  });
-
-  it('Gobierno y Auditor Legal usan el mismo umbral y lo atribuyen al Art. 13 par. 2 Ley 43/1990', () => {
+describe('auditoria-calidad-31 — umbrales del revisor fiscal', () => {
+  it('Gobierno y Auditor Legal obligan al llegar al tope y citan el Art. 13 par. 2 Ley 43/1990', () => {
     const gov = buildGovernancePrompt(company, 'es');
-    expect(gov).toMatch(/activos > 5\.000 SMMLV o ingresos > 3\.000 SMMLV/);
+    expect(gov).toMatch(/activos brutos ≥ 5\.000 SMMLV o ingresos brutos ≥ 3\.000 SMMLV/);
+    expect(gov).not.toMatch(/activos > 5\.000|ingresos > 3\.000/);
     const sas = buildLegalAuditorPrompt(company, 'es');
     const ltda = buildLegalAuditorPrompt(companyLtda, 'es');
     for (const p of [sas, ltda]) {
-      expect(p).toMatch(/ingresos>3\.000 SMMLV o activos>5\.000 SMMLV \(Art\. 13 par\. 2 Ley 43\/1990\)/);
+      expect(p).toMatch(/ingresos brutos fueron ≥ 3\.000 SMMLV o los activos brutos ≥ 5\.000 SMMLV \(Art\. 13 par\. 2 Ley 43\/1990\)/);
     }
+  });
+
+  it('una SAS no queda obligada sólo por ser sociedad por acciones', () => {
+    expect(buildGovernancePrompt(company, 'es')).toContain('Una SAS NO está obligada por ser sociedad por acciones');
   });
 });

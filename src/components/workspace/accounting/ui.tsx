@@ -181,16 +181,23 @@ export function PeriodStatusBadge({ status }: { status: AccountingPeriod['status
   );
 }
 
-/** Opciones de un selector de periodo; el que no está abierto lo dice. */
+/** Opciones de un selector de periodo, por año (el último primero); el que no está abierto lo dice. */
 export function PeriodOptions({ periods }: { periods: AccountingPeriod[] }) {
   const { t, language } = useLanguage();
+  const option = (p: AccountingPeriod) => (
+    <option key={p.id} value={p.id}>
+      {periodName(p, language)}
+      {p.status === 'open' ? '' : ` (${t.accounting.periodStatus[p.status].toLowerCase()})`}
+    </option>
+  );
+  const years = [...new Set(periods.map((p) => p.year))].sort((a, b) => b - a);
+  if (years.length < 2) return <>{periods.map(option)}</>;
   return (
     <>
-      {periods.map((p) => (
-        <option key={p.id} value={p.id}>
-          {periodName(p, language)}
-          {p.status === 'open' ? '' : ` (${t.accounting.periodStatus[p.status].toLowerCase()})`}
-        </option>
+      {years.map((year) => (
+        <optgroup key={year} label={String(year)}>
+          {periods.filter((p) => p.year === year).map(option)}
+        </optgroup>
       ))}
     </>
   );

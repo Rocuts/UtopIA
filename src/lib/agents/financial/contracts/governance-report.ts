@@ -195,7 +195,7 @@ export const FiscalReviewerOpinionSchema = z.object({
   // conserva por retrocompatibilidad del contrato.
   opinionType: z.enum(['favorable', 'con_salvedades', 'desfavorable', 'abstension']).nullable().describe('Siempre null: el dictamen lo emite el Revisor Fiscal; el acta lo referencia como pendiente de emisión'),
   opinionBody: z.string().nullable().describe('Siempre null: el acta no resume ni anticipa el dictamen del Revisor Fiscal'),
-  exemptionReason: z.string().nullable().describe('Justificación cuando applies=false. Ej: "Entidad no obligada por umbral Art. 203 C.Co."'),
+  exemptionReason: z.string().nullable().describe('Justificación cuando applies=false. Ej: "No alcanza los topes del Art. 13 par. 2 Ley 43/1990"'),
 });
 
 export const ShareholderMinutesSchema = z.object({

@@ -24,9 +24,10 @@
 // Fuente: https://normograma.dian.gov.co/dian/compilacion/docs/decreto_1103_2023.htm
 //
 // auditoria-calidad-31 (fase 2): el texto de la Ley 43/1990 art. 13 par. 2
-// (umbrales del Revisor Fiscal) no está en src/data/tax_docs; el operador
-// ('>') se conserva igual que en prompts/governance-specialist.prompt.ts
-// hasta incorporar la fuente (si dice "sean o excedan", pasa a '≥').
+// (umbrales del Revisor Fiscal) no está en src/data/tax_docs. Supersociedades
+// lo transcribe como "sean o excedan", con cifras del año inmediatamente
+// anterior: '≥', igual que prompts/governance-specialist.prompt.ts y
+// src/lib/normativa/revisor-fiscal.ts.
 // ---------------------------------------------------------------------------
 
 import type { CompanyInfo } from '../../types';
@@ -125,13 +126,13 @@ export function buildLegalAuditorPrompt(
   const tipoSocietarioRules: string[] = [];
   tipoSocietarioRules.push('- Todas las sociedades: sin la mayoria del 78% de las acciones, cuotas o partes de interes representadas, se reparte al menos el 50% de las utilidades liquidas del ejercicio o del saldo tras enjugar perdidas (Art. 155 C.Co., mod. Art. 240 Ley 222/1995).');
   if (isSAS) {
-    tipoSocietarioRules.push('- SAS: convocatoria segun estatutos o, en su defecto, Art. 20 Ley 1258/2008 (comunicacion escrita con 5 dias habiles). Quorum supletorio: pluralidad con mayoria absoluta (Art. 22 Ley 1258/2008). Reserva legal: se rige por el regimen de <datos_vinculantes>; la Ley 1258 no la impone y Supersociedades (Oficios 220-115333/2009 y 220-069664/2017) sostiene que solo procede con estipulacion estatutaria. Revisor fiscal obligatorio si ingresos>3.000 SMMLV o activos>5.000 SMMLV (Art. 13 par. 2 Ley 43/1990).');
+    tipoSocietarioRules.push('- SAS: convocatoria segun estatutos o, en su defecto, Art. 20 Ley 1258/2008 (comunicacion escrita con 5 dias habiles). Quorum supletorio: pluralidad con mayoria absoluta (Art. 22 Ley 1258/2008). Reserva legal: se rige por el regimen de <datos_vinculantes>; la Ley 1258 no la impone y Supersociedades (Oficios 220-115333/2009 y 220-069664/2017) sostiene que solo procede con estipulacion estatutaria. Revisor fiscal obligatorio si en el año anterior los ingresos brutos fueron ≥ 3.000 SMMLV o los activos brutos ≥ 5.000 SMMLV (Art. 13 par. 2 Ley 43/1990).');
   }
   if (isSA) {
     tipoSocietarioRules.push('- S.A.: convocatoria con 15 dias habiles de antelacion cuando se examinan los estados financieros de fin de ejercicio (Art. 424 C.Co.). Quorum: mayoria de acciones suscritas (Art. 427 C.Co.). Reserva legal 10% bajo Art. 452 C.Co. El minimo a repartir sube al 70% cuando las reservas legal, estatutaria y ocasionales exceden el 100% del capital suscrito (Art. 454 C.Co.). Revisor fiscal SIEMPRE obligatorio (Art. 203 C.Co.).');
   }
   if (isLTDA) {
-    tipoSocietarioRules.push('- LTDA: convocatoria segun estatutos o Arts. 181-186 C.Co. Quorum: mayoria de socios representando al menos la mitad del capital (Art. 359 C.Co.). Reserva legal 10% bajo Art. 371 + 452 C.Co. Dividendos en proporcion a aportes (Art. 150 C.Co.). Revisor fiscal obligatorio si ingresos>3.000 SMMLV o activos>5.000 SMMLV (Art. 13 par. 2 Ley 43/1990).');
+    tipoSocietarioRules.push('- LTDA: convocatoria segun estatutos o Arts. 181-186 C.Co. Quorum: mayoria de socios representando al menos la mitad del capital (Art. 359 C.Co.). Reserva legal 10% bajo Art. 371 + 452 C.Co. Dividendos en proporcion a aportes (Art. 150 C.Co.). Revisor fiscal obligatorio si en el año anterior los ingresos brutos fueron ≥ 3.000 SMMLV o los activos brutos ≥ 5.000 SMMLV (Art. 13 par. 2 Ley 43/1990).');
   }
   if (tipo === 'OTRO') {
     tipoSocietarioRules.push('- Tipo societario no identificado: evaluar contra los estatutos y el Codigo de Comercio; NEVER presumir el regimen supletorio de la SAS.');

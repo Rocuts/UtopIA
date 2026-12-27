@@ -47,7 +47,7 @@ interface Ledger {
 
 const DEBOUNCE_MS = 200;
 
-const loadPeriods = (signal: AbortSignal) => fetchPeriods(new Date().getFullYear(), signal);
+const loadPeriods = (signal: AbortSignal) => fetchPeriods(undefined, signal);
 
 /** Movimiento del renglón: el lado sin valor va vacío, como en el libro. */
 const movement = (v: string) => (Number(v) === 0 ? '' : formatPesos(v));

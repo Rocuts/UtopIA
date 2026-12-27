@@ -17,7 +17,7 @@ interface Resumen {
 }
 
 async function load(signal: AbortSignal): Promise<Resumen> {
-  const period = activePeriodOf(await fetchPeriods(new Date().getFullYear(), signal));
+  const period = activePeriodOf(await fetchPeriods(undefined, signal));
   const params: Record<string, string> = { limit: '10' };
   if (period) params.period = period.id;
   return { period, entries: await fetchEntries(params, signal) };
@@ -62,7 +62,7 @@ export function ContabilidadLanding() {
                     <PeriodStatusBadge status={period.status} />
                   </>
                 ) : (
-                  (es ? 'Ninguno creado este año' : 'None created this year')
+                  (es ? 'Ninguno creado' : 'None created')
                 )}
               </dd>
             </div>

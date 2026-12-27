@@ -33,7 +33,7 @@ import { CostCenterDialog, ThirdPartyDialog } from './AuxiliaryDialogs';
 import { CostCenterPicker, ThirdPartyPicker } from './AuxiliaryPickers';
 import type { CostCenter, ThirdParty } from './auxiliaries';
 import { gridCellClass } from './RecordCombobox';
-import type { AccountingPeriod } from './periods';
+import { defaultEntryDate, inPeriod, periodName, type AccountingPeriod } from './periods';
 import { controlClass, Field, Notice, PeriodOptions } from './ui';
 
 interface DraftLine {
@@ -54,8 +54,9 @@ export interface JournalEntryFormProps {
   defaultPeriodId: string | null;
 }
 
-function nowIso(): string {
-  return new Date().toISOString().slice(0, 10);
+/** El cierre anual es un solo instante, el último de diciembre: sus asientos llevan ese. */
+function entryTimestamp(period: AccountingPeriod | undefined, day: string): string {
+  return period?.month === 13 ? period.endsAt : day;
 }
 
 function newLine(): DraftLine {
@@ -89,7 +90,9 @@ export function JournalEntryForm({
   const [periodId, setPeriodId] = useState<string>(
     defaultPeriodId ?? periods.find((p) => p.status === 'open')?.id ?? '',
   );
-  const [entryDate, setEntryDate] = useState<string>(nowIso());
+  const [entryDate, setEntryDate] = useState<string>(() =>
+    defaultEntryDate(periods.find((p) => p.id === periodId) ?? null),
+  );
   const [description, setDescription] = useState<string>('');
 
   // ─── Lines state ──────────────────────────────────────────────────────────
@@ -137,7 +140,14 @@ export function JournalEntryForm({
   const validation = useMemo(() => {
     const errors: string[] = [];
     if (!description.trim()) errors.push(ac.validationDescriptionRequired);
-    if (!periodId) errors.push(language === 'es' ? 'Seleccione un periodo' : 'Select a period');
+    const period = periods.find((p) => p.id === periodId);
+    if (!period) errors.push(language === 'es' ? 'Seleccione un periodo' : 'Select a period');
+    else if (!inPeriod(period, entryDate)) {
+      const name = periodName(period, language).toLowerCase();
+      errors.push(
+        language === 'es' ? `La fecha no está dentro del periodo elegido (${name})` : `The date is outside the chosen period (${name})`,
+      );
+    }
 
     if (amountIssueMessage) errors.push(amountIssueMessage);
 
@@ -183,7 +193,7 @@ export function JournalEntryForm({
       errors.push(ac.validationUnbalanced);
     }
     return { errors, ok: errors.length === 0 };
-  }, [lines, description, periodId, totals.isBalanced, ac, language, amountIssueMessage]);
+  }, [lines, description, periods, periodId, entryDate, totals.isBalanced, ac, language, amountIssueMessage]);
 
   // ─── Handlers ─────────────────────────────────────────────────────────────
   const updateLine = useCallback(
@@ -268,7 +278,7 @@ export function JournalEntryForm({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             periodId,
-            entryDate,
+            entryDate: entryTimestamp(periods.find((p) => p.id === periodId), entryDate),
             description: description.trim(),
             status,
             lines: payloadLines,
@@ -296,7 +306,7 @@ export function JournalEntryForm({
         setSubmitting(null);
       }
     },
-    [validation, description, lines, periodId, entryDate, ac, router, amountIssueMessage],
+    [validation, description, lines, periods, periodId, entryDate, ac, router, amountIssueMessage],
   );
 
   // ─── Teclado ──────────────────────────────────────────────────────────────
@@ -375,7 +385,13 @@ export function JournalEntryForm({
               id={`${formId}-period`}
               className={controlClass}
               value={periodId}
-              onChange={(e) => setPeriodId(e.target.value)}
+              onChange={(e) => {
+                const next = periods.find((p) => p.id === e.target.value);
+                setPeriodId(e.target.value);
+                setError(null);
+                // La fecha sigue al periodo, salvo que ya caiga dentro de él.
+                if (next && !inPeriod(next, entryDate)) setEntryDate(defaultEntryDate(next));
+              }}
             >
               <option value="" disabled>{ac.selectPeriod}</option>
               <PeriodOptions periods={periods} />

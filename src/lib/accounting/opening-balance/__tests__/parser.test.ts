@@ -99,3 +99,49 @@ describe('parseOpeningBalanceFile — serialización XLSX y problemas de lectura
     });
   });
 });
+
+describe('parseOpeningBalanceFile — tercero y centro de costo', () => {
+  const lineas = async (csv: string[]) => (await parseOpeningBalanceFile(csv.join('\n'), 'a.csv')).lines;
+
+  it('lee el documento y el centro, no el nombre ni el tipo de documento', async () => {
+    const lines = await lineas([
+      'Cuenta;Nombre;Tipo documento;NIT;Nombre tercero;Centro de costo;Débito;Crédito',
+      '13050501;Clientes;NIT;800.197.268-4;Cliente Uno;;500000;0',
+      '51050601;Sueldos;;;;ADM;100000;0',
+      '31050501;Capital;;;;;0;600000',
+    ]);
+    expect(lines).toEqual([
+      expect.objectContaining({ accountCode: '13050501', accountName: 'Clientes', thirdPartyDocument: '800.197.268-4' }),
+      expect.objectContaining({ accountCode: '51050601', costCenterCode: 'ADM' }),
+      expect.not.objectContaining({ thirdPartyDocument: expect.anything() }),
+    ]);
+  });
+
+  it('el total de la cuenta no se suma a su detalle por tercero', async () => {
+    const csv = [
+      'cuenta,nombre,tercero,saldo',
+      '13050501,Clientes,,500000',
+      '13050501,Clientes,800197268,200000',
+      '13050501,Clientes,900123456,300000',
+      '31050501,Capital,,500000',
+    ].join('\n');
+    const r = await parseOpeningBalanceFile(csv, 'a.csv');
+    expect(r.lines.map((l) => [l.thirdPartyDocument, l.debitBalance])).toEqual([
+      ['800197268', '200000.00'],
+      ['900123456', '300000.00'],
+      [undefined, '0'],
+    ]);
+    expect(r.warnings.join(' ')).toMatch(/se cargó el detalle/);
+  });
+
+  it('si el detalle no suma el total, no se descarta nada', async () => {
+    const lines = await lineas(['cuenta,nombre,tercero,saldo', '13050501,Clientes,,500000', '13050501,Clientes,800197268,200000', '31050501,Capital,,500000']);
+    expect(lines).toHaveLength(3);
+  });
+
+  it('el lector de balances para informes no guarda documentos de terceros', async () => {
+    const { parseTrialBalanceCSV } = await import('@/lib/preprocessing/trial-balance');
+    const rows = parseTrialBalanceCSV('cuenta,nombre,nit,saldo\n13050501,Clientes,800197268,200000');
+    expect(rows[0]).not.toHaveProperty('tercero');
+  });
+});

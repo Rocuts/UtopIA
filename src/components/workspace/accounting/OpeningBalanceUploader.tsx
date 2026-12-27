@@ -26,7 +26,7 @@ const ACCEPT =
   '.csv,.txt,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
 const MAX_BYTES = 5 * 1024 * 1024;
 
-const loadPeriods = (signal: AbortSignal) => fetchPeriods(new Date().getFullYear(), signal);
+const loadPeriods = (signal: AbortSignal) => fetchPeriods(undefined, signal);
 
 export function OpeningBalanceUploader() {
   const { t, language } = useLanguage();
@@ -218,6 +218,11 @@ export function OpeningBalanceUploader() {
             </Button>
           )}
         </div>
+        <p className="mt-1 text-xs text-n-700">
+          {es
+            ? 'Si trae columnas NIT y Centro de costo, cada saldo queda con el suyo cuando ya está creado.'
+            : 'If it has NIT and Cost center columns, each balance is linked to its own when it already exists.'}
+        </p>
       </div>
 
       {error && <Notice alert>{error}</Notice>}
