@@ -772,11 +772,11 @@ export function ChatWorkspace({
       <div className="p-4 bg-n-0 border-t border-n-200 relative z-20">
         <div className="max-w-[var(--chat-reading-width)] mx-auto w-full">
           <form onSubmit={handleSubmit} className="flex items-end gap-2 bg-n-50 border border-n-200 rounded-lg p-1.5 focus-within:border-gold-500 transition-colors">
-            <button type="button" onClick={toggleVoice} className={cn('p-2.5 rounded-md flex items-center justify-center shrink-0 transition-colors', voiceMode ? 'text-danger bg-danger/10' : 'text-n-400 hover:text-n-900 hover:bg-n-100')} aria-pressed={voiceMode} aria-label={voiceMode ? 'Detener voz' : 'Voz'}>
+            <button type="button" onClick={toggleVoice} className={cn('p-2.5 rounded-md flex items-center justify-center shrink-0 transition-colors', voiceMode ? 'text-danger bg-danger/10' : 'text-n-700 hover:text-n-1000 hover:bg-n-100')} aria-pressed={voiceMode} aria-label={voiceMode ? 'Detener voz' : 'Voz'}>
               {voiceMode ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
             </button>
             <input ref={fileInputRef} type="file" accept=".txt,.md,.csv,.json,.xml,.pdf,.xlsx,.xls,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.tiff,.tif,.bmp,.heic" onChange={handleFileSelect} className="hidden" />
-            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="p-2.5 rounded-md flex items-center justify-center shrink-0 transition-colors text-n-400 hover:text-n-900 hover:bg-n-100 disabled:opacity-50" aria-label="Subir documento">
+            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="p-2.5 rounded-md flex items-center justify-center shrink-0 transition-colors text-n-700 hover:text-n-1000 hover:bg-n-100 disabled:opacity-50" aria-label="Subir documento">
               <Upload className="w-4 h-4" />
             </button>
             <textarea
@@ -796,7 +796,7 @@ export function ChatWorkspace({
               <button
                 type="button"
                 onClick={handleStop}
-                className="p-2.5 rounded-md bg-gold-500 text-n-0 shrink-0 hover:bg-gold-600 transition-colors flex items-center gap-1.5 px-3"
+                className="p-2.5 rounded-md bg-gold-500 text-black shrink-0 hover:bg-gold-600 transition-colors flex items-center gap-1.5 px-3"
                 aria-label={language === 'es' ? 'Detener generación' : 'Stop generation'}
                 title={language === 'es' ? 'Detener' : 'Stop'}
               >

@@ -108,7 +108,7 @@ export function MessageActions({
         className={cn(
           'flex items-center gap-1 px-2 py-1 rounded text-xs-mono transition-colors',
           feedback === 'up'
-            ? 'text-gold-500 bg-gold-300/10'
+            ? 'text-gold-700 bg-gold-300/10'
             : 'text-n-600 hover:text-n-900 hover:bg-n-100',
         )}
         title={labels.up}

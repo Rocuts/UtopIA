@@ -179,16 +179,16 @@ export function DueDiligenceIntake() {
               <CheckCircle className="w-4 h-4 text-success" />
               <span className="text-sm font-semibold text-success">{extractionState.fileName}</span>
             </div>
-            <p className="text-xs text-success/80">
+            <p className="text-xs text-n-700">
               {c.fieldsDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
             </p>
           </div>
-          <button type="button" onClick={resetExtraction} className="text-xs text-n-400 hover:text-n-600 transition-colors">
+          <button type="button" onClick={resetExtraction} className="text-xs text-n-700 hover:text-n-1000 transition-colors">
             {c.uploadAnother}
           </button>
         </div>
       ) : extractionState.status === 'uploading' || extractionState.status === 'extracting' ? (
-        <div className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
+        <div role="status" className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
           <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
             <Upload className="w-6 h-6 text-gold-500 mx-auto" />
           </motion.div>
@@ -200,7 +200,7 @@ export function DueDiligenceIntake() {
           </div>
         </div>
       ) : extractionState.status === 'error' ? (
-        <div className="border border-danger/30 bg-danger/10 rounded-xl p-4">
+        <div role="alert" className="border border-danger/30 bg-danger/10 rounded-xl p-4">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-danger" />
             <span className="text-sm text-danger">{extractionState.error}</span>
@@ -221,7 +221,7 @@ export function DueDiligenceIntake() {
         <button
           type="button"
           onClick={() => { setSkippedUpload(true); setStep(1); }}
-          className="text-xs text-n-400 hover:text-n-600 transition-colors block mx-auto"
+          className="text-xs text-n-700 hover:text-n-1000 transition-colors block mx-auto"
         >
           {c.manualFill}
         </button>
@@ -235,7 +235,7 @@ export function DueDiligenceIntake() {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{t.purposeStepTitle}</h3>
-        <p className="text-xs text-n-500">{t.purposeStepDesc}</p>
+        <p className="text-xs text-n-700">{t.purposeStepDesc}</p>
       </div>
       <div className="space-y-3">
         {PURPOSES.map((purpose) => {
@@ -245,6 +245,7 @@ export function DueDiligenceIntake() {
             <button
               key={purpose.value}
               type="button"
+              aria-pressed={selected}
               onClick={() => updateField('purpose', purpose.value)}
               className={cn(
                 'w-full flex items-start gap-4 p-4 rounded-lg border-2 text-left transition-all',
@@ -273,7 +274,7 @@ export function DueDiligenceIntake() {
                     {t.purposes[purpose.value].label}
                   </span>
                 </div>
-                <p className="text-xs text-n-500">{t.purposes[purpose.value].description}</p>
+                <p className="text-xs text-n-700">{t.purposes[purpose.value].description}</p>
               </div>
             </button>
           );
@@ -288,14 +289,14 @@ export function DueDiligenceIntake() {
     <div className="space-y-5">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{t.companyStepTitle}</h3>
-        <p className="text-xs text-n-500">{t.companyStepDesc}</p>
+        <p className="text-xs text-n-700">{t.companyStepDesc}</p>
         {detected > 0 && !skippedUpload && (
           <div className="flex items-center gap-2 mt-1.5 px-3 py-1.5 bg-success/10 border border-success/30 rounded-lg">
             <CheckCircle className="w-3.5 h-3.5 text-success" />
             <span className="text-xs text-success font-medium">
               {c.fieldsAutoDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
             </span>
-            <span className="text-2xs text-success/60 ml-auto flex items-center gap-1">
+            <span className="text-2xs text-n-700 ml-auto flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-success" /> {c.confHighShort}
               <span className="w-1.5 h-1.5 rounded-full bg-warning ml-1" /> {c.confMediumShort}
             </span>
@@ -305,11 +306,12 @@ export function DueDiligenceIntake() {
 
       {/* Razon Social */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
+        <label htmlFor="dd-company-name" className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
           {c.companyName} <ConfidenceDot level={extractedConfidence.companyName} c={c} />{' '}
           <span className="text-danger ml-1">*</span>
         </label>
         <input
+          id="dd-company-name"
           type="text"
           value={values.companyName}
           onChange={(e) => updateField('companyName', e.target.value)}
@@ -320,11 +322,12 @@ export function DueDiligenceIntake() {
 
       {/* NIT */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
+        <label htmlFor="dd-nit" className="block text-xs font-medium text-n-600 mb-1.5 flex items-center gap-0.5">
           {c.nit} <ConfidenceDot level={extractedConfidence.nit} c={c} />{' '}
           <span className="text-danger ml-1">*</span>
         </label>
         <input
+          id="dd-nit"
           type="text"
           value={values.nit}
           onChange={(e) => updateField('nit', formatNIT(e.target.value))}
@@ -336,16 +339,17 @@ export function DueDiligenceIntake() {
 
       {/* Tipo de Entidad */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-2 flex items-center gap-0.5">
+        <span id="dd-entity-type-label" className="block text-xs font-medium text-n-600 mb-2 flex items-center gap-0.5">
           {c.entityType} <ConfidenceDot level={extractedConfidence.entityType} c={c} />
-        </label>
-        <div className="flex flex-wrap gap-2">
+        </span>
+        <div role="group" aria-labelledby="dd-entity-type-label" className="flex flex-wrap gap-2">
           {ENTITY_VALUES.map((val) => {
             const active = values.entityType === val;
             return (
               <button
                 key={val}
                 type="button"
+                aria-pressed={active}
                 onClick={() => updateField('entityType', val)}
                 className={cn(
                   'px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors',
@@ -363,16 +367,17 @@ export function DueDiligenceIntake() {
 
       {/* Grupo NIIF */}
       <div>
-        <label className="block text-xs font-medium text-n-600 mb-2 flex items-center gap-0.5">
+        <span id="dd-niif-group-label" className="block text-xs font-medium text-n-600 mb-2 flex items-center gap-0.5">
           {c.niifGroup} <ConfidenceDot level={extractedConfidence.niifGroup} c={c} />
-        </label>
-        <div className="space-y-2">
+        </span>
+        <div role="group" aria-labelledby="dd-niif-group-label" className="space-y-2">
           {NIIF_GROUPS.map((group) => {
             const selected = values.niifGroup === group.value;
             return (
               <button
                 key={group.value}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => updateField('niifGroup', group.value)}
                 className={cn(
                   'w-full flex items-start gap-3 p-3 rounded-lg border-2 text-left transition-all',
@@ -393,7 +398,7 @@ export function DueDiligenceIntake() {
                   <span className="text-xs font-medium text-n-900">
                     {t.niifGroups[group.key].label}
                   </span>
-                  <p className="text-xs-mono text-n-500">{t.niifGroups[group.key].description}</p>
+                  <p className="text-xs-mono text-n-700">{t.niifGroups[group.key].description}</p>
                 </div>
               </button>
             );
@@ -404,10 +409,11 @@ export function DueDiligenceIntake() {
       {/* Periodo */}
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-n-600 mb-1.5">
+          <label htmlFor="dd-period-start" className="block text-xs font-medium text-n-600 mb-1.5">
             {c.periodFrom} <span className="text-danger">*</span>
           </label>
           <input
+            id="dd-period-start"
             type="month"
             value={values.periodStart}
             onChange={(e) => updateField('periodStart', e.target.value)}
@@ -415,10 +421,11 @@ export function DueDiligenceIntake() {
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-n-600 mb-1.5">
+          <label htmlFor="dd-period-end" className="block text-xs font-medium text-n-600 mb-1.5">
             {c.periodTo} <span className="text-danger">*</span>
           </label>
           <input
+            id="dd-period-end"
             type="month"
             value={values.periodEnd}
             onChange={(e) => updateField('periodEnd', e.target.value)}
@@ -435,7 +442,7 @@ export function DueDiligenceIntake() {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-n-900 mb-1">{c.supportDocsTitle}</h3>
-        <p className="text-xs text-n-500">{t.docsDesc}</p>
+        <p className="text-xs text-n-700">{t.docsDesc}</p>
       </div>
 
       {/* Document checklist */}
@@ -445,7 +452,7 @@ export function DueDiligenceIntake() {
           <span className="text-xs font-semibold text-n-600">{t.checklistTitle}</span>
         </div>
         {t.checklist.map((doc) => (
-          <div key={doc} className="flex items-center gap-2 text-xs-mono text-n-500">
+          <div key={doc} className="flex items-center gap-2 text-xs-mono text-n-600">
             <div className="w-1 h-1 rounded-full bg-n-300 shrink-0" />
             {doc}
           </div>

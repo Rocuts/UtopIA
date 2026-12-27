@@ -13,7 +13,8 @@
 
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { ArrowRight, MessageSquare, Sparkles } from 'lucide-react';
 
 import { useLanguage } from '@/context/LanguageContext';
@@ -106,7 +107,7 @@ export default function EscudoPage() {
                     ? 'Consulta a El Escudo'
                     : 'Ask The Shield'}
                 </h3>
-                <p className="text-sm leading-relaxed text-n-500">
+                <p className="text-sm leading-relaxed text-n-600">
                   {language === 'es'
                     ? 'Pregunte sobre E.T., doctrina DIAN, NIIF o estrategia tributaria. Respuesta con citas normativas.'
                     : 'Ask about the Tax Statute, DIAN doctrine, IFRS or tax strategy. Answers come with legal citations.'}

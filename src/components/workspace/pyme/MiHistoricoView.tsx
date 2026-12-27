@@ -175,7 +175,7 @@ export function MiHistoricoView() {
                   title={`${labels.egresos} ${m.label}: ${COP(m.egresos)}`}
                 />
               </div>
-              <span className="text-[10px] text-n-500 font-medium uppercase">{m.label}</span>
+              <span className="text-[10px] text-n-600 font-medium uppercase">{m.label}</span>
             </div>
           ))}
         </div>
@@ -196,7 +196,7 @@ export function MiHistoricoView() {
 function KpiChip({ label, value, positive }: { label: string; value: string; positive: boolean }) {
   return (
     <div className="rounded-xl p-3" style={{ background: 'var(--color-n-0)', border: '1px solid rgba(53,122,40,.12)' }}>
-      <p className="text-[10px] font-medium uppercase tracking-wide text-n-500 mb-0.5">{label}</p>
+      <p className="text-[10px] font-medium uppercase tracking-wide text-n-600 mb-0.5">{label}</p>
       <p className={cn('font-semibold text-sm num', positive ? 'text-[#2A5E1F]' : 'text-[#A83838]')}>{value}</p>
     </div>
   );

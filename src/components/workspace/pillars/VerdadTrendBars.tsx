@@ -25,6 +25,7 @@ import { getTokens } from '@/lib/charts/echarts-theme';
 import { useChartTheme } from '@/lib/charts/use-theme';
 import { ChartContainer } from '@/components/charts/ChartContainer';
 import type { VerdadBarSeries } from '@/lib/pillars/verdad-bars';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -178,7 +179,7 @@ export function VerdadTrendBars({ series, language, density }: VerdadTrendBarsPr
       {/* Toggle de métrica */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500">
+          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
             {isEs ? 'Tendencia · Pilar Verdad' : 'Trend · Truth Pillar'}
           </span>
           <span className="text-xs text-n-600">{goal}</span>
@@ -245,6 +246,7 @@ export function VerdadTrendBars({ series, language, density }: VerdadTrendBarsPr
             notMerge
             lazyUpdate
             opts={{ renderer: 'canvas' }}
+            {...CHART_IMAGE}
             aria-label={isEs ? 'Gráfico de salud contable' : 'Accounting health chart'}
             data-testid="chart-verdad-trend"
           />

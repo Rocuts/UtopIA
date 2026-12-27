@@ -108,7 +108,7 @@ export function DevolucionesCard({ data, loading, error, t, language = 'es' }: D
         <div className="flex flex-col gap-4">
           {/* Hero: saldo a favor */}
           <div>
-            <span className="block text-xs uppercase tracking-eyebrow text-n-500 mb-1">
+            <span className="block text-xs uppercase tracking-eyebrow text-n-600 mb-1">
               {t.saldoLabel}
             </span>
             <span
@@ -134,11 +134,11 @@ export function DevolucionesCard({ data, loading, error, t, language = 'es' }: D
           {/* Viabilidad + plazos */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div className="p-3 rounded-md bg-n-50/50 ring-1 ring-n-200/40">
-              <span className="block text-xs text-n-500 mb-0.5">{language === 'es' ? 'Plazo DIAN' : 'DIAN deadline'}</span>
+              <span className="block text-xs text-n-600 mb-0.5">{language === 'es' ? 'Plazo DIAN' : 'DIAN deadline'}</span>
               <span className="font-medium text-n-1000">{data.data.plazoDian}</span>
             </div>
             <div className="p-3 rounded-md bg-n-50/50 ring-1 ring-n-200/40">
-              <span className="block text-xs text-n-500 mb-0.5">{language === 'es' ? 'Con garantía' : 'With guarantee'}</span>
+              <span className="block text-xs text-n-600 mb-0.5">{language === 'es' ? 'Con garantía' : 'With guarantee'}</span>
               <span className="font-medium text-n-1000">{data.data.plazoConGarantia}</span>
             </div>
           </div>
@@ -146,7 +146,7 @@ export function DevolucionesCard({ data, loading, error, t, language = 'es' }: D
           {/* Documentos requeridos */}
           {data.data.documentosRequeridos.length > 0 && (
             <div>
-              <p className="text-xs uppercase tracking-eyebrow text-n-500 font-medium mb-1.5">{t.documentosLabel}</p>
+              <p className="text-xs uppercase tracking-eyebrow text-n-600 font-medium mb-1.5">{t.documentosLabel}</p>
               <ul role="list" className="flex flex-col gap-1">
                 {data.data.documentosRequeridos.map((doc, i) => (
                   <li key={i} className="flex items-start gap-1.5 text-xs text-n-700">

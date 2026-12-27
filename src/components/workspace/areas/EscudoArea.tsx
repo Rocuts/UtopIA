@@ -27,7 +27,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   Shield,
   Gavel,
@@ -437,7 +438,7 @@ export function EscudoArea({
           >
             {language === 'es' ? 'Submódulos' : 'Submodules'}
           </h2>
-          <span className="text-sm text-n-500">
+          <span className="text-sm text-n-600">
             {language === 'es' ? '6 frentes de defensa' : '6 defense areas'}
           </span>
         </div>
@@ -526,7 +527,6 @@ function SubmoduleCard({ submodule, title, description, statusLabel, delay, redu
           border: '1px solid color-mix(in srgb, #A83838 20%, transparent)',
           padding: 20,
         }}
-        aria-label={`${title}. ${description}`}
       >
         {/* Left accent bar — appears on hover via group-hover */}
         <span
@@ -645,7 +645,7 @@ function RiskScoreKpiRow({ riskScore, language, notDeterminable }: RiskScoreKpiR
             <Shield className="h-4 w-4" strokeWidth={1.75} />
           </span>
           <div>
-            <p className="uppercase tracking-eyebrow text-xs font-medium text-n-500">
+            <p className="uppercase tracking-eyebrow text-xs font-medium text-n-600">
               {language === 'es' ? 'Score de Riesgo DIAN' : 'DIAN Risk Score'}
             </p>
             {notDeterminable ? (
@@ -663,7 +663,7 @@ function RiskScoreKpiRow({ riskScore, language, notDeterminable }: RiskScoreKpiR
                 >
                   {score}
                 </span>
-                <span className="text-sm text-n-500">/100</span>
+                <span className="text-sm text-n-600">/100</span>
                 <span
                   className={cn(
                     'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-label border',
@@ -720,7 +720,7 @@ function GaugeDIAN({ score, language, notDeterminable }: GaugeDIANProps) {
         className="relative flex flex-col items-center justify-center gap-1 p-6 rounded-xl glass-elite-elevated min-w-[200px]"
         style={{ boxShadow: 'inset 0 0 0 1px rgb(168 56 56 / 0.32)' }}
       >
-        <span className="uppercase tracking-eyebrow text-xs font-medium text-n-500 text-center">
+        <span className="uppercase tracking-eyebrow text-xs font-medium text-n-600 text-center">
           {title}
         </span>
         <svg viewBox="0 0 140 80" width="150" height="86" aria-hidden="true">
@@ -765,7 +765,7 @@ function GaugeDIAN({ score, language, notDeterminable }: GaugeDIANProps) {
       className="relative flex flex-col items-center justify-center gap-1 p-6 rounded-xl glass-elite-elevated min-w-[200px]"
       style={{ boxShadow: 'inset 0 0 0 1px rgb(168 56 56 / 0.32)' }}
     >
-      <span className="uppercase tracking-eyebrow text-xs font-medium text-n-500 text-center">
+      <span className="uppercase tracking-eyebrow text-xs font-medium text-n-600 text-center">
         {language === 'es' ? 'Score de Riesgo DIAN' : 'DIAN Risk Score'}
       </span>
       <svg viewBox="0 0 140 80" width="150" height="86" aria-hidden="true">
@@ -791,7 +791,7 @@ function GaugeDIAN({ score, language, notDeterminable }: GaugeDIANProps) {
         {safe}
       </span>
       <span className={cn('text-sm font-medium', colorClass)}>{nivel}</span>
-      <span className="text-xs text-n-500">/100</span>
+      <span className="text-xs text-n-600">/100</span>
     </div>
   );
 }

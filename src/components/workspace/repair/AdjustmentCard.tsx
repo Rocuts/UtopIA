@@ -198,7 +198,7 @@ function AdjustmentCardImpl({
           <span>{statusLabel}</span>
         </div>
         <span
-          className="font-mono text-2xs text-n-500"
+          className="font-mono text-2xs text-n-600"
           title={id}
           aria-label={`id ${shortId}`}
         >
@@ -209,7 +209,7 @@ function AdjustmentCardImpl({
       {/* Body */}
       <div className="mt-2 space-y-1.5">
         <div className="text-xs text-n-700">
-          <span className="text-n-500">{copy.accountLabel}:</span>{' '}
+          <span className="text-n-600">{copy.accountLabel}:</span>{' '}
           <span className="font-mono text-n-900">{accountCode}</span>{' '}
           <span className="text-n-700">({accountName})</span>
         </div>
@@ -220,12 +220,12 @@ function AdjustmentCardImpl({
         */}
         {adjustment.period && (
           <div className="text-xs text-n-700">
-            <span className="text-n-500">{copy.periodLabel}:</span>{' '}
+            <span className="text-n-600">{copy.periodLabel}:</span>{' '}
             <span className="font-mono text-n-900">{adjustment.period}</span>
           </div>
         )}
         <div className="text-sm">
-          <span className="text-n-500 text-xs">{copy.amountLabel}:</span>{' '}
+          <span className="text-n-600 text-xs">{copy.amountLabel}:</span>{' '}
           <span
             className={cn(
               'font-mono font-semibold tabular-nums',
@@ -238,13 +238,13 @@ function AdjustmentCardImpl({
           </span>
         </div>
         <div className="text-xs text-n-700">
-          <span className="text-n-500">{copy.rationaleLabel}:</span>{' '}
+          <span className="text-n-600">{copy.rationaleLabel}:</span>{' '}
           <span className="break-words">{visibleRationale}</span>
           {isLongRationale && (
             <button
               type="button"
               onClick={toggleExpand}
-              className="ml-1 text-xs font-medium text-gold-500 hover:text-gold-600 transition-colors"
+              className="ml-1 text-xs font-medium text-gold-700 hover:text-n-1000 transition-colors"
               aria-expanded={expanded}
             >
               {expanded ? copy.collapse : copy.expand}
@@ -263,7 +263,7 @@ function AdjustmentCardImpl({
             aria-label={`${copy.confirm} ${shortId}`}
             className={cn(
               'px-3 py-1.5 rounded text-xs font-medium transition-colors',
-              'bg-gold-500 text-n-0 hover:bg-gold-600',
+              'bg-gold-500 text-black hover:bg-gold-600',
               'disabled:bg-n-200 disabled:text-n-500 disabled:cursor-not-allowed',
             )}
           >
@@ -286,12 +286,12 @@ function AdjustmentCardImpl({
       )}
 
       {status === 'applied' && adjustment.appliedAt && (
-        <div className="mt-2 text-2xs text-n-500">
+        <div className="mt-2 text-2xs text-n-600">
           {copy.appliedAt}: {formatRelativeTime(adjustment.appliedAt, language)}
         </div>
       )}
       {status === 'rejected' && adjustment.rejectedAt && (
-        <div className="mt-2 text-2xs text-n-500">
+        <div className="mt-2 text-2xs text-n-600">
           {copy.rejectedAt}: {formatRelativeTime(adjustment.rejectedAt, language)}
         </div>
       )}

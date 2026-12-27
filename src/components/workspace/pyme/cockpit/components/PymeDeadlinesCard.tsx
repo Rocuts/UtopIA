@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import type { PymeAlert, Tone } from '../types';
 
 const ICON_TONE: Record<Tone, string> = {
-  neutral: 'text-n-500',
+  neutral: 'text-n-600',
   positive: 'text-success',
   warning: 'text-warning',
   danger: 'text-danger',

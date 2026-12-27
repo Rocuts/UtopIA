@@ -22,7 +22,7 @@ export function CodeBlockPre({ children, className }: { children?: React.ReactNo
       <pre
         ref={preRef}
         className={cn(
-          'bg-n-900 text-n-200 rounded-lg p-3 overflow-x-auto text-xs font-mono leading-relaxed',
+          'bg-n-900 text-n-0 rounded-lg p-3 overflow-x-auto text-xs font-mono leading-relaxed',
           className,
         )}
       >
@@ -31,7 +31,7 @@ export function CodeBlockPre({ children, className }: { children?: React.ReactNo
       <button
         type="button"
         onClick={handleCopy}
-        className="absolute top-2 right-2 p-1.5 rounded bg-n-700 text-n-400 hover:text-n-0 hover:bg-n-600 opacity-0 group-hover/code:opacity-100 focus:opacity-100 transition-opacity"
+        className="absolute top-2 right-2 p-1.5 rounded bg-n-700 text-n-0 hover:bg-n-800 opacity-0 group-hover/code:opacity-100 focus:opacity-100 transition-opacity"
         aria-label={copied ? 'Copiado' : 'Copiar código'}
         title={copied ? 'Copiado' : 'Copiar código'}
       >

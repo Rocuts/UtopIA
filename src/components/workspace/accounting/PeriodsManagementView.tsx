@@ -208,7 +208,7 @@ export function PeriodsManagementView() {
           onClick={() => setOpenModal(true)}
           className={cn(
             'inline-flex items-center gap-2 rounded-md px-4 py-2',
-            'bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors',
+            'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
             'text-sm font-semibold',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
             'focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
@@ -222,7 +222,7 @@ export function PeriodsManagementView() {
 
       {/* Body */}
       {loading ? (
-        <div role="status" aria-busy="true" className="flex items-center justify-center gap-2 py-16 text-n-500">
+        <div role="status" aria-busy="true" className="flex items-center justify-center gap-2 py-16 text-n-600">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           <span className="text-sm">{isEs ? 'Cargando…' : 'Loading…'}</span>
         </div>
@@ -270,7 +270,7 @@ export function PeriodsManagementView() {
                       <Td mono>{p.year}</Td>
                       <Td>
                         <span className="text-n-1000">{monthLabel}</span>{' '}
-                        <span className="text-n-500 font-mono text-xs-mono">({p.month})</span>
+                        <span className="text-n-600 font-mono text-xs-mono">({p.month})</span>
                       </Td>
                       <Td>
                         <Badge variant="status" status={statusBadgeStatus(p.status)}>
@@ -281,7 +281,7 @@ export function PeriodsManagementView() {
                       </Td>
                       <Td mono>{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(p.startsAt))}</Td>
                       <Td mono>{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(p.endsAt))}</Td>
-                      <Td mono className="text-n-500">
+                      <Td mono className="text-n-600">
                         {p.closedAt
                           ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(p.closedAt))
                           : '—'}
@@ -334,7 +334,7 @@ export function PeriodsManagementView() {
                             </>
                           )}
                           {p.status === 'locked' && (
-                            <span className="inline-flex items-center gap-1 text-xs-mono uppercase tracking-eyebrow text-n-500">
+                            <span className="inline-flex items-center gap-1 text-xs-mono uppercase tracking-eyebrow text-n-600">
                               <Lock className="h-3 w-3" aria-hidden="true" />
                               {isEs ? 'Terminal' : 'Terminal'}
                             </span>
@@ -425,7 +425,7 @@ interface ActionBtnProps {
 
 function ActionBtn({ onClick, disabled, tone, icon: Icon, label, title }: ActionBtnProps) {
   const toneClasses = {
-    warning: 'text-warning hover:bg-warning/10 border-warning/30',
+    warning: 'text-n-800 hover:bg-warning/10 border-warning/50',
     danger: 'text-danger hover:bg-danger/10 border-danger/30',
     neutral: 'text-n-700 hover:bg-n-100 border-n-300',
   }[tone];

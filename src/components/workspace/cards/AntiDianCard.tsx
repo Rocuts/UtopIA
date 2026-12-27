@@ -94,7 +94,7 @@ export function AntiDianCard({ data, loading, error, t, language = 'es' }: AntiD
     >
       {data && violations.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium text-n-500 uppercase tracking-eyebrow">
+          <p className="text-xs font-medium text-n-600 uppercase tracking-eyebrow">
             {language === 'es'
               ? `${violations.length} pago(s) no deducible(s)`
               : `${violations.length} non-deductible payment(s)`}
@@ -124,7 +124,7 @@ export function AntiDianCard({ data, loading, error, t, language = 'es' }: AntiD
               </li>
             ))}
             {violations.length > 3 && (
-              <li className="text-[11px] text-n-500 pl-2">
+              <li className="text-[11px] text-n-600 pl-2">
                 {language === 'es'
                   ? `+${violations.length - 3} más en el dictamen completo`
                   : `+${violations.length - 3} more in the full report`}

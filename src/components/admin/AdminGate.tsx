@@ -84,7 +84,7 @@ export function AdminGate({ onAuth }: { onAuth: (token: string) => void }) {
           <button
             type="submit"
             disabled={checking || !value.trim()}
-            className="w-full h-11 rounded-lg bg-gold-500 hover:bg-gold-600 text-n-0 text-sm font-semibold transition-colors disabled:opacity-50 disabled:text-n-0 inline-flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-lg bg-gold-500 hover:bg-gold-600 text-black text-sm font-semibold transition-colors disabled:opacity-50 disabled:text-black inline-flex items-center justify-center gap-2"
           >
             {checking && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
             {checking ? 'Verificando…' : 'Entrar'}

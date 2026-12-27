@@ -211,7 +211,7 @@ export function SurvivalCard({
               {title}
             </h3>
             {subtitle && (
-              <p className="text-xs text-n-500 mt-0.5 truncate">{subtitle}</p>
+              <p className="text-xs text-n-600 mt-0.5 truncate">{subtitle}</p>
             )}
           </div>
         </div>
@@ -238,7 +238,7 @@ export function SurvivalCard({
         <>
           {/* Primary metric */}
           <div>
-            <span className="block text-xs uppercase tracking-eyebrow text-n-500 mb-1">
+            <span className="block text-xs uppercase tracking-eyebrow text-n-600 mb-1">
               {primaryMetric.label}
             </span>
             <span className={cn('font-serif-elite font-normal num leading-[1]', 'text-4xl md:text-5xl', alertCfg.text)}>

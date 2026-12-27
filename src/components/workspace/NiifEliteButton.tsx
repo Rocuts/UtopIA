@@ -16,7 +16,8 @@
  * as raw rgb() triplets — required inline for background-image composition.
  */
 import { useMemo } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';

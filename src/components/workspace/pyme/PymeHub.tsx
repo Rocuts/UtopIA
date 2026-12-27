@@ -358,7 +358,7 @@ export function PymeHub() {
                     <div className="font-serif-elite text-base font-normal text-white">
                       {card.label}
                     </div>
-                    <div className="mt-1 text-xs leading-relaxed text-white/80">
+                    <div className="mt-1 text-xs leading-relaxed text-white">
                       {card.desc}
                     </div>
                   </div>
@@ -474,14 +474,14 @@ export function PymeHub() {
               </div>
 
               {/* Scale labels */}
-              <div className="mt-2 flex justify-between text-xs text-n-500">
+              <div className="mt-2 flex justify-between text-xs text-n-600">
                 <span>Sus ventas del año: {copM(summary!.yearIngresos)}</span>
                 <span>Cobrar IVA desde: {copM(umbralIva)} (3.500 UVT)</span>
               </div>
             </>
           ) : (
             <div className="flex items-center gap-4 text-sm text-n-600">
-              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-n-100 text-n-500">
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-n-100 text-n-600">
                 <Check className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
               </span>
               {bookLoading || summaryLoading
@@ -502,7 +502,7 @@ export function PymeHub() {
             <h2 className="font-mono text-xs uppercase tracking-widest font-medium text-n-600">
               Lo que se viene
             </h2>
-            <span className="text-xs text-n-500">
+            <span className="text-xs text-n-600">
               {deadlinesLoading ? '…' : `${nextDeadlines.length} vencimientos próximos`}
             </span>
           </div>

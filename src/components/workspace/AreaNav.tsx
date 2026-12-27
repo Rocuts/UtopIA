@@ -18,7 +18,8 @@
  * light (landing, if ever embedded) and dark (workspace shell) render correctly.
  */
 import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -29,6 +30,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useMenuKeys } from '@/hooks/useMenuKeys';
 import { cn } from '@/lib/utils';
 
 // ─── Config ──────────────────────────────────────────────────────────────────
@@ -75,6 +77,7 @@ export function AreaNav({ className }: AreaNavProps) {
   // Mobile dropdown state
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  useMenuKeys(menuRef, menuOpen, () => setMenuOpen(false));
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -83,15 +86,8 @@ export function AreaNav({ className }: AreaNavProps) {
       if (!el) return;
       if (!el.contains(e.target as Node)) setMenuOpen(false);
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setMenuOpen(false);
-    }
     document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('mousedown', onDocClick);
   }, [menuOpen]);
 
   // Close dropdown when route changes
@@ -130,7 +126,7 @@ export function AreaNav({ className }: AreaNavProps) {
                   'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
                   isActive
                     ? 'text-n-900'
-                    : 'text-n-500 hover:text-n-900',
+                    : 'text-n-700 hover:text-n-1000',
                 )}
               >
                 <Icon
@@ -139,7 +135,7 @@ export function AreaNav({ className }: AreaNavProps) {
                     'w-3.5 h-3.5 shrink-0 transition-colors',
                     isActive
                       ? accentClass
-                      : cn('text-n-500 group-hover:', accentClass),
+                      : cn('text-n-600 group-hover:', accentClass),
                   )}
                   strokeWidth={2}
                 />
@@ -227,7 +223,7 @@ export function AreaNav({ className }: AreaNavProps) {
                         aria-hidden="true"
                         className={cn(
                           'w-4 h-4 mt-0.5 shrink-0',
-                          isActive ? accentClass : 'text-n-500',
+                          isActive ? accentClass : 'text-n-600',
                         )}
                         strokeWidth={2}
                       />
@@ -240,7 +236,7 @@ export function AreaNav({ className }: AreaNavProps) {
                         >
                           {areaCopy.concept}
                         </span>
-                        <span className="block text-2xs text-n-500 mt-0.5 normal-case tracking-normal">
+                        <span className="block text-2xs text-n-600 mt-0.5 normal-case tracking-normal">
                           {areaCopy.subtitle}
                         </span>
                       </span>

@@ -344,7 +344,7 @@ export function MisPagosView() {
               aria-label="Sus ventas al mes"
               className="mb-1.5 mt-3.5 h-[5px] w-full accent-area-pyme"
             />
-            <div className="text-xs text-n-500">
+            <div className="text-xs text-n-600">
               Al año: <span className="font-mono tabular-nums">{pesos(annual)}</span>
             </div>
 
@@ -398,7 +398,7 @@ export function MisPagosView() {
                 />
               </div>
               <div className="mt-2 text-sm font-medium text-n-700">{semaforo.message}</div>
-              <div className="mt-0.5 text-xs text-n-500">
+              <div className="mt-0.5 text-xs text-n-600">
                 Sus ventas: {pesos(annual)} · Tope: {pesos(semaforo.tope)}
               </div>
             </div>
@@ -474,7 +474,7 @@ export function MisPagosView() {
             </button>
             {!comparable && <span className="text-xs text-n-600">{pt.saveDisabled}</span>}
             {savedAt && (
-              <span className="text-xs text-n-500">
+              <span className="text-xs text-n-600">
                 Último guardado:{' '}
                 {new Intl.DateTimeFormat('es-CO', {
                   day: 'numeric',
@@ -486,7 +486,7 @@ export function MisPagosView() {
             )}
           </div>
 
-          <p className="mt-3 text-center text-sm italic text-n-500">
+          <p className="mt-3 text-center text-sm italic text-n-600">
             Cálculo estimado con tarifas de referencia — no sustituye la
             liquidación oficial DIAN. Ajuste sus ventas con el deslizador.
           </p>

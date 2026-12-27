@@ -148,13 +148,14 @@ export function InsightInbox({ open, onClose }: Props) {
           <button
             key={tab.id}
             type="button"
+            aria-pressed={filter === tab.id}
             onClick={() => setFilter(tab.id)}
             className={cn(
               'rounded-full px-3 py-1 text-xs-mono uppercase tracking-eyebrow',
               'border transition-colors',
               filter === tab.id
-                ? 'bg-gold-500/15 border-gold-500/40 text-gold-500'
-                : 'border-gold-500/15 text-n-500 hover:bg-gold-500/8',
+                ? 'bg-gold-500/15 border-gold-500/40 text-gold-700'
+                : 'border-gold-500/15 text-n-600 hover:bg-gold-500/8',
             )}
           >
             {isEs ? tab.es : tab.en}
@@ -163,11 +164,14 @@ export function InsightInbox({ open, onClose }: Props) {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-12 text-n-500">
+        <div className="flex items-center justify-center py-12 text-n-600">
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+          <span className="sr-only" role="status">
+            {isEs ? 'Cargando alertas…' : 'Loading alerts…'}
+          </span>
         </div>
       ) : visible.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gold-500/25 p-10 text-center text-sm text-n-500">
+        <div className="rounded-xl border border-dashed border-gold-500/25 p-10 text-center text-sm text-n-600">
           {isEs ? 'Sin alertas pendientes en este filtro.' : 'No pending alerts for this filter.'}
         </div>
       ) : (
@@ -183,7 +187,7 @@ export function InsightInbox({ open, onClose }: Props) {
                   <span className="font-mono text-[10px] uppercase tracking-eyebrow text-n-600 font-semibold">
                     {capitalize(a.pillar)} · {a.severity}
                   </span>
-                  <time className="text-[10px] text-n-500 font-mono">{formatRelative(a.createdAt, isEs)}</time>
+                  <time className="text-[10px] text-n-600 font-mono">{formatRelative(a.createdAt, isEs)}</time>
                 </header>
                 <p className="text-sm font-medium text-n-1000 leading-snug">{a.subject}</p>
                 {hallazgoLegible(a, alertasEscudo) && (
@@ -205,7 +209,7 @@ export function InsightInbox({ open, onClose }: Props) {
                     type="button"
                     onClick={() => patchAlert(a.id, 'snooze')}
                     disabled={actionId === a.id}
-                    className="inline-flex items-center gap-1 rounded-md border border-warning/30 px-2.5 py-1 text-[11px] text-warning hover:bg-warning/10 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md border border-warning/30 px-2.5 py-1 text-[11px] text-n-800 hover:bg-warning/10 disabled:opacity-50"
                   >
                     <Clock className="h-3 w-3" aria-hidden="true" />
                     {isEs ? 'Posponer 7 días' : 'Snooze 7 days'}
@@ -222,7 +226,7 @@ export function InsightInbox({ open, onClose }: Props) {
         <Link
           href="/workspace/alertas"
           onClick={onClose}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-600 hover:text-gold-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-sm"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-700 hover:text-n-1000 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-sm"
         >
           {isEs ? 'Ver Centro de Alertas' : 'Open Alert Center'}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />

@@ -24,10 +24,10 @@ export function isNotReconcilable(
 
 /** Color de la diferencia: N/D o cifra ilegible cuentan como bloqueantes. */
 export function diffColor(blocking: boolean, differenceCop: string): string {
-  if (differenceCop === RECON_NOT_AVAILABLE) return 'text-red-400';
+  if (differenceCop === RECON_NOT_AVAILABLE) return 'text-danger';
   const n = Number(differenceCop);
-  if (!Number.isFinite(n)) return 'text-red-400';
-  if (Math.abs(n) === 0) return 'text-emerald-400';
-  if (blocking) return 'text-red-400';
-  return 'text-amber-400';
+  if (!Number.isFinite(n)) return 'text-danger';
+  if (Math.abs(n) === 0) return 'text-success';
+  if (blocking) return 'text-danger';
+  return 'text-gold-700';
 }

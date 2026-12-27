@@ -96,7 +96,7 @@ export function DividendOptimizerCard({
                       <span className="text-success font-medium num">+{formatCOP(scenario.ahorroSocio)}</span>
                     )}
                     {scenario.fortPatrimonio !== undefined && scenario.fortPatrimonio > 0 && (
-                      <span className="text-n-500 num">↑{formatCOP(scenario.fortPatrimonio)}</span>
+                      <span className="text-n-600 num">↑{formatCOP(scenario.fortPatrimonio)}</span>
                     )}
                   </div>
                 </div>

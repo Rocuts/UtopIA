@@ -37,6 +37,7 @@ import type { FuturoBarSeries } from '@/lib/pillars/futuro-bars';
 import type { PreprocessedBalance } from '@/lib/preprocessing/trial-balance';
 import { useCapexEvents } from '@/hooks/useCapexEvents';
 import { CapexEventsModal } from './CapexEventsModal';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -318,7 +319,7 @@ export function FuturoTrendBars({ series, language, density, balance, workspaceI
       {/* Encabezado */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500">
+          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
             {isEs ? 'Tendencia · Pilar Futuro' : 'Trend · Future Pillar'}
           </span>
           <span className="text-xs text-n-600">
@@ -346,7 +347,7 @@ export function FuturoTrendBars({ series, language, density, balance, workspaceI
       {/* ── Selector Crecimiento Estimado + Botón Eventos de Futuro ─────────── */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500">
+          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
             {isEs ? 'Crecimiento Estimado' : 'Estimated Growth'}
           </span>
 
@@ -460,6 +461,7 @@ export function FuturoTrendBars({ series, language, density, balance, workspaceI
           notMerge
           lazyUpdate
           opts={{ renderer: 'canvas' }}
+          {...CHART_IMAGE}
           aria-label={isEs ? 'Gráfico de caja proyectada' : 'Projected cash chart'}
           data-testid="chart-futuro-trend"
         />

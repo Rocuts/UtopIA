@@ -20,7 +20,8 @@
  */
 
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Scale,
@@ -283,7 +284,7 @@ export function VerdadArea({
               >
                 {language === 'es' ? 'Submódulos' : 'Submodules'}
               </h2>
-              <span className="text-sm text-n-500">
+              <span className="text-sm text-n-600">
                 {language === 'es' ? '3 frentes · aseguramiento' : '3 tracks · assurance'}
               </span>
             </div>

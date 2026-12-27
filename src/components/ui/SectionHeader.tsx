@@ -38,7 +38,7 @@ export interface SectionHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 't
 }
 
 const ACCENT_TEXT: Record<SectionHeaderAccent, string> = {
-  gold: 'text-gold-600',
+  gold: 'text-gold-700',
   wine: 'text-area-escudo',
   pyme: 'text-area-pyme',
 };

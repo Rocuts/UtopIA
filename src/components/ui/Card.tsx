@@ -8,7 +8,8 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { GlassPanel } from './GlassPanel';
 
 /**
@@ -50,7 +51,7 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 const ELITE_VARIANT_CLASSES: Record<Exclude<CardVariant, 'default'>, string> = {
   glass: 'glass-elite text-n-900',
-  solid: 'bg-n-900 border border-gold-500/20 rounded-lg text-n-100',
+  solid: 'bg-n-900 border border-gold-500/20 rounded-lg text-n-0',
   bordered: 'bg-transparent border-elite-gold rounded-lg text-n-900',
 };
 

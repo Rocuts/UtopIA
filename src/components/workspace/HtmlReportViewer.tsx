@@ -121,7 +121,7 @@ export function HtmlReportViewer({
             'ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors',
             downloadBlocked
               ? 'bg-n-200 text-n-600 cursor-not-allowed'
-              : 'bg-gold-500 text-n-0 hover:bg-gold-600',
+              : 'bg-gold-500 text-black hover:bg-gold-600',
           )}
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />

@@ -27,7 +27,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   User as UserIcon,
   Settings,
@@ -39,6 +40,7 @@ import {
 import { useLanguage } from '@/context/LanguageContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useIsMac } from '@/hooks/useIsMac';
+import { useMenuKeys } from '@/hooks/useMenuKeys';
 import { cn } from '@/lib/utils';
 import { AreaNav } from './AreaNav';
 import { NiifEliteButton } from './NiifEliteButton';
@@ -58,7 +60,6 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
         'transition-colors hover:bg-gold-500/6',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
       )}
-      aria-label="1+1 — Centro de Comando"
     >
       <span
         className={cn(
@@ -77,7 +78,7 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
           +
         </span>
         1
-      </span>
+      </span>{' '}
       <span
         className={cn(
           'hidden lg:inline-block h-5 w-px bg-gold-500/35',
@@ -87,7 +88,7 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
       />
       <span
         className={cn(
-          'hidden lg:inline font-mono text-xs-mono uppercase tracking-eyebrow text-n-500 font-medium',
+          'hidden lg:inline font-mono text-xs-mono uppercase tracking-eyebrow text-n-600 font-medium',
           compact ? 'hidden' : '',
         )}
       >
@@ -120,7 +121,8 @@ function SearchTrigger() {
     <button
       type="button"
       onClick={handleClick}
-      aria-label={language === 'es' ? 'Abrir búsqueda' : 'Open search'}
+      // Sin aria-label: el texto visible ya lo nombra (WCAG 2.5.3).
+      aria-haspopup="dialog"
       className={cn(
         'hidden lg:flex items-center gap-2 w-72 px-3 h-9 rounded-md',
         'bg-n-50 border border-n-200 text-n-700 text-sm',
@@ -166,7 +168,7 @@ function LanguageToggle() {
             type="button"
             onClick={() => setLanguage(lang)}
             aria-pressed={selected}
-            aria-label={lang === 'es' ? 'Español' : 'English'}
+            aria-label={lang === 'es' ? 'ES — Español' : 'EN — English'}
             className={cn(
               'px-2 py-1 rounded-xs font-mono text-xs-mono font-semibold uppercase',
               'transition-colors',
@@ -191,6 +193,7 @@ function UserMenu() {
   const { lastCompletedReport, setActiveCaseType, setActiveMode } = useWorkspace();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  useMenuKeys(rootRef, open, () => setOpen(false));
   const router = useRouter();
   const prefersReduced = useReducedMotion();
 
@@ -201,15 +204,8 @@ function UserMenu() {
       if (!el) return;
       if (!el.contains(e.target as Node)) setOpen(false);
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
-    }
     document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('mousedown', onDocClick);
   }, [open]);
 
   // Sesión real BetterAuth. En fase 1 (auth no activada) no hay sesión y el
@@ -250,7 +246,6 @@ function UserMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={labels.menu}
         className={cn(
           'flex items-center gap-1.5 rounded-md pl-1 pr-2 py-1',
           'hover:bg-gold-500/8 transition-colors',
@@ -263,10 +258,10 @@ function UserMenu() {
             'bg-gradient-to-br from-gold-500 to-area-escudo text-n-0',
             'font-mono text-xs-mono font-bold',
           )}
-          aria-hidden="true"
         >
           {initials}
         </span>
+        <span className="sr-only">{labels.menu}</span>
         <ChevronDown
           aria-hidden="true"
           className={cn(

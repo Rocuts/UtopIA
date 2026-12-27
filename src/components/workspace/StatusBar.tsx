@@ -82,7 +82,7 @@ export function StatusBar({
       <div className="flex items-center gap-1 shrink-0">
         <Link
           href="/"
-          className="p-1.5 rounded-xs text-n-400 hover:text-n-900 hover:bg-n-50 transition-colors"
+          className="p-1.5 rounded-xs text-n-700 hover:text-n-1000 hover:bg-n-50 transition-colors"
           aria-label={language === 'es' ? 'Volver al inicio' : 'Back to home'}
           title={language === 'es' ? 'Volver al inicio' : 'Back to home'}
         >
@@ -92,7 +92,7 @@ export function StatusBar({
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="p-1.5 rounded-xs text-n-400 hover:text-n-900 hover:bg-n-50 transition-colors"
+          className="p-1.5 rounded-xs text-n-700 hover:text-n-1000 hover:bg-n-50 transition-colors"
           aria-label={sidebarOpen ? (language === 'es' ? 'Cerrar sidebar' : 'Close sidebar') : (language === 'es' ? 'Abrir sidebar' : 'Open sidebar')}
           aria-expanded={sidebarOpen}
           aria-controls="workspace-sidebar"
@@ -104,7 +104,7 @@ export function StatusBar({
           )}
         </button>
         <span className="text-sm font-bold text-n-900 tracking-tight hidden sm:inline">
-          1<span className="text-gold-500">+</span>1
+          1<span className="text-gold-700">+</span>1
         </span>
       </div>
 
@@ -115,14 +115,14 @@ export function StatusBar({
             {caseId}
           </span>
         )}
-        {caseId && <span className="text-n-200 hidden md:inline">|</span>}
+        {caseId && <span aria-hidden="true" className="text-n-500 hidden md:inline">|</span>}
         <span className="text-xs text-n-600 font-mono truncate">
           {useCaseLabel}
         </span>
 
         {riskLevel && (
           <>
-            <span className="text-n-200">|</span>
+            <span aria-hidden="true" className="text-n-500">|</span>
             <span className="flex items-center gap-1.5 shrink-0">
               <motion.span
                 className="w-2 h-2 rounded-full"
@@ -163,8 +163,8 @@ export function StatusBar({
           className={cn(
             'p-1.5 rounded-xs transition-colors',
             analysisPanelOpen
-              ? 'text-gold-500 bg-n-50'
-              : 'text-n-400 hover:text-n-900 hover:bg-n-50',
+              ? 'text-gold-700 bg-n-50'
+              : 'text-n-700 hover:text-n-1000 hover:bg-n-50',
           )}
           aria-label={
             analysisPanelOpen
@@ -190,7 +190,7 @@ export function StatusBar({
         <button
           type="button"
           onClick={() => setLanguage(language === 'es' ? 'en' : 'es')}
-          className="p-1.5 rounded-xs text-n-400 hover:text-n-900 hover:bg-n-50 transition-colors flex items-center gap-1"
+          className="p-1.5 rounded-xs text-n-700 hover:text-n-1000 hover:bg-n-50 transition-colors flex items-center gap-1"
           aria-label={language === 'es' ? 'Switch to English' : 'Cambiar a Español'}
         >
           <Globe className="w-3.5 h-3.5" />

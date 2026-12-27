@@ -246,6 +246,7 @@ export function ActivityLogViewer({
           <div className="ml-auto flex items-center gap-2">
             <button
               onClick={() => setAutoRefresh((v) => !v)}
+              aria-pressed={autoRefresh}
               className={cn(
                 'h-9 px-3 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1.5',
                 autoRefresh
@@ -306,6 +307,7 @@ export function ActivityLogViewer({
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Buscar en mensaje, acción o categoría…"
+                aria-label="Buscar en mensaje, acción o categoría"
                 className="w-full h-10 pl-9 pr-3 rounded-lg bg-n-50 border border-n-300 text-n-1000 text-sm placeholder:text-n-400 focus:outline-none focus:ring-2 focus:ring-gold-500 focus:border-transparent"
               />
             </div>
@@ -314,10 +316,11 @@ export function ActivityLogViewer({
                 <button
                   key={w.hours}
                   onClick={() => setHours(w.hours)}
+                  aria-pressed={hours === w.hours}
                   className={cn(
                     'h-8 px-3 rounded-md text-xs font-medium transition-colors',
                     hours === w.hours
-                      ? 'bg-gold-500 text-n-0'
+                      ? 'bg-gold-500 text-black'
                       : 'text-n-700 hover:text-n-1000 hover:bg-n-100',
                   )}
                 >
@@ -366,7 +369,7 @@ export function ActivityLogViewer({
               >
                 {CATEGORY_LABEL[c] ?? c}
                 {data?.stats.byCategory[c] ? (
-                  <span className="ml-1 text-n-500">{data.stats.byCategory[c]}</span>
+                  <span className="ml-1 text-n-600">{data.stats.byCategory[c]}</span>
                 ) : null}
               </Chip>
             ))}
@@ -505,7 +508,7 @@ function Chip({
       className={cn(
         'h-7 px-2.5 rounded-full text-xs font-medium border transition-colors',
         active
-          ? className ?? 'bg-gold-500/15 border-gold-500/40 text-gold-600'
+          ? className ?? 'bg-gold-500/15 border-gold-500/40 text-gold-700'
           : 'border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100',
       )}
     >
@@ -537,7 +540,7 @@ function LogRow({
       >
         <td className="px-4 py-2.5 whitespace-nowrap">
           <span className="text-n-1000 tabular-nums">{fmtAbsolute(ev.ts)}</span>
-          <span className="block text-[11px] text-n-500">{fmtRelative(ev.ts)}</span>
+          <span className="block text-[11px] text-n-600">{fmtRelative(ev.ts)}</span>
         </td>
         <td className="px-2 py-2.5">
           <span
@@ -555,12 +558,12 @@ function LogRow({
         </td>
         <td className="px-2 py-2.5">
           <span className="text-n-1000">{ev.message}</span>
-          <span className="block font-mono text-[11px] text-n-500">{ev.action}</span>
+          <span className="block font-mono text-[11px] text-n-600">{ev.action}</span>
         </td>
         <td className="px-2 py-2.5 text-right tabular-nums text-n-600 whitespace-nowrap">
           {fmtDuration(ev.durationMs)}
         </td>
-        <td className="px-2 py-2.5 text-n-500">
+        <td className="px-2 py-2.5 text-n-600">
           <ChevronDown
             className={cn('w-4 h-4 transition-transform', open && 'rotate-180')}
             aria-hidden="true"
@@ -594,7 +597,7 @@ function LogRow({
 function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-n-500 uppercase tracking-wide text-[10px]">{label}</dt>
+      <dt className="text-n-600 uppercase tracking-wide text-[10px]">{label}</dt>
       <dd className={cn('text-n-1000 truncate', mono && 'font-mono text-[11px]')} title={value}>
         {value}
       </dd>
@@ -620,7 +623,7 @@ function EmptyState({
       <Icon
         className={cn(
           'w-8 h-8 mb-3',
-          tone === 'danger' ? 'text-danger' : 'text-n-400',
+          tone === 'danger' ? 'text-danger' : 'text-n-600',
           spin && 'animate-spin',
         )}
         aria-hidden="true"

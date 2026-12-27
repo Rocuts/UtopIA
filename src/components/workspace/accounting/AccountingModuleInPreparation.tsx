@@ -46,7 +46,7 @@ export function AccountingModuleInPreparation({
       </Link>
 
       <header className="space-y-2 mb-8">
-        <p className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-gold-600 font-medium">
+        <p className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-gold-700 font-medium">
           <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           {ac.title}
         </p>
@@ -74,7 +74,7 @@ export function AccountingModuleInPreparation({
       {cta && (
         <Link
           href={cta.href}
-          className="mt-6 inline-flex items-center gap-2 rounded-md bg-gold-500 px-4 py-2 text-sm font-semibold text-n-0 hover:bg-gold-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0"
+          className="mt-6 inline-flex items-center gap-2 rounded-md bg-gold-500 px-4 py-2 text-sm font-semibold text-black hover:bg-gold-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0"
         >
           {cta.label}
           <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />

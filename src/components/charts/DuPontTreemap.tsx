@@ -17,6 +17,7 @@ import { getTokens } from '@/lib/charts/echarts-theme';
 import { useChartTheme } from '@/lib/charts/use-theme';
 import { formatPct } from '@/lib/charts/format';
 import { ChartContainer } from './ChartContainer';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 export interface DuPontSegment {
   name: string;
@@ -133,6 +134,7 @@ export function DuPontTreemap({
         lazyUpdate
         opts={{ renderer: 'canvas' }}
         onEvents={onEvents}
+        {...CHART_IMAGE}
         aria-label="Treemap DuPont (ROE × Rotación)"
         data-testid="chart-treemap"
       />

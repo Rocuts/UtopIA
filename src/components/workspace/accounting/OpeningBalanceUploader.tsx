@@ -193,7 +193,7 @@ export function OpeningBalanceUploader() {
           {ac.period}
         </label>
         {periodsLoading ? (
-          <div className="flex items-center gap-2 text-sm text-n-500">
+          <div className="flex items-center gap-2 text-sm text-n-600">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             {ac.loading}
           </div>
@@ -252,7 +252,6 @@ export function OpeningBalanceUploader() {
             inputRef.current?.click();
           }
         }}
-        aria-label={ac.uploadCsv}
       >
         <input
           ref={inputRef}
@@ -272,7 +271,7 @@ export function OpeningBalanceUploader() {
             <p className="text-sm font-semibold text-n-1000">
               {drag ? ac.uploadCsvDrop : ac.uploadCsv}
             </p>
-            <p className="text-xs text-n-500 mt-1">{ac.uploadCsvHint}</p>
+            <p className="text-xs text-n-600 mt-1">{ac.uploadCsvHint}</p>
           </div>
         </div>
       </div>
@@ -287,7 +286,7 @@ export function OpeningBalanceUploader() {
         >
           <div className="min-w-0">
             <p className="text-sm text-n-1000 truncate font-medium">{file.name}</p>
-            <p className="text-2xs text-n-500 tabular-nums">
+            <p className="text-2xs text-n-600 tabular-nums">
               {(file.size / 1024).toFixed(1)} KB
             </p>
           </div>
@@ -296,7 +295,7 @@ export function OpeningBalanceUploader() {
             onClick={clearFile}
             disabled={submitting}
             className={cn(
-              'p-1.5 rounded text-n-500 hover:text-danger hover:bg-danger/8',
+              'p-1.5 rounded text-n-600 hover:text-danger hover:bg-danger/8',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-danger',
               'disabled:opacity-50',
             )}
@@ -317,7 +316,7 @@ export function OpeningBalanceUploader() {
           disabled={submitting || !file || !periodId}
           className={cn(
             'inline-flex items-center gap-2 px-4 py-2 rounded-md',
-            'bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors',
+            'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
             'focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
             'disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-gold-500/30',

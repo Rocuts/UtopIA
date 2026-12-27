@@ -67,7 +67,7 @@ interface FlatAccount {
 const TYPE_BADGE: Record<AccountType, string> = {
   asset: 'bg-success/10 text-success border-success/30',
   liability: 'bg-danger/10 text-danger border-danger/30',
-  equity: 'bg-gold-500/10 text-gold-600 border-gold-500/30',
+  equity: 'bg-gold-500/10 text-gold-700 border-gold-500/30',
   revenue: 'bg-success/10 text-success border-success/30',
   expense: 'bg-warning/10 text-warning border-warning/30',
   contra: 'bg-n-100 text-n-700 border-n-300',
@@ -199,7 +199,7 @@ export function ChartOfAccountsTree() {
       <div
         role="status"
         aria-busy="true"
-        className="flex items-center gap-2 px-4 py-12 text-n-500 justify-center"
+        className="flex items-center gap-2 px-4 py-12 text-n-600 justify-center"
       >
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         <span className="text-sm">{ac.loading}</span>
@@ -248,7 +248,7 @@ export function ChartOfAccountsTree() {
           disabled={seeding}
           className={cn(
             'inline-flex items-center gap-2 px-4 py-2 rounded-md',
-            'bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors',
+            'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
             'focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
             'disabled:opacity-40 disabled:cursor-not-allowed',
@@ -403,7 +403,7 @@ function TreeRow({
           onClick={() => hasChildren && onToggle(node.id)}
           disabled={!hasChildren}
           className={cn(
-            'p-0.5 rounded text-n-500 shrink-0',
+            'p-0.5 rounded text-n-600 shrink-0',
             hasChildren
               ? 'hover:bg-gold-500/10 hover:text-n-1000 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500'
               : 'opacity-40 cursor-default',
@@ -455,7 +455,7 @@ function TreeRow({
             className={cn(
               'shrink-0 text-[10px] font-mono uppercase tracking-eyebrow',
               'rounded border px-1.5 py-0.5',
-              'bg-gold-500/10 text-gold-600 border-gold-500/30',
+              'bg-gold-500/10 text-gold-700 border-gold-500/30',
             )}
           >
             {labels.auxiliary}

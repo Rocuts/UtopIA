@@ -137,9 +137,9 @@ const AREA_PALETTES: Record<AreaKey, AreaPalette> = {
     tint: 'bg-gold-500/10',
     border: 'border-gold-500/30',
     borderHover: 'group-hover:border-gold-500/60',
-    text: 'text-gold-500',
+    text: 'text-gold-700',
     groupHoverText: 'group-hover:text-gold-500',
-    eyebrow: 'text-gold-500',
+    eyebrow: 'text-gold-700',
     sparkStroke: 'var(--color-gold-500)',
     glow: 'var(--area-valor-glow)',
   },
@@ -168,7 +168,7 @@ const AREA_PALETTES: Record<AreaKey, AreaPalette> = {
 const TREND_COLOR: Record<AreaKpiDirection, string> = {
   up: 'text-success',
   down: 'text-danger',
-  flat: 'text-n-500',
+  flat: 'text-n-600',
 };
 
 const TREND_ICON: Record<AreaKpiDirection, LucideIcon> = {
@@ -319,7 +319,6 @@ export function AreaCard({
     >
       <Link
         href={href}
-        aria-label={typeof concept === 'string' ? `${concept} — ${href}` : undefined}
         className={cn(
           'group relative flex h-full min-h-[240px] flex-col',
           'px-5 pt-6 pb-4',
@@ -405,7 +404,7 @@ export function AreaCard({
                     SEVERITY_DOT[severity],
                   )}
                 />
-                <span className="font-mono text-xs-mono uppercase tracking-eyebrow font-medium text-n-500 truncate">
+                <span className="font-mono text-xs-mono uppercase tracking-eyebrow font-medium text-n-600 truncate">
                   {kpi.label}
                 </span>
                 {sourceLabel && (
@@ -498,7 +497,7 @@ export function AreaCard({
             aria-hidden="true"
             className={cn(
               'inline-flex h-8 w-8 items-center justify-center rounded-full',
-              'border border-n-200 text-n-500',
+              'border border-n-200 text-n-600',
               'transition-[transform,color,border-color,background-color] duration-200 ease-out',
               'group-hover:translate-x-0.5',
               palette.borderHover,

@@ -5,7 +5,7 @@ import { useRef, useMemo } from 'react';
 import * as THREE from 'three';
 import { Float, Points, PointMaterial } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
-import { useReducedMotion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 function ParticleField() {
   const ref = useRef<THREE.Points>(null!);

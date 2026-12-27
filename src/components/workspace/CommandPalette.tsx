@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { trapTabKey } from '@/hooks/useFocusTrap';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   Search,
   MessageSquarePlus,
@@ -282,29 +284,14 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
           setSelectedIndex((activeIndex - 1 + flatItems.length) % Math.max(1, flatItems.length));
           break;
         case 'Enter':
+          // Sólo desde la búsqueda: sobre el botón «esc», Enter debe cerrar.
+          if (e.target !== inputRef.current) return;
           e.preventDefault();
           if (flatItems[activeIndex]) handleSelect(flatItems[activeIndex]);
           break;
         case 'Tab': {
           // Focus trap: keep Tab cycling inside the palette.
-          const panel = panelRef.current;
-          if (!panel) return;
-          const focusables = Array.from(
-            panel.querySelectorAll<HTMLElement>(
-              'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-            ),
-          );
-          if (focusables.length === 0) return;
-          const first = focusables[0];
-          const last = focusables[focusables.length - 1];
-          const active = document.activeElement as HTMLElement | null;
-          if (e.shiftKey && active === first) {
-            e.preventDefault();
-            last.focus();
-          } else if (!e.shiftKey && active === last) {
-            e.preventDefault();
-            first.focus();
-          }
+          if (panelRef.current) trapTabKey(e, panelRef.current);
           break;
         }
       }
@@ -350,11 +337,14 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
             transition={{ duration: 0.15 }}
           >
             <motion.div
+              ref={panelRef}
               className="w-full max-w-[560px] mx-4 glass-elite-elevated rounded-xl overflow-hidden"
-              initial={{ scale: 0.96, y: -8 }}
+              initial={prefersReduced ? false : { scale: 0.96, y: -8 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.96, y: -8 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+              exit={prefersReduced ? undefined : { scale: 0.96, y: -8 }}
+              transition={
+                prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 32 }
+              }
               onKeyDown={handleKeyDown}
             >
               {/* Search input */}
@@ -380,8 +370,8 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label={language === 'es' ? 'Cerrar paleta' : 'Close palette'}
-                  className="hidden sm:inline-flex items-center gap-0.5 text-2xs text-n-700 font-mono outline-none rounded-xs hover:text-n-900 focus-visible:ring-1 focus-visible:ring-gold-500 transition-colors cursor-pointer"
+                  aria-label={language === 'es' ? 'esc — Cerrar paleta' : 'esc — Close palette'}
+                  className="inline-flex min-h-6 items-center gap-0.5 text-2xs text-n-700 font-mono outline-none rounded-xs hover:text-n-900 focus-visible:ring-1 focus-visible:ring-gold-500 transition-colors cursor-pointer"
                 >
                   <kbd className="bg-n-100 border border-n-300 text-n-800 px-1.5 py-0.5 rounded-xs">esc</kbd>
                 </button>
@@ -392,6 +382,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                 ref={listRef}
                 id="command-palette-list"
                 role="listbox"
+                aria-label={language === 'es' ? 'Comandos' : 'Commands'}
                 data-lenis-prevent
                 className="max-h-[min(50vh,400px)] overflow-y-auto analysis-scroll"
               >
@@ -401,9 +392,14 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                   </div>
                 ) : (
                   grouped.map((section) => (
-                    <div key={section.key} className="py-2">
+                    <div
+                      key={section.key}
+                      role="group"
+                      aria-labelledby={`cmd-section-${section.key}`}
+                      className="py-2"
+                    >
                       {/* Section header */}
-                      <div className="px-4 pb-1.5 pt-1 text-2xs uppercase tracking-eyebrow text-n-700 font-mono font-medium select-none">
+                      <div id={`cmd-section-${section.key}`} role="presentation" className="px-4 pb-1.5 pt-1 text-2xs uppercase tracking-eyebrow text-n-700 font-mono font-medium select-none">
                         {section.label}
                       </div>
 
@@ -418,7 +414,10 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
                           <button
                             key={item.id}
                             id={`cmd-item-${item.id}`}
+                            type="button"
                             role="option"
+                            // El foco se queda en la búsqueda (aria-activedescendant).
+                            tabIndex={-1}
                             aria-selected={isSelected}
                             data-selected={isSelected}
                             onClick={() => handleSelect(item)}

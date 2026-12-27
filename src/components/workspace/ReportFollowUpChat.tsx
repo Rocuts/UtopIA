@@ -495,7 +495,7 @@ export function ReportFollowUpChat({
                           <button
                             type="button"
                             onClick={() => handleApplyPatch(turn.id, turn.patch!.newConsolidatedMarkdown)}
-                            className="ml-auto px-2 py-1 rounded bg-gold-500 text-n-0 text-xs-mono font-medium hover:bg-gold-700 transition-colors"
+                            className="ml-auto px-2 py-1 rounded bg-gold-500 text-black text-xs-mono font-medium hover:bg-gold-600 transition-colors"
                           >
                             {copy.applyPatch}
                           </button>
@@ -548,7 +548,7 @@ export function ReportFollowUpChat({
                     // mínimo de CLAUDE.md para estado disabled → 4.99:1 / 5.99:1.
                     isStreaming || !input.trim()
                       ? 'bg-n-100 text-n-600 cursor-not-allowed'
-                      : 'bg-gold-500 text-n-0 hover:bg-gold-700',
+                      : 'bg-gold-500 text-black hover:bg-gold-600',
                   )}
                 >
                   <Send className="w-3.5 h-3.5" />

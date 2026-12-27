@@ -19,6 +19,7 @@ import { echarts } from '@/lib/charts/setup';
 import { getTokens } from '@/lib/charts/echarts-theme';
 import { useChartTheme } from '@/lib/charts/use-theme';
 import { ChartContainer } from './ChartContainer';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 export interface SpeedometerLiquidityGaugeProps {
   data: {
@@ -164,6 +165,7 @@ export function SpeedometerLiquidityGauge({
         notMerge
         lazyUpdate
         opts={{ renderer: 'canvas' }}
+        {...CHART_IMAGE}
         aria-label="Velocímetro de liquidez"
         data-testid="chart-speedometer"
       />

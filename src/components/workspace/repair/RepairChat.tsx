@@ -398,7 +398,7 @@ export function RepairChat({
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-gold-500/12 text-gold-500 shrink-0">
+            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-gold-500/12 text-gold-700 shrink-0">
               <Bot className="w-4 h-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
@@ -514,7 +514,7 @@ export function RepairChat({
                 transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
                 className="pt-2"
               >
-                <div className="text-2xs font-semibold uppercase tracking-wide text-n-500 mb-2">
+                <div className="text-2xs font-semibold uppercase tracking-wide text-n-600 mb-2">
                   {copy.adjustmentsTitle}
                 </div>
                 <div className="space-y-2">
@@ -584,7 +584,7 @@ export function RepairChat({
                     <button
                       type="button"
                       onClick={handleRegenerate}
-                      className="mt-2 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors"
+                      className="mt-2 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
                     >
                       {copy.regenerateCtaButton}
                     </button>
@@ -623,7 +623,7 @@ export function RepairChat({
                       <button
                         type="button"
                         onClick={handlePendingAdjConfirm}
-                        className="px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors"
+                        className="px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
                       >
                         {copy.adjustmentConfirmApply}
                       </button>
@@ -673,7 +673,7 @@ export function RepairChat({
                       <button
                         type="button"
                         onClick={handleConfirmProvisional}
-                        className="px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-n-0 hover:bg-gold-600 transition-colors"
+                        className="px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
                       >
                         {copy.provisionalConfirm}
                       </button>
@@ -729,7 +729,7 @@ export function RepairChat({
                 type="button"
                 onClick={() => void handleSend()}
                 aria-label={copy.sendLabel}
-                className="flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium bg-gold-500 text-n-0 hover:bg-gold-600 disabled:bg-n-100 disabled:text-n-600 disabled:cursor-not-allowed transition-colors shrink-0"
+                className="flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 disabled:bg-n-100 disabled:text-n-600 disabled:cursor-not-allowed transition-colors shrink-0"
               >
                 <Send className="w-3.5 h-3.5" aria-hidden="true" />
                 {copy.sendLabel}

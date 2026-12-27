@@ -215,7 +215,7 @@ export function MonthlyReport({ bookId, currency = 'COP' }: MonthlyReportProps) 
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2',
             payload && !exportingPDF
               ? 'bg-n-0 border border-n-300 text-n-800 hover:bg-n-100'
-              : 'bg-n-100 text-n-500 cursor-not-allowed opacity-60',
+              : 'bg-n-100 text-n-600 cursor-not-allowed opacity-60',
           )}
         >
           <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -227,7 +227,7 @@ export function MonthlyReport({ bookId, currency = 'COP' }: MonthlyReportProps) 
           disabled
           aria-disabled="true"
           title={tt.export_soon}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-n-500 bg-n-100 cursor-not-allowed opacity-60"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-n-600 bg-n-100 cursor-not-allowed opacity-60"
         >
           <Receipt className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           <span>{tt.export_excel}</span>
@@ -411,7 +411,7 @@ function KpiCard({
         {value}
       </p>
       {previous && (
-        <p className="text-xs text-n-500 mt-1.5">
+        <p className="text-xs text-n-600 mt-1.5">
           {previousLabel}: <span className="num text-n-700">{previous}</span>
         </p>
       )}

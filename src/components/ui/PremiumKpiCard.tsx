@@ -1,7 +1,8 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { ArrowDown, ArrowUp, Minus, type LucideIcon } from 'lucide-react';
 import { forwardRef, type ReactNode } from 'react';
 
@@ -71,7 +72,7 @@ export interface PremiumKpiCardProps {
 const TREND_COLOR: Record<KpiTrendDirection, string> = {
   up: 'text-success',
   down: 'text-danger',
-  flat: 'text-n-500',
+  flat: 'text-n-600',
 };
 
 const TREND_ICON: Record<KpiTrendDirection, LucideIcon> = {
@@ -187,7 +188,7 @@ const PremiumKpiCard = forwardRef<HTMLDivElement, PremiumKpiCardProps>(
                     ? 'bg-[rgb(168_56_56_/_0.16)] text-area-escudo'
                     : accent === 'pyme'
                       ? 'bg-area-pyme/12 text-area-pyme'
-                      : 'bg-[rgb(184_147_74_/_0.14)] text-gold-600',
+                      : 'bg-[rgb(184_147_74_/_0.14)] text-gold-700',
               )}
             >
               <Icon className="h-4 w-4" strokeWidth={1.75} />

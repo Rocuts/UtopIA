@@ -6,7 +6,8 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from 'react';
-import { motion, useReducedMotion, type HTMLMotionProps } from 'motion/react';
+import { motion, type HTMLMotionProps } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { Loader2 } from 'lucide-react';
 
 /**
@@ -62,7 +63,9 @@ const ELITE_VARIANT_CLASSES: Record<'elite' | 'wine' | 'secondary' | 'ghost', st
   // visuals match the premium command-center look when used inside
   // data-theme="elite" subtrees.
   elite: cn(
-    'text-n-1000 font-semibold',
+    // Negro fijo: el dorado es un tono medio en ambos temas y la tinta n-*
+    // se invierte (crema sobre dorado claro = 1.8:1 en oscuro).
+    'text-black font-semibold',
     'bg-gold-500 hover:bg-gold-600',
     'focus-visible:ring-gold-500',
     'border border-n-1000/10',
@@ -74,10 +77,10 @@ const ELITE_VARIANT_CLASSES: Record<'elite' | 'wine' | 'secondary' | 'ghost', st
     'border border-n-0/10',
   ),
   secondary: cn(
-    'text-gold-500',
+    'text-gold-700',
     'bg-transparent',
     'border-elite-gold',
-    'hover:text-gold-600 hover:bg-gold-500/10',
+    'hover:text-n-1000 hover:bg-gold-500/10',
     'focus-visible:ring-gold-500',
   ),
   ghost: cn(
@@ -233,7 +236,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
             'bg-n-0 text-n-900 border border-n-200 hover:bg-n-50 hover:border-n-300':
               variant === 'secondary',
             'bg-transparent text-n-600 hover:bg-n-50 hover:text-n-900': variant === 'ghost',
-            'bg-gold-500 text-n-0 hover:bg-gold-600 focus-visible:ring-gold-500':
+            'bg-gold-500 text-black hover:bg-gold-600 focus-visible:ring-gold-500':
               variant === 'accent',
             'bg-danger text-n-0 hover:bg-danger/90 focus-visible:ring-danger':
               variant === 'danger',

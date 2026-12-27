@@ -98,7 +98,7 @@ export function IntakeCasesPage() {
 
         {/* Page head */}
         <div className="py-5">
-          <div className="mb-3 inline-flex items-center gap-2.5 font-bold text-gold-600">
+          <div className="mb-3 inline-flex items-center gap-2.5 font-bold text-gold-700">
             <span className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-sm bg-gradient-to-br from-gold-500 to-gold-600 text-white">
               <FolderPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </span>
@@ -151,8 +151,7 @@ export function IntakeCasesPage() {
                 <div className="text-[15px] font-semibold text-n-1000">{c.title}</div>
                 <div className="mt-1 text-sm leading-snug text-n-600">{c.desc}</div>
                 <div
-                  className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.1em]"
-                  style={{ color: a.color }}
+                  className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-n-700"
                 >
                   <span
                     aria-hidden="true"

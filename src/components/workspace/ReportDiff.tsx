@@ -129,7 +129,7 @@ function DiffLine({ segment, isAffected, affectedLabel }: DiffLineProps) {
           isAffected && 'bg-gold-300/10',
         )}
       >
-        <span className="select-none w-3 shrink-0 text-n-400">{' '}</span>
+        <span aria-hidden="true" className="select-none w-3 shrink-0">{' '}</span>
         <span
           className={cn(
             'flex-1 whitespace-pre-wrap break-words text-n-700',

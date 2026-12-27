@@ -20,10 +20,10 @@ describe('conciliación no conciliable', () => {
   });
 
   it('diffColor trata N/D como bloqueante y no como diferencia cero', () => {
-    expect(diffColor(false, RECON_NOT_AVAILABLE)).toBe('text-red-400');
-    expect(diffColor(true, '0.00')).toBe('text-emerald-400');
-    expect(diffColor(true, '1500.00')).toBe('text-red-400');
-    expect(diffColor(false, '0.50')).toBe('text-amber-400');
+    expect(diffColor(false, RECON_NOT_AVAILABLE)).toBe('text-danger');
+    expect(diffColor(true, '0.00')).toBe('text-success');
+    expect(diffColor(true, '1500.00')).toBe('text-danger');
+    expect(diffColor(false, '0.50')).toBe('text-gold-700');
   });
 
   it('ReconciliationView muestra el rótulo y el motivo con los helpers', () => {

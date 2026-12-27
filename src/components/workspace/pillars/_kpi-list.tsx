@@ -11,7 +11,7 @@ import { formatBigCop, formatDays, formatMonths, formatPct } from '@/components/
 
 const STATUS_COLOR: Record<PillarStatus, string> = {
   healthy: 'text-success',
-  watch: 'text-gold-500',
+  watch: 'text-gold-700',
   warning: 'text-warning',
   critical: 'text-danger',
 };
@@ -57,7 +57,7 @@ export function PillarKpiList({ kpis, language }: Props) {
               {language === 'es' ? k.labelEs : k.labelEn}
             </p>
             {(language === 'es' ? k.descriptionEs : k.descriptionEn) && (
-              <p className="text-[10px] text-n-500 leading-relaxed mt-0.5">
+              <p className="text-[10px] text-n-600 leading-relaxed mt-0.5">
                 {language === 'es' ? k.descriptionEs : k.descriptionEn}
               </p>
             )}

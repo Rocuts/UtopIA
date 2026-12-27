@@ -14,7 +14,7 @@ import type { PillarId, PillarStatus } from '@/lib/pillars/types';
 
 const STATUS_COLOR: Record<PillarStatus, { fg: string; bg: string; ring: string }> = {
   healthy: { fg: 'text-success', bg: 'bg-success/10', ring: 'ring-success/30' },
-  watch: { fg: 'text-gold-500', bg: 'bg-gold-500/10', ring: 'ring-gold-500/30' },
+  watch: { fg: 'text-gold-700', bg: 'bg-gold-500/10', ring: 'ring-gold-500/30' },
   warning: { fg: 'text-warning', bg: 'bg-warning/10', ring: 'ring-warning/30' },
   critical: { fg: 'text-danger', bg: 'bg-danger/10', ring: 'ring-danger/30' },
 };
@@ -22,7 +22,8 @@ const STATUS_COLOR: Record<PillarStatus, { fg: string; bg: string; ring: string 
 const PILLAR_ACCENT: Record<PillarId, string> = {
   verdad: 'text-area-verdad',
   escudo: 'text-area-escudo',
-  valor: 'text-area-valor',
+  // El dorado del área (2.8:1 sobre papel) sólo sirve de acento gráfico.
+  valor: 'text-gold-700',
   futuro: 'text-area-futuro',
 };
 
@@ -91,17 +92,19 @@ export function PillarHealthBadge({
               'inline-flex items-center gap-1 rounded-full px-2 py-0.5',
               'text-[10px] font-mono uppercase tracking-eyebrow',
               colors.bg,
-              colors.fg,
+              // Tinta neutra: el color de estado no llega a 4.5:1 sobre su propio
+              // fondo teñido; lo lleva el punto.
+              'text-n-800',
             )}
           >
-            <span className={cn('h-1.5 w-1.5 rounded-full', colors.fg.replace('text', 'bg'))} aria-hidden="true" />
+            <span className={cn('h-1.5 w-1.5 rounded-full bg-current', colors.fg)} aria-hidden="true" />
             {status}
           </span>
         </header>
         <div className={cn('font-mono text-5xl tabular-nums font-semibold', colors.fg)}>
           {score}
         </div>
-        <span className="font-mono text-[10px] uppercase tracking-eyebrow text-n-500 mt-0.5">
+        <span className="font-mono text-[10px] uppercase tracking-eyebrow text-n-600 mt-0.5">
           {language === 'es' ? 'Health Score' : 'Health Score'}
         </span>
         {coverageLabel && (
@@ -123,7 +126,7 @@ export function PillarHealthBadge({
         )}
       >
         {score}
-        <span className="text-[10px] uppercase tracking-eyebrow text-n-500 font-normal">/100</span>
+        <span className="text-[10px] uppercase tracking-eyebrow text-n-600 font-normal">/100</span>
       </span>
     );
   }
@@ -136,14 +139,14 @@ export function PillarHealthBadge({
         'text-xs-mono uppercase tracking-eyebrow font-medium',
         'border',
         colors.bg,
-        colors.fg,
+        'text-n-800',
         colors.ring.replace('ring', 'border'),
         className,
       )}
       data-testid={`pillar-health-badge-${pillar}`}
       title={coverageLabel ?? undefined}
     >
-      <span className={cn('h-1.5 w-1.5 rounded-full', colors.fg.replace('text', 'bg'))} aria-hidden="true" />
+      <span className={cn('h-1.5 w-1.5 rounded-full bg-current', colors.fg)} aria-hidden="true" />
       {label} · {score}
     </span>
   );

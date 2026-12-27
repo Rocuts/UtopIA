@@ -222,7 +222,7 @@ export function EntryReview({ bookId, refreshKey }: EntryReviewProps) {
           <AlertCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </div>
         <p className="text-base text-n-800 max-w-md mx-auto mb-1">{tt.no_entries}</p>
-        <p className="text-sm text-n-500">{tt.empty_hint}</p>
+        <p className="text-sm text-n-600">{tt.empty_hint}</p>
       </div>
     );
   }

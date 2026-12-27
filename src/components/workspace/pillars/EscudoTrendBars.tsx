@@ -25,6 +25,7 @@ import { useChartTheme } from '@/lib/charts/use-theme';
 import { formatBigCop, formatCop, formatDecimal } from '@/lib/charts/format';
 import { ChartContainer } from '@/components/charts/ChartContainer';
 import type { EscudoBarSeries } from '@/lib/pillars/escudo-bars';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -190,7 +191,7 @@ export function EscudoTrendBars({ series, language, density }: EscudoTrendBarsPr
       {/* Toggle de métrica */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-500">
+          <span className="font-mono text-xs-mono uppercase tracking-eyebrow text-n-600">
             {isEs ? 'Tendencia · Pilar Escudo' : 'Trend · Shield Pillar'}
           </span>
           {hasInterpolated && (
@@ -246,6 +247,7 @@ export function EscudoTrendBars({ series, language, density }: EscudoTrendBarsPr
           notMerge
           lazyUpdate
           opts={{ renderer: 'canvas' }}
+          {...CHART_IMAGE}
           aria-label={isEs ? 'Gráfico de tendencia de liquidez' : 'Liquidity trend chart'}
           data-testid="chart-escudo-trend"
         />
@@ -253,7 +255,7 @@ export function EscudoTrendBars({ series, language, density }: EscudoTrendBarsPr
 
       {/* Leyenda solvencia null */}
       {metric === 'solvencia' && series.some((p) => p.solvencia === null) && (
-        <p className="text-xs text-n-500 text-right">
+        <p className="text-xs text-n-600 text-right">
           {isEs
             ? 'Barras atenuadas: solvencia no disponible (pasivo corriente = 0)'
             : 'Faded bars: solvency unavailable (current liabilities = 0)'}

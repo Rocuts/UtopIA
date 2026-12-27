@@ -228,7 +228,7 @@ function ExtractionProgress({
         </motion.div>
         <div>
           <div className="text-sm font-medium text-n-900">{currentStage.label}...</div>
-          <div className="text-xs text-n-500">{fileName}</div>
+          <div className="text-xs text-n-600">{fileName}</div>
         </div>
       </div>
 
@@ -256,7 +256,7 @@ function ExtractionProgress({
                 reached
                   ? 'text-success'
                   : active
-                    ? 'text-gold-500'
+                    ? 'text-gold-700'
                     // n-600 y no n-400: la etapa pendiente sigue siendo texto que
                     // el usuario lee para saber qué falta (n-400 da 2.2:1).
                     : 'text-n-600',
@@ -308,11 +308,11 @@ function ValidationCard({
       <div className="grid grid-cols-3 gap-3">
         <div className="text-center">
           <div className="text-lg font-bold text-n-900">{accountsDetected}</div>
-          <div className="text-2xs text-n-500">Cuentas detectadas</div>
+          <div className="text-2xs text-n-600">Cuentas detectadas</div>
         </div>
         <div className="text-center">
           <div className="text-lg font-bold text-n-900">{pucClasses}</div>
-          <div className="text-2xs text-n-500">Clases PUC</div>
+          <div className="text-2xs text-n-600">Clases PUC</div>
         </div>
         <div className="text-center">
           <div
@@ -323,7 +323,7 @@ function ValidationCard({
           >
             {equationValid ? 'OK' : 'ERROR'}
           </div>
-          <div className="text-2xs text-n-500">Ecuación Patrimonial</div>
+          <div className="text-2xs text-n-600">Ecuación Patrimonial</div>
         </div>
       </div>
     </motion.div>
@@ -349,7 +349,7 @@ function DetectionSummary({
         <span className="text-sm font-semibold text-n-900">
           {detected} de {total} campos auto-detectados
         </span>
-        <p className="text-xs text-n-500">
+        <p className="text-xs text-n-700">
           Revise y complete los campos faltantes marcados en rojo.
         </p>
       </div>
@@ -638,7 +638,7 @@ export function NiifReportIntake() {
             Cargue su balance de prueba o estados financieros
           </h3>
         </div>
-        <p className="text-sm text-n-500">
+        <p className="text-sm text-n-700">
           1+1 extrae automáticamente los datos de su archivo
         </p>
       </div>
@@ -663,7 +663,7 @@ export function NiifReportIntake() {
               <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
               <div>
                 <span className="text-sm font-medium text-danger">Error al procesar</span>
-                <p className="text-xs text-n-500">{extractionState.error}</p>
+                <p className="text-xs text-n-700">{extractionState.error}</p>
               </div>
             </motion.div>
           )}
@@ -696,7 +696,7 @@ export function NiifReportIntake() {
           <button
             type="button"
             onClick={handleSkipUpload}
-            className="inline-flex items-center gap-1.5 text-xs text-n-500 hover:text-n-600 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs text-n-600 hover:text-n-600 transition-colors"
           >
             <SkipForward className="w-3.5 h-3.5" />
             Llenar manualmente
@@ -819,7 +819,7 @@ export function NiifReportIntake() {
           <Building2 className="w-4 h-4 text-gold-500" />
           <h3 className="text-sm font-semibold text-n-900">Datos de la Empresa</h3>
         </div>
-        <p className="text-xs text-n-500">Información de la entidad reportante.</p>
+        <p className="text-xs text-n-700">Información de la entidad reportante.</p>
       </div>
 
       {/* Razon Social -- full width */}
@@ -928,7 +928,7 @@ export function NiifReportIntake() {
                   className={cn(
                     'w-full text-left px-3 py-1.5 text-xs hover:bg-gold-500/10 transition-colors',
                     values.company.sector === sector
-                      ? 'bg-gold-500/10 text-gold-500 font-medium'
+                      ? 'bg-gold-500/10 text-gold-700 font-medium'
                       : 'text-n-600',
                   )}
                 >
@@ -1083,7 +1083,7 @@ export function NiifReportIntake() {
       {/* Period and NIIF group -- merged from old Step 2 */}
       <div className="border-t border-n-200 pt-5 mt-2">
         <h3 className="text-sm font-semibold text-n-900 mb-1">Periodo y Estandares</h3>
-        <p className="text-xs text-n-500 mb-4">Periodo fiscal y marco normativo aplicable.</p>
+        <p className="text-xs text-n-700 mb-4">Periodo fiscal y marco normativo aplicable.</p>
 
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
@@ -1194,7 +1194,7 @@ export function NiifReportIntake() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-n-500 leading-relaxed">{group.description}</p>
+                  <p className="text-xs text-n-700 leading-relaxed">{group.description}</p>
                 </button>
               );
             })}
@@ -1213,7 +1213,7 @@ export function NiifReportIntake() {
           <Settings2 className="w-4 h-4 text-gold-500" />
           <h3 className="text-sm font-semibold text-n-900">Configuración del Reporte</h3>
         </div>
-        <p className="text-xs text-n-500">
+        <p className="text-xs text-n-700">
           Seleccione los entregables que desea generar. Todos estan habilitados por defecto.
         </p>
       </div>
@@ -1249,7 +1249,7 @@ export function NiifReportIntake() {
               </div>
               <div className="flex-1 min-w-0">
                 <span className="text-xs font-medium text-n-900 block">{opt.label}</span>
-                <p className="text-2xs text-n-500 leading-relaxed">{opt.description}</p>
+                <p className="text-2xs text-n-700 leading-relaxed">{opt.description}</p>
                 {isComparative && !hasComparativePeriod && (
                   <p className="text-2xs text-warning mt-0.5">
                     Requiere periodo comparativo en paso 2

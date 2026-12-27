@@ -19,7 +19,8 @@
  */
 
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   TrendingUp,
   FileSearch,
@@ -305,7 +306,7 @@ export function ValorArea({ compact = false, className }: ValorAreaProps) {
               >
                 {language === 'es' ? 'Submódulos' : 'Submodules'}
               </h2>
-              <span className="text-sm text-n-500">
+              <span className="text-sm text-n-600">
                 {language === 'es'
                   ? '3 frentes · pipeline de valoración'
                   : '3 tracks · valuation pipeline'}

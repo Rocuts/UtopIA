@@ -121,11 +121,11 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
                   <CheckCircle className="w-4 h-4 text-success" />
                   <span className="text-sm font-semibold text-success">{extractionState.fileName}</span>
                 </div>
-                <p className="text-xs text-success/80">
+                <p className="text-xs text-n-700">
                   {c.fieldsDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
                 </p>
                 {extractionState.extracted.isTrialBalance && (
-                  <div className="mt-2 pt-2 border-t border-success/20 text-xs text-success/80 space-y-0.5">
+                  <div className="mt-2 pt-2 border-t border-success/20 text-xs text-n-700 space-y-0.5">
                     {extractionState.extracted.accountsDetected && (
                       <p>
                         {c.accountsDetected} {extractionState.extracted.accountsDetected}
@@ -140,12 +140,12 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
                   </div>
                 )}
               </div>
-              <button type="button" onClick={() => { resetExtraction(); }} className="text-xs text-n-400 hover:text-n-600 transition-colors">
+              <button type="button" onClick={() => { resetExtraction(); }} className="text-xs text-n-700 hover:text-n-1000 transition-colors">
                 {c.uploadAnother}
               </button>
             </div>
           ) : extractionState.status === 'uploading' || extractionState.status === 'extracting' ? (
-            <div className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
+            <div role="status" className="border border-gold-500/30 bg-gold-500/10 rounded-xl p-6 text-center">
               <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
                 <Upload className="w-6 h-6 text-gold-500 mx-auto" />
               </motion.div>
@@ -157,7 +157,7 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
               </div>
             </div>
           ) : extractionState.status === 'error' ? (
-            <div className="border border-danger/30 bg-danger/10 rounded-xl p-4">
+            <div role="alert" className="border border-danger/30 bg-danger/10 rounded-xl p-4">
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-danger" />
                 <span className="text-sm text-danger">{extractionState.error}</span>
@@ -178,7 +178,7 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
             <button
               type="button"
               onClick={() => { setSkippedUpload(true); setCurrentStep(1); }}
-              className="text-xs text-n-400 hover:text-n-600 transition-colors block mx-auto"
+              className="text-xs text-n-700 hover:text-n-1000 transition-colors block mx-auto"
             >
               {c.manualFill}
             </button>
@@ -202,7 +202,7 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
                 <span className="text-xs text-success font-medium">
                   {c.fieldsAutoDetected.replace('{n}', String(detected)).replace('{total}', String(totalFields))}
                 </span>
-                <span className="text-2xs text-success/60 ml-auto flex items-center gap-1">
+                <span className="text-2xs text-n-700 ml-auto flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-success" /> {c.confHighShort}
                   <span className="w-1.5 h-1.5 rounded-full bg-warning ml-1" /> {c.confMediumShort}
                 </span>
@@ -212,32 +212,32 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
-              <label className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
+              <label htmlFor="generic-name" className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
                 {c.companyName} * <ConfidenceDot level={confidence.name} c={c} />
               </label>
-              <input type="text" value={company.name} onChange={e => setCompany(prev => ({ ...prev, name: e.target.value }))}
+              <input id="generic-name" type="text" value={company.name} onChange={e => setCompany(prev => ({ ...prev, name: e.target.value }))}
                 className={cn('w-full border rounded-lg px-3 py-2 text-sm text-n-900 focus:border-n-900 focus:outline-none transition-colors',
                   !company.name && !skippedUpload && extractionState.status === 'done' ? 'border-danger/50' : 'border-n-200')}
                 placeholder={t.companyPlaceholder} />
             </div>
             <div>
-              <label className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
+              <label htmlFor="generic-nit" className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
                 {c.nit} * <ConfidenceDot level={confidence.nit} c={c} />
               </label>
-              <input type="text" value={company.nit} onChange={e => setCompany(prev => ({ ...prev, nit: formatNit(e.target.value) }))}
+              <input id="generic-nit" type="text" value={company.nit} onChange={e => setCompany(prev => ({ ...prev, nit: formatNit(e.target.value) }))}
                 className={cn('w-full border rounded-lg px-3 py-2 text-sm text-n-900 font-[family-name:var(--font-geist-mono)] focus:border-n-900 focus:outline-none transition-colors',
                   !company.nit && !skippedUpload && extractionState.status === 'done' ? 'border-danger/50' : 'border-n-200')}
                 placeholder={c.nitPlaceholder} />
             </div>
             <div>
-              <label className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
+              <span id="generic-entity-type-label" className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
                 {t.entityTypeLabel} <ConfidenceDot level={confidence.entityType} c={c} />
-              </label>
-              <div className="flex gap-1.5 flex-wrap">
+              </span>
+              <div role="group" aria-labelledby="generic-entity-type-label" className="flex gap-1.5 flex-wrap">
                 {/* 'SAS' | 'SA' | 'LTDA' | 'SCS' son formas societarias
                     colombianas: valor y etiqueta coinciden. Sólo 'Otro' es copy. */}
                 {['SAS', 'SA', 'LTDA', 'SCS', 'otro'].map(v => (
-                  <button key={v} type="button" onClick={() => setCompany(prev => ({ ...prev, entityType: v }))}
+                  <button key={v} type="button" aria-pressed={company.entityType === v} onClick={() => setCompany(prev => ({ ...prev, entityType: v }))}
                     className={cn('px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
                       company.entityType === v ? 'border-n-900 bg-n-900 text-n-0' : 'border-n-200 text-n-600 hover:border-n-400')}
                   >{v === 'otro' ? c.other : v}</button>
@@ -245,34 +245,34 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
               </div>
             </div>
             <div>
-              <label className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
+              <label htmlFor="generic-period" className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
                 {t.fiscalPeriodLabel} <ConfidenceDot level={confidence.fiscalPeriod} c={c} />
               </label>
-              <input type="text" value={period} onChange={e => setPeriod(e.target.value)}
+              <input id="generic-period" type="text" value={period} onChange={e => setPeriod(e.target.value)}
                 className="w-full border border-n-200 rounded-lg px-3 py-2 text-sm text-n-900 font-[family-name:var(--font-geist-mono)] focus:border-n-900 focus:outline-none transition-colors"
                 placeholder="2025" />
             </div>
             <div>
-              <label className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
+              <label htmlFor="generic-city" className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
                 {c.city} <ConfidenceDot level={confidence.city} c={c} />
               </label>
-              <input type="text" value={company.city} onChange={e => setCompany(prev => ({ ...prev, city: e.target.value }))}
+              <input id="generic-city" type="text" value={company.city} onChange={e => setCompany(prev => ({ ...prev, city: e.target.value }))}
                 className="w-full border border-n-200 rounded-lg px-3 py-2 text-sm text-n-900 focus:border-n-900 focus:outline-none transition-colors"
                 placeholder={t.cityPlaceholder} />
             </div>
             <div>
-              <label className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
+              <label htmlFor="generic-sector" className="text-xs font-medium text-n-600 flex items-center gap-0.5 mb-1">
                 {c.sector}
               </label>
-              <input type="text" value={company.sector} onChange={e => setCompany(prev => ({ ...prev, sector: e.target.value }))}
+              <input id="generic-sector" type="text" value={company.sector} onChange={e => setCompany(prev => ({ ...prev, sector: e.target.value }))}
                 className="w-full border border-n-200 rounded-lg px-3 py-2 text-sm text-n-900 focus:border-n-900 focus:outline-none transition-colors"
                 placeholder={t.sectorPlaceholder} />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-medium text-n-600 mb-1 block">{t.instructionsLabel}</label>
-            <textarea value={instructions} onChange={e => setInstructions(e.target.value)} maxLength={1000} rows={2}
+            <label htmlFor="generic-instructions" className="text-xs font-medium text-n-600 mb-1 block">{t.instructionsLabel}</label>
+            <textarea id="generic-instructions" value={instructions} onChange={e => setInstructions(e.target.value)} maxLength={1000} rows={2}
               className="w-full border border-n-200 rounded-lg px-3 py-2 text-sm text-n-900 placeholder:text-n-400 focus:border-n-900 focus:outline-none transition-colors resize-none"
               placeholder={t.instructionsPlaceholder} />
           </div>
@@ -315,7 +315,7 @@ export function GenericPipelineIntake({ caseType, useCase, title, subtitle, agen
               {agents.map((agent, i) => (
                 <div key={i} className="flex items-center">
                   <div className="rounded-lg border-2 border-gold-500/30 bg-gold-500/10 px-3 py-2 min-w-[110px] text-center">
-                    <p className="text-2xs font-bold text-gold-500 font-[family-name:var(--font-geist-mono)]">{t.agentN.replace('{n}', String(i + 1))}</p>
+                    <p className="text-2xs font-bold text-gold-700 font-[family-name:var(--font-geist-mono)]">{t.agentN.replace('{n}', String(i + 1))}</p>
                     <p className="text-xs font-medium text-gold-700 mt-0.5">{agent}</p>
                   </div>
                   {i < agents.length - 1 && <ChevronRight className="w-4 h-4 text-n-500 mx-1 shrink-0" aria-hidden="true" />}

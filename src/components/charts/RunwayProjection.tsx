@@ -20,6 +20,7 @@ import { useChartTheme } from '@/lib/charts/use-theme';
 import { formatBigCop, formatCop } from '@/lib/charts/format';
 import { RUNWAY_ESCENARIOS, RUNWAY_SERIE_BASE } from '@/lib/kpis/runway';
 import { ChartContainer } from './ChartContainer';
+import { CHART_IMAGE } from '@/components/charts/chart-image';
 
 export interface RunwayMonth {
   month: string; // 'YYYY-MM' o 'M+1', 'M+2', etc.
@@ -200,6 +201,7 @@ export function RunwayProjection({
         notMerge
         lazyUpdate
         opts={{ renderer: 'canvas' }}
+        {...CHART_IMAGE}
         aria-label={texts.ariaLabel}
         data-testid="chart-runway"
       />

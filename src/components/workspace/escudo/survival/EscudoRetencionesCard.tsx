@@ -60,7 +60,7 @@ export function EscudoRetencionesCard({ data, loading, error, t, language = 'es'
     >
       {data && (
         <div className="flex items-center justify-between text-xs">
-          <span className="text-n-500">
+          <span className="text-n-600">
             {language === 'es' ? 'Cobertura (F10)' : 'Coverage (F10)'}
           </span>
           <span className="font-medium text-n-800 tabular-nums">

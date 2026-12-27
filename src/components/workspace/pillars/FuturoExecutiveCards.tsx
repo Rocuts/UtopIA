@@ -137,7 +137,7 @@ function ExecutiveCardTile({ card, language, density }: TileProps) {
         <div className={`font-serif-elite text-2xl lg:text-3xl leading-none`}>
           {/* CAGR: sin histórico */}
           {isCagrNull ? (
-            <span className="text-n-500">{noHistoryLabel}</span>
+            <span className="text-n-600">{noHistoryLabel}</span>
           ) : isNoRisk ? (
             /* Punto de Quiebre: sin riesgo */
             <span className="text-emerald-600 dark:text-emerald-400">{noRiskLabel}</span>

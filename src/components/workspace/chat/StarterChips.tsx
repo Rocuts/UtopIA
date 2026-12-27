@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { useReducedMotion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { SPRING, STARTER_PROMPTS } from './constants';
 
 export function StarterChips({
@@ -20,7 +20,7 @@ export function StarterChips({
   return (
     <div className="px-6 pb-6">
       <div className="max-w-[var(--chat-reading-width)] mx-auto w-full">
-        <p className="text-xs-mono uppercase tracking-eyebrow text-n-500 mb-3 font-mono font-medium">
+        <p className="text-xs-mono uppercase tracking-eyebrow text-n-600 mb-3 font-mono font-medium">
           {language === 'es' ? 'Sugerencias para empezar' : 'Suggestions to get started'}
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">

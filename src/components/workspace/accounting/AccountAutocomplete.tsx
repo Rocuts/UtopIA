@@ -76,7 +76,7 @@ export interface AccountAutocompleteProps {
 const TYPE_BADGE: Record<AccountType, string> = {
   asset: 'bg-success/10 text-success border-success/30',
   liability: 'bg-danger/10 text-danger border-danger/30',
-  equity: 'bg-gold-500/10 text-gold-600 border-gold-500/30',
+  equity: 'bg-gold-500/10 text-gold-700 border-gold-500/30',
   revenue: 'bg-success/10 text-success border-success/30',
   expense: 'bg-warning/10 text-warning border-warning/30',
   contra: 'bg-n-100 text-n-700 border-n-300',
@@ -280,7 +280,7 @@ export function AccountAutocomplete({
             type="button"
             onClick={handleClear}
             className={cn(
-              'p-1 rounded text-n-500 hover:text-n-1000 hover:bg-gold-500/8',
+              'p-1 rounded text-n-600 hover:text-n-1000 hover:bg-gold-500/8',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
             )}
             aria-label="Limpiar selección"
@@ -301,7 +301,7 @@ export function AccountAutocomplete({
           }}
           disabled={disabled}
           className={cn(
-            'p-1 mr-1 rounded text-n-500 hover:text-n-1000 hover:bg-gold-500/8',
+            'p-1 mr-1 rounded text-n-600 hover:text-n-1000 hover:bg-gold-500/8',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
           )}
           aria-label={open ? 'Cerrar opciones' : 'Abrir opciones'}
@@ -327,12 +327,12 @@ export function AccountAutocomplete({
           )}
         >
           {loading && suggestions.length === 0 && (
-            <li className="px-3 py-2 text-xs text-n-500" role="status">
+            <li className="px-3 py-2 text-xs text-n-600" role="status">
               Buscando…
             </li>
           )}
           {!loading && suggestions.length === 0 && (
-            <li className="px-3 py-2 text-xs text-n-500" role="status">
+            <li className="px-3 py-2 text-xs text-n-600" role="status">
               {emptyText ?? 'Sin resultados'}
             </li>
           )}

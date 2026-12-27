@@ -13,7 +13,7 @@
  * All layers are pointer-events:none and aria-hidden. Skipped on prefers-reduced-motion.
  */
 import { useEffect, useRef } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 // Area palette — matches handoff AREA_COLORS
 const PALETTE: [number, number, number][] = [

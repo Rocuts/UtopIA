@@ -92,14 +92,14 @@ export function SubscriptionForm({ onSuccess, onCancel }: Props) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-5 rounded-xl border border-zinc-700 bg-zinc-900/70 p-5"
+      className="space-y-5 rounded-xl border border-n-300 bg-n-50 p-5"
     >
-      <h3 className="text-sm font-semibold text-zinc-200">Nueva suscripción</h3>
+      <h3 className="text-sm font-semibold text-n-1000">Nueva suscripción</h3>
 
       {/* Email */}
       <div className="space-y-1.5">
-        <label htmlFor="notif-email" className="block text-xs font-medium text-zinc-400">
-          Correo electrónico <span className="text-red-400">*</span>
+        <label htmlFor="notif-email" className="block text-xs font-medium text-n-700">
+          Correo electrónico <span className="text-danger">*</span>
         </label>
         <input
           id="notif-email"
@@ -108,14 +108,14 @@ export function SubscriptionForm({ onSuccess, onCancel }: Props) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="hola@empresa.co"
-          className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+          className="w-full rounded-lg border border-n-300 bg-n-0 px-3 py-2 text-sm text-n-1000 placeholder:text-n-500 focus:border-gold-500 focus:outline-none focus:ring-1 focus:ring-gold-500/50"
         />
       </div>
 
       {/* Label (optional) */}
       <div className="space-y-1.5">
-        <label htmlFor="notif-label" className="block text-xs font-medium text-zinc-400">
-          Etiqueta <span className="text-zinc-600">(opcional)</span>
+        <label htmlFor="notif-label" className="block text-xs font-medium text-n-700">
+          Etiqueta <span className="text-n-600">(opcional)</span>
         </label>
         <input
           id="notif-label"
@@ -124,14 +124,14 @@ export function SubscriptionForm({ onSuccess, onCancel }: Props) {
           onChange={(e) => setLabel(e.target.value)}
           placeholder="Ej: Contadora principal"
           maxLength={128}
-          className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+          className="w-full rounded-lg border border-n-300 bg-n-0 px-3 py-2 text-sm text-n-1000 placeholder:text-n-500 focus:border-gold-500 focus:outline-none focus:ring-1 focus:ring-gold-500/50"
         />
       </div>
 
       {/* Events */}
-      <div className="space-y-2">
-        <span className="block text-xs font-medium text-zinc-400">
-          Recibir notificaciones de <span className="text-red-400">*</span>
+      <div role="group" aria-labelledby="notif-events" className="space-y-2">
+        <span id="notif-events" className="block text-xs font-medium text-n-700">
+          Recibir notificaciones de <span className="text-danger">*</span>
         </span>
         <div className="space-y-2">
           {ALL_EVENTS.map((ev) => (
@@ -140,9 +140,9 @@ export function SubscriptionForm({ onSuccess, onCancel }: Props) {
                 type="checkbox"
                 checked={selectedEvents.includes(ev.value)}
                 onChange={() => toggleEvent(ev.value)}
-                className="h-4 w-4 rounded border-zinc-600 bg-zinc-800 accent-amber-500"
+                className="h-4 w-4 rounded border-n-300 bg-n-0 accent-gold-500"
               />
-              <span className="text-sm text-zinc-300">{ev.label}</span>
+              <span className="text-sm text-n-800">{ev.label}</span>
             </label>
           ))}
         </div>
@@ -150,7 +150,7 @@ export function SubscriptionForm({ onSuccess, onCancel }: Props) {
 
       {/* Error */}
       {error && (
-        <p className="rounded-lg border border-red-800/50 bg-red-950/30 px-3 py-2 text-xs text-red-400">
+        <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
           {error}
         </p>
       )}
@@ -160,7 +160,7 @@ export function SubscriptionForm({ onSuccess, onCancel }: Props) {
         <button
           type="submit"
           disabled={loading}
-          className="flex-1 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:opacity-50"
+          className="flex-1 rounded-lg bg-gold-500 px-4 py-2 text-sm font-semibold text-black transition hover:bg-gold-600 disabled:opacity-50"
         >
           {loading ? 'Guardando…' : 'Guardar suscripción'}
         </button>
@@ -168,7 +168,7 @@ export function SubscriptionForm({ onSuccess, onCancel }: Props) {
           type="button"
           onClick={onCancel}
           disabled={loading}
-          className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400 transition hover:border-zinc-500 hover:text-zinc-200 disabled:opacity-50"
+          className="rounded-lg border border-n-300 px-4 py-2 text-sm text-n-700 transition hover:border-n-400 hover:text-n-1000 disabled:opacity-50"
         >
           Cancelar
         </button>

@@ -39,7 +39,7 @@ export function PipelineBanner({
       {vizState.toolLog.length > 0 && (
         <div className="mt-2 space-y-0.5">
           {vizState.toolLog.slice(-3).map((log, i) => (
-            <p key={i} className="text-2xs text-n-500 font-mono truncate">
+            <p key={i} className="text-2xs text-n-600 font-mono truncate">
               {log}
             </p>
           ))}

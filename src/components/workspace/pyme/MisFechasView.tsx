@@ -111,7 +111,7 @@ export function MisFechasView() {
       {/* Obligaciones */}
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-serif-elite text-2xl font-medium text-n-1000">Lo que se viene</h2>
-        <span className="text-sm text-n-500">
+        <span className="text-sm text-n-600">
           {loading ? '…' : `${upcoming.length} obligaciones del año`}
         </span>
       </div>
@@ -174,7 +174,7 @@ export function MisFechasView() {
                       {o.period}
                     </span>
                   </div>
-                  <div className="mt-1 text-[11px] text-n-500">{o.legalBasis}</div>
+                  <div className="mt-1 text-[11px] text-n-600">{o.legalBasis}</div>
                 </div>
               </div>
             </div>

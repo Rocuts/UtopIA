@@ -122,7 +122,7 @@ function SegControl<T extends string>({
           className={[
             'inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium transition-all',
             value === opt.value
-              ? 'bg-n-0 text-gold-600 shadow-sm'
+              ? 'bg-n-0 text-gold-700 shadow-sm'
               : 'text-n-600 hover:text-n-900',
           ].join(' ')}
         >
@@ -345,7 +345,7 @@ function IntegracionesPanel() {
             </div>
             <div>
               <div className="text-sm font-semibold text-n-900">{integ.name}</div>
-              <div className="text-xs text-n-500 mt-0.5">{integ.desc}</div>
+              <div className="text-xs text-n-600 mt-0.5">{integ.desc}</div>
             </div>
             <div className="ml-auto">
               {connected[integ.name] ? (
@@ -491,7 +491,7 @@ function PlanPanel() {
             <p className="text-xs text-n-600 mt-1 leading-relaxed">{s.planAnonymousDesc}</p>
             <a
               href="/login"
-              className="mt-3 inline-flex h-9 items-center rounded-lg bg-gold-500 px-4 text-xs font-semibold text-white transition-colors hover:bg-gold-600"
+              className="mt-3 inline-flex h-9 items-center rounded-lg bg-gold-500 px-4 text-xs font-semibold text-black transition-colors hover:bg-gold-600"
             >
               {s.planLogin}
             </a>
@@ -558,7 +558,7 @@ function PlanPanel() {
           <button
             onClick={() => handleUpgrade('pro')}
             disabled={busy !== null || subs === null}
-            className="h-[38px] px-4 rounded-lg bg-gold-500 hover:bg-gold-600 text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="h-[38px] px-4 rounded-lg bg-gold-500 hover:bg-gold-600 text-black text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {busy === 'pro' ? s.planCheckoutOpening : s.planUpgradePro}
           </button>
@@ -622,7 +622,7 @@ function SeguridadPanel() {
             <p className="text-xs text-n-600 mt-1 leading-relaxed">{s.seguridadAnonymousDesc}</p>
             <a
               href="/login"
-              className="mt-3 inline-flex h-9 items-center rounded-lg bg-gold-500 px-4 text-xs font-semibold text-white transition-colors hover:bg-gold-600"
+              className="mt-3 inline-flex h-9 items-center rounded-lg bg-gold-500 px-4 text-xs font-semibold text-black transition-colors hover:bg-gold-600"
             >
               {s.planLogin}
             </a>
@@ -706,7 +706,7 @@ function SeguridadPanel() {
           <button
             type="submit"
             disabled={pwLoading || isPending}
-            className="h-[42px] px-5 rounded-lg bg-gold-500 hover:bg-gold-600 text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="h-[42px] px-5 rounded-lg bg-gold-500 hover:bg-gold-600 text-black text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {pwLoading ? s.seguridadPasswordUpdating : s.seguridadPasswordUpdate}
           </button>

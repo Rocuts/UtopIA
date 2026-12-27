@@ -17,7 +17,7 @@
  *   - Includes a `<span class="sr-only">Cargando…</span>` fallback.
  */
 
-import { useReducedMotion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 

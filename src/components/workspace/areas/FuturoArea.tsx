@@ -20,7 +20,8 @@
  */
 
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useMemo } from 'react';
 import {
   Compass,
@@ -248,7 +249,7 @@ export function FuturoArea({
               >
                 {language === 'es' ? 'Submódulos' : 'Submodules'}
               </h2>
-              <span className="text-sm text-n-500">
+              <span className="text-sm text-n-600">
                 {language === 'es' ? '3 frentes · prospectiva' : '3 tracks · prospective'}
               </span>
             </div>

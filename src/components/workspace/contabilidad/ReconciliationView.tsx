@@ -8,6 +8,7 @@
 //   ReconciliationView        — panel de detalle para una cuenta seleccionada
 // ---------------------------------------------------------------------------
 
+import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import {
   Plus,
@@ -53,17 +54,17 @@ const STATUS_CONFIG: Record<
 > = {
   balanced: {
     label: 'Conciliado',
-    color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+    color: 'bg-success/10 text-n-900 border-success/40',
     icon: CheckCircle2,
   },
   reviewed: {
     label: 'Revisado',
-    color: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+    color: 'bg-info/10 text-n-900 border-info/40',
     icon: CheckCircle2,
   },
   open: {
     label: 'Pendiente',
-    color: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+    color: 'bg-gold-500/10 text-gold-700 border-gold-500/20',
     icon: Clock,
   },
 };
@@ -141,18 +142,18 @@ export function ReconciliationView({
   return (
     <div className="space-y-5">
       {/* ── Cabecera cuenta ─────────────────────────────────────────────── */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-6 py-5">
+      <div className="rounded-xl border border-n-200 bg-n-50 px-6 py-5">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-mono uppercase tracking-widest text-zinc-500">
+            <p className="text-xs font-mono uppercase tracking-widest text-n-700">
               Cuenta bancaria
             </p>
-            <p className="mt-0.5 text-lg font-semibold text-zinc-100 leading-tight">
+            <p className="mt-0.5 text-lg font-semibold text-n-1000 leading-tight">
               {bankAccount.bankName}
             </p>
-            <p className="text-sm text-zinc-400 font-mono">{bankAccount.accountNumber}</p>
+            <p className="text-sm text-n-700 font-mono">{bankAccount.accountNumber}</p>
             {bankAccount.holderName && (
-              <p className="text-xs text-zinc-600 mt-0.5">{bankAccount.holderName}</p>
+              <p className="text-xs text-n-600 mt-0.5">{bankAccount.holderName}</p>
             )}
           </div>
           {cfg && (
@@ -171,7 +172,7 @@ export function ReconciliationView({
 
       {/* ── Error banner ─────────────────────────────────────────────────── */}
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-800/40 bg-red-950/20 px-4 py-3 text-xs text-red-400">
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-xs text-danger">
           <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
@@ -183,7 +184,7 @@ export function ReconciliationView({
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="h-24 animate-pulse rounded-xl bg-zinc-800/60"
+              className="h-24 animate-pulse rounded-xl bg-n-200"
             />
           ))}
         </div>
@@ -191,24 +192,24 @@ export function ReconciliationView({
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* Saldo libro mayor */}
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-5 py-4">
-              <p className="text-xs text-zinc-500 uppercase tracking-widest font-mono">
+            <div className="rounded-xl border border-n-200 bg-n-50 px-5 py-4">
+              <p className="text-xs text-n-700 uppercase tracking-widest font-mono">
                 Saldo libro mayor
               </p>
-              <p className="mt-2 text-2xl font-semibold text-zinc-100 tabular-nums">
+              <p className="mt-2 text-2xl font-semibold text-n-1000 tabular-nums">
                 {formatCOP(status.ledgerBalanceCop)}
               </p>
             </div>
             {/* Saldo banco */}
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-5 py-4">
-              <p className="text-xs text-zinc-500 uppercase tracking-widest font-mono">
+            <div className="rounded-xl border border-n-200 bg-n-50 px-5 py-4">
+              <p className="text-xs text-n-700 uppercase tracking-widest font-mono">
                 Saldo extracto
               </p>
-              <p className="mt-2 text-2xl font-semibold text-zinc-100 tabular-nums">
+              <p className="mt-2 text-2xl font-semibold text-n-1000 tabular-nums">
                 {formatCOP(status.bankBalanceCop)}
               </p>
               {status.lastStatementDate && (
-                <p className="mt-1 text-xs text-zinc-600">
+                <p className="mt-1 text-xs text-n-600">
                   Corte:{' '}
                   {new Date(status.lastStatementDate).toLocaleDateString('es-CO', {
                     day: '2-digit',
@@ -219,8 +220,8 @@ export function ReconciliationView({
               )}
             </div>
             {/* Diferencia */}
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-5 py-4">
-              <p className="text-xs text-zinc-500 uppercase tracking-widest font-mono">
+            <div className="rounded-xl border border-n-200 bg-n-50 px-5 py-4">
+              <p className="text-xs text-n-700 uppercase tracking-widest font-mono">
                 Diferencia
               </p>
               <p
@@ -233,16 +234,16 @@ export function ReconciliationView({
               </p>
               {isNotReconcilable(status) && (
                 <div role="status" className="mt-1 space-y-0.5">
-                  <p className="text-xs text-red-500 font-semibold">{rt.notReconcilable}</p>
+                  <p className="text-xs text-danger font-semibold">{rt.notReconcilable}</p>
                   {status.reason && (
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-n-700">
                       {rt.reason}: {status.reason}
                     </p>
                   )}
                 </div>
               )}
               {status.blocking && (
-                <p className="mt-1 text-xs text-red-500 font-medium">
+                <p className="mt-1 text-xs text-danger font-medium">
                   Bloqueante — cierre suspendido
                 </p>
               )}
@@ -250,13 +251,13 @@ export function ReconciliationView({
           </div>
 
           {/* Match summary */}
-          <p className="text-sm text-zinc-500">
-            <span className="font-medium text-zinc-300">{status.matchedCount}</span>{' '}
+          <p className="text-sm text-n-700">
+            <span className="font-medium text-n-800">{status.matchedCount}</span>{' '}
             transacciones conciliadas ·{' '}
             <span
               className={cn(
                 'font-medium',
-                status.unmatchedCount > 0 ? 'text-amber-400' : 'text-zinc-300',
+                status.unmatchedCount > 0 ? 'text-gold-700' : 'text-n-800',
               )}
             >
               {status.unmatchedCount}
@@ -265,8 +266,8 @@ export function ReconciliationView({
           </p>
         </>
       ) : (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 py-10 text-center">
-          <p className="text-sm text-zinc-500">
+        <div className="rounded-xl border border-n-200 bg-n-50 py-10 text-center">
+          <p className="text-sm text-n-700">
             Sin estado de conciliación para este período. Importa el extracto
             para comenzar.
           </p>
@@ -277,7 +278,7 @@ export function ReconciliationView({
       <div className="flex flex-wrap gap-3">
         <button
           onClick={() => setImportOpen(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-amber-500/10 px-4 py-2.5 text-sm font-medium text-amber-400 transition hover:bg-amber-500/20 border border-amber-500/20"
+          className="inline-flex items-center gap-2 rounded-lg bg-gold-500/10 px-4 py-2.5 text-sm font-medium text-gold-700 transition hover:bg-gold-500/20 border border-gold-500/20"
         >
           <Upload className="h-4 w-4" aria-hidden="true" />
           Importar extracto
@@ -288,7 +289,7 @@ export function ReconciliationView({
           disabled={reconciling || loading}
           className={cn(
             'inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition',
-            'bg-zinc-800 text-zinc-300 hover:bg-zinc-700 border border-zinc-700',
+            'bg-n-0 text-n-800 hover:bg-n-200 border border-n-300',
             'disabled:opacity-50 disabled:cursor-not-allowed',
           )}
         >
@@ -394,10 +395,10 @@ export function ConciliacionClientShell() {
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6">
         <div className="space-y-2">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-16 animate-pulse rounded-xl bg-zinc-800/60" />
+            <div key={i} className="h-16 animate-pulse rounded-xl bg-n-200" />
           ))}
         </div>
-        <div className="h-64 animate-pulse rounded-xl bg-zinc-800/60" />
+        <div className="h-64 animate-pulse rounded-xl bg-n-200" />
       </div>
     );
   }
@@ -405,15 +406,18 @@ export function ConciliacionClientShell() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 items-start">
       {/* ── Sidebar izquierdo ── */}
-      <aside className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+      <aside className="rounded-xl border border-n-200 bg-n-50 p-4">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-zinc-400 font-mono">
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-n-700 font-mono">
             Cuentas
           </h2>
           <button
+            type="button"
             onClick={() => setShowAddForm((v) => !v)}
             title={showAddForm ? 'Cancelar' : 'Agregar cuenta'}
-            className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-amber-400 transition"
+            aria-label={showAddForm ? 'Cancelar' : 'Agregar cuenta'}
+            aria-expanded={showAddForm}
+            className="rounded-lg p-1 text-n-700 hover:bg-n-100 hover:text-n-1000 transition"
           >
             {showAddForm ? (
               <X className="h-4 w-4" aria-hidden="true" />
@@ -424,7 +428,7 @@ export function ConciliacionClientShell() {
         </div>
 
         {fetchError && (
-          <p className="mb-3 text-xs text-red-400 rounded-lg border border-red-800/40 bg-red-950/20 px-2 py-1.5">
+          <p role="alert" className="mb-3 text-xs text-danger rounded-lg border border-danger/30 bg-danger/10 px-2 py-1.5">
             {fetchError}
           </p>
         )}
@@ -439,13 +443,13 @@ export function ConciliacionClientShell() {
           </div>
         ) : accounts.length === 0 ? (
           <div className="text-center py-6">
-            <Building2 className="h-8 w-8 text-zinc-700 mx-auto mb-3" aria-hidden="true" />
-            <p className="text-xs text-zinc-500 mb-3">
+            <Building2 className="h-8 w-8 text-n-600 mx-auto mb-3" aria-hidden="true" />
+            <p className="text-xs text-n-700 mb-3">
               Agrega tu primera cuenta bancaria para comenzar la conciliación.
             </p>
             <button
               onClick={() => setShowAddForm(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-400 hover:bg-amber-500/20 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gold-500/10 px-3 py-1.5 text-xs font-medium text-gold-700 hover:bg-gold-500/20 transition"
             >
               <Plus className="h-3.5 w-3.5" />
               Agregar cuenta
@@ -456,23 +460,25 @@ export function ConciliacionClientShell() {
             {accounts.map((acc) => (
               <li key={acc.id}>
                 <button
+                  type="button"
+                  aria-pressed={selectedAccount?.id === acc.id}
                   onClick={() => setPickedAccountId(acc.id)}
                   className={cn(
                     'w-full text-left rounded-lg px-3 py-2.5 transition',
                     selectedAccount?.id === acc.id
-                      ? 'bg-amber-500/10 border border-amber-500/20'
-                      : 'hover:bg-zinc-800 border border-transparent',
+                      ? 'bg-gold-500/10 border border-gold-500/20'
+                      : 'hover:bg-n-100 border border-transparent',
                   )}
                 >
                   <p
                     className={cn(
                       'text-sm font-medium truncate',
-                      selectedAccount?.id === acc.id ? 'text-amber-400' : 'text-zinc-300',
+                      selectedAccount?.id === acc.id ? 'text-gold-700' : 'text-n-800',
                     )}
                   >
                     {acc.bankName}
                   </p>
-                  <p className="text-xs text-zinc-500 font-mono truncate mt-0.5">
+                  <p className="text-xs text-n-700 font-mono truncate mt-0.5">
                     {acc.accountNumber}
                   </p>
                 </button>
@@ -482,14 +488,14 @@ export function ConciliacionClientShell() {
         )}
       </aside>
 
-      {/* ── Panel principal ── */}
-      <main className="min-w-0">
+      {/* ── Panel principal (el <main> de la página es el del shell) ── */}
+      <div className="min-w-0">
         {/* Selector de período */}
         {periods.length > 0 && (
           <div className="mb-5 flex items-center gap-3">
             <label
               htmlFor="period-select"
-              className="text-xs text-zinc-500 uppercase tracking-widest font-mono shrink-0"
+              className="text-xs text-n-700 uppercase tracking-widest font-mono shrink-0"
             >
               Período
             </label>
@@ -497,7 +503,7 @@ export function ConciliacionClientShell() {
               id="period-select"
               value={selectedPeriodId}
               onChange={(e) => setPickedPeriodId(e.target.value)}
-              className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-sm text-zinc-200 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+              className="rounded-lg border border-n-300 bg-n-0 px-3 py-1.5 text-sm text-n-1000 focus:outline-none focus:ring-2 focus:ring-gold-500/40"
             >
               {periods.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -519,27 +525,27 @@ export function ConciliacionClientShell() {
             onRefreshNeeded={() => void accountsRes.reload({ silent: true })}
           />
         ) : selectedAccount && !selectedPeriodId ? (
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 py-16 text-center">
-            <p className="text-sm text-zinc-500">
+          <div className="rounded-xl border border-n-200 bg-n-50 py-16 text-center">
+            <p className="text-sm text-n-700">
               No hay períodos contables registrados.{' '}
-              <a
+              <Link
                 href="/workspace/contabilidad"
-                className="text-amber-400 hover:underline"
+                className="text-gold-700 underline underline-offset-2 hover:text-n-1000"
               >
                 Crea un período
-              </a>{' '}
+              </Link>{' '}
               para comenzar la conciliación.
             </p>
           </div>
         ) : (
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 py-20 text-center">
-            <Building2 className="h-10 w-10 text-zinc-700 mx-auto mb-4" aria-hidden="true" />
-            <p className="text-sm text-zinc-500">
+          <div className="rounded-xl border border-n-200 bg-n-50 py-20 text-center">
+            <Building2 className="h-10 w-10 text-n-600 mx-auto mb-4" aria-hidden="true" />
+            <p className="text-sm text-n-700">
               Selecciona una cuenta bancaria para ver su estado de conciliación.
             </p>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

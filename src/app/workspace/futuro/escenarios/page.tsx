@@ -20,7 +20,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   ArrowLeft,
   TrendingUp,
@@ -267,7 +268,7 @@ export default function EscenariosPage() {
           <Link
             href="/workspace/futuro"
             prefetch={false}
-            className="inline-flex items-center gap-1.5 text-xs text-n-500 hover:text-gold-600 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs text-n-600 hover:text-gold-600 transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
             <span>{isEs ? 'Volver a El Futuro' : 'Back to The Future'}</span>
@@ -318,7 +319,7 @@ export default function EscenariosPage() {
                   <Sliders className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <div>
-                  <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-600">
+                  <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
                     {isEs ? 'Variables globales' : 'Global variables'}
                   </span>
                   <h2 className="font-serif-elite text-xl leading-tight text-n-1000">
@@ -370,7 +371,7 @@ export default function EscenariosPage() {
               />
             </div>
 
-            <div className="mt-5 pt-5 border-t border-[rgb(var(--color-gold-500-rgb)_/_0.16)] flex items-center justify-between gap-3 text-xs text-n-500">
+            <div className="mt-5 pt-5 border-t border-[rgb(var(--color-gold-500-rgb)_/_0.16)] flex items-center justify-between gap-3 text-xs text-n-600">
               <span>
                 {esc.baseRevenue}:{' '}
                 <span className="text-n-700 tabular-nums">
@@ -402,7 +403,7 @@ export default function EscenariosPage() {
           <EliteCard variant="glass" padding="lg">
             <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
               <div>
-                <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-600">
+                <span className="uppercase tracking-eyebrow text-xs font-medium text-gold-700">
                   {isEs ? 'Proyección combinada' : 'Combined projection'}
                 </span>
                 <h3 className="font-serif-elite text-xl leading-tight text-n-1000 mt-0.5">
@@ -446,7 +447,7 @@ export default function EscenariosPage() {
                   <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <div className="flex-1">
-                  <div className="uppercase tracking-eyebrow text-xs font-medium text-gold-600 mb-1 inline-flex items-center gap-1.5">
+                  <div className="uppercase tracking-eyebrow text-xs font-medium text-gold-700 mb-1 inline-flex items-center gap-1.5">
                     <Sparkles className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                     {isEs ? 'Simulación personalizada' : 'Custom simulation'}
                   </div>
@@ -509,7 +510,7 @@ function SliderControl({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="uppercase tracking-[0.14em] text-2xs font-medium text-n-500 inline-flex items-center gap-1.5">
+        <span className="uppercase tracking-[0.14em] text-2xs font-medium text-n-600 inline-flex items-center gap-1.5">
           <Icon className="h-3 w-3 text-gold-600" strokeWidth={2} aria-hidden="true" />
           {label}
         </span>
@@ -610,7 +611,7 @@ function ScenarioColumn({
             className="inline-block h-2 w-2 rounded-full shrink-0"
             style={{ backgroundColor: s.dotColor }}
           />
-          <span className="uppercase tracking-eyebrow text-2xs font-medium text-n-500">
+          <span className="uppercase tracking-eyebrow text-2xs font-medium text-n-600">
             {label}
           </span>
         </div>
@@ -619,7 +620,7 @@ function ScenarioColumn({
       <h3 className="font-serif-elite text-3xl leading-[1.05] text-n-800 relative">
         {label}
       </h3>
-      <p className="text-xs leading-snug text-n-500 relative">{description}</p>
+      <p className="text-xs leading-snug text-n-600 relative">{description}</p>
 
       {/* Metrics */}
       <div className="flex flex-col gap-2.5 relative pt-2 border-t border-[rgb(var(--color-gold-500-rgb)_/_0.14)]">
@@ -637,7 +638,7 @@ function ScenarioColumn({
             output.ebitdaMargin >= 0.2
               ? 'text-success-light'
               : output.ebitdaMargin >= 0.12
-                ? 'text-gold-600'
+                ? 'text-gold-700'
                 : 'text-danger-light'
           }
         />
@@ -653,7 +654,7 @@ function ScenarioColumn({
 
       {/* Mini revenue bars */}
       <div className="relative pt-2 border-t border-[rgb(var(--color-gold-500-rgb)_/_0.14)]">
-        <div className="text-2xs uppercase tracking-[0.14em] text-n-500 mb-2">
+        <div className="text-2xs uppercase tracking-[0.14em] text-n-600 mb-2">
           {isEs ? 'Ingresos por año' : 'Revenue by year'}
         </div>
         <RevenueBars points={output.revenueByYear} color={s.lineColor} />
@@ -675,7 +676,7 @@ function ScenarioMetric({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="inline-flex items-center gap-2 text-n-500">
+      <span className="inline-flex items-center gap-2 text-n-600">
         <Icon className="h-3.5 w-3.5 text-gold-600" strokeWidth={1.9} aria-hidden="true" />
         <span>{label}</span>
       </span>

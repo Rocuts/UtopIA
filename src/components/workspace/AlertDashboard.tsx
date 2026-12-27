@@ -15,8 +15,7 @@ import { NotificationLogList } from './notifications/NotificationLogList';
 //              SubscriptionForm inline (no modal).
 //   Section 2: "Notificaciones recientes" — NotificationLogList.
 //
-// Dark theme consistent with workspace shell. Typography/spacing mirrors
-// AreaCard conventions (rounded-xl border border-zinc-800 bg-zinc-900/50).
+// Colores por rol (escala n-*): sigue el tema claro/oscuro del shell.
 // ---------------------------------------------------------------------------
 
 async function fetchSubscriptions(signal: AbortSignal): Promise<NotificationSubscriptionRow[]> {
@@ -81,13 +80,13 @@ export function AlertDashboard() {
   return (
     <div className="space-y-8">
       {/* ── Section 1: Subscriptions ─────────────────────────────────────── */}
-      <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6">
+      <section className="rounded-xl border border-n-200 bg-n-50 p-6">
         <div className="mb-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <Bell className="h-4 w-4 text-amber-400" />
-            <h2 className="text-sm font-semibold text-zinc-200">Suscripciones activas</h2>
+            <Bell className="h-4 w-4 text-gold-700" />
+            <h2 className="text-sm font-semibold text-n-1000">Suscripciones activas</h2>
             {!loadingSubs && (
-              <span className="rounded-full bg-zinc-700/60 px-2 py-0.5 text-xs text-zinc-400">
+              <span className="rounded-full bg-n-100 px-2 py-0.5 text-xs text-n-700">
                 {activeSubs.length}
               </span>
             )}
@@ -95,15 +94,17 @@ export function AlertDashboard() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => { void subs.reload(); void log.reload(); }}
+              type="button"
               title="Actualizar"
-              className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-300"
+              aria-label="Actualizar"
+              className="rounded-lg p-1.5 text-n-700 transition hover:bg-n-100 hover:text-n-1000"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
             {!showForm && (
               <button
                 onClick={() => setShowForm(true)}
-                className="flex items-center gap-1.5 rounded-lg bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-400 transition hover:bg-amber-500/20"
+                className="flex items-center gap-1.5 rounded-lg bg-gold-500/10 px-3 py-1.5 text-xs font-medium text-gold-700 transition hover:bg-gold-500/20"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Agregar
@@ -113,7 +114,7 @@ export function AlertDashboard() {
         </div>
 
         {fetchError && (
-          <p className="mb-4 rounded-lg border border-red-800/40 bg-red-950/20 px-3 py-2 text-xs text-red-400">
+          <p role="alert" className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
             {fetchError}
           </p>
         )}
@@ -132,11 +133,11 @@ export function AlertDashboard() {
         {loadingSubs ? (
           <div className="space-y-2.5">
             {[1, 2].map((i) => (
-              <div key={i} className="h-12 animate-pulse rounded-lg bg-zinc-800/60" />
+              <div key={i} className="h-12 animate-pulse rounded-lg bg-n-200" />
             ))}
           </div>
         ) : activeSubs.length === 0 ? (
-          <p className="py-4 text-center text-sm text-zinc-600">
+          <p className="py-4 text-center text-sm text-n-600">
             Sin suscripciones activas. Agrega una para recibir alertas por email.
           </p>
         ) : (
@@ -144,11 +145,11 @@ export function AlertDashboard() {
             {activeSubs.map((sub) => (
               <li
                 key={sub.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-zinc-800/60 bg-zinc-800/30 px-4 py-3"
+                className="flex items-center justify-between gap-3 rounded-lg border border-n-200 bg-n-0 px-4 py-3"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-zinc-200">{sub.recipientId}</p>
-                  <p className="mt-0.5 text-xs text-zinc-500">
+                  <p className="truncate text-sm font-medium text-n-1000">{sub.recipientId}</p>
+                  <p className="mt-0.5 text-xs text-n-700">
                     {sub.label ? `${sub.label} · ` : ''}
                     {((sub.events ?? []) as string[]).length} eventos ·{' '}
                     <span className="capitalize">{sub.channel}</span>
@@ -157,8 +158,10 @@ export function AlertDashboard() {
                 <button
                   onClick={() => handleDelete(sub.id)}
                   disabled={deletingId === sub.id}
+                  type="button"
                   title="Eliminar suscripción"
-                  className="shrink-0 rounded-lg p-1.5 text-zinc-600 transition hover:bg-red-950/40 hover:text-red-400 disabled:opacity-40"
+                  aria-label={`Eliminar suscripción de ${sub.recipientId}`}
+                  className="shrink-0 rounded-lg p-1.5 text-n-600 transition hover:bg-danger/10 hover:text-danger disabled:opacity-40"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -169,16 +172,16 @@ export function AlertDashboard() {
       </section>
 
       {/* ── Section 2: Recent log ─────────────────────────────────────────── */}
-      <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6">
+      <section className="rounded-xl border border-n-200 bg-n-50 p-6">
         <div className="mb-5 flex items-center gap-2.5">
-          <h2 className="text-sm font-semibold text-zinc-200">Notificaciones recientes</h2>
-          <span className="text-xs text-zinc-600">(últimos 30 días)</span>
+          <h2 className="text-sm font-semibold text-n-1000">Notificaciones recientes</h2>
+          <span className="text-xs text-n-600">(últimos 30 días)</span>
         </div>
 
         {loadingLog ? (
           <div className="space-y-2">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-10 animate-pulse rounded-lg bg-zinc-800/60" />
+              <div key={i} className="h-10 animate-pulse rounded-lg bg-n-200" />
             ))}
           </div>
         ) : (
