@@ -636,6 +636,8 @@ cp .env.example .env.local         # editar con tus claves reales
 npm run db:push          # sincroniza el schema Drizzle
 # CI / produccion (migraciones versionadas + seeds, EN ESTE ORDEN):
 npm run db:setup         # = db:migrate -> db:seed-calendar -> db:seed-tax-rules
+# Base creada con db:push (db:migrate falla en ella): revisar y luego aplicar lo que falte.
+npm run db:actualizar    # solo lee; con `-- --aplicar` agrega lo que falta
 # ⚠️ NO usar `npm run db:generate` por ahora: meta/ solo tiene snapshots
 # 0000-0006, asi que drizzle-kit re-generaria como "nuevas" las alteraciones
 # ya migradas en 0007-0013. Regenerar snapshots contra una DB migrada primero.

@@ -99,26 +99,29 @@ export async function getOrCreateWorkspace(): Promise<Workspace> {
   // ── Auth path (isAuthConfigured() + valid session) ─────────────────────
   const session = await getAuthSession();
   if (session) {
-    const found = await db
-      .select()
-      .from(workspaces)
-      .where(eq(workspaces.userId, session.userId))
-      // Determinismo: `user_id` no es UNIQUE en la tabla (el índice parcial
-      // que lo haría único está pendiente de aplicarse a mano — ver
-      // migrations/0020_workspaces_user_id_uq.sql). Sin ORDER BY, `.limit(1)`
-      // sobre dos filas del mismo usuario devuelve la que el planner prefiera
-      // ese día: el usuario "cambiaría de empresa" sin tocar nada. El más
-      // antiguo es el workspace original.
-      .orderBy(asc(workspaces.createdAt))
-      .limit(1);
+    const buscar = () =>
+      db
+        .select()
+        .from(workspaces)
+        .where(eq(workspaces.userId, session.userId))
+        // Determinismo: el índice que hace único `user_id` se crea aparte (0020,
+        // `npm run db:actualizar`) y puede no estar. Sin ORDER BY, `.limit(1)`
+        // sobre dos filas del mismo usuario devuelve la que el planner prefiera
+        // ese día: el usuario "cambiaría de empresa" sin tocar nada. El más
+        // antiguo es el workspace original.
+        .orderBy(asc(workspaces.createdAt))
+        .limit(1);
+    const found = await buscar();
     if (found.length > 0) return found[0];
 
-    // First login — create workspace linked to this user.
+    // First login — create workspace linked to this user. Dos solicitudes a la
+    // vez: con el índice único la segunda no inserta y usa la de la primera.
     const [created] = await db
       .insert(workspaces)
       .values({ userId: session.userId })
+      .onConflictDoNothing()
       .returning();
-    return created;
+    return created ?? (await buscar())[0];
   }
 
   // Fase 2 sin sesión: ni se reutiliza ni se crea un tenant anónimo. Va antes

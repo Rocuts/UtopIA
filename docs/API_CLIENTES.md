@@ -259,10 +259,9 @@ Eventos v1: `ping`, `trial_balance.processed`. Envelope: `{type, timestamp RFC33
 1. **Pepper** — generar y configurar en Vercel (+ `vercel env pull`):
    `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` →
    `UTOPIA_API_KEY_PEPPER`. Sin él, `/api/v1` responde 503.
-2. **Migración** — `npm run db:migrate` aplica `0021_smart_black_knight.sql`
-   (6 tablas `api_*`, 100 % aditiva — cero riesgo de drift). Nota: NO confundir con
-   `0020_workspaces_user_id_uq.sql`, que va a mano y fuera del journal a propósito
-   (ver INSUMOS §C3) — por eso esta se numeró 0021.
+2. **Migración** — `0021_smart_black_knight.sql` crea las 6 tablas `api_*`. En una base creada con
+   `db:push`, como la de producción, usar `npm run db:actualizar` (revisa) y luego
+   `npm run db:actualizar -- --aplicar`; en las demás, `npm run db:migrate`.
 3. **Primera llave** — `npm run api:create-key -- --workspace-name "ERP Piloto" --name "Piloto" --test`.
 4. **Smoke** — el `curl` de trial-balances de arriba → `201` con `equation_delta = "0"`;
    registrar un webhook de prueba y `POST …/ping` → verificar firma en el receptor.
@@ -277,7 +276,7 @@ Eventos v1: `ping`, `trial_balance.processed`. Envelope: `{type, timestamp RFC33
 |---|---|---|
 | Todo responde `503 api_disabled` | Falta `UTOPIA_API_KEY_PEPPER` en el entorno | Configurarlo y redeploy; es fail-closed por diseño |
 | `401 invalid_api_key` con llave recién emitida | Pepper distinto entre quien emitió y quien valida (local vs Vercel) | El HMAC depende del pepper: emitir y validar contra el MISMO entorno |
-| `500` en POST trial-balances con env OK | Migración `0020` sin aplicar | `npm run db:migrate` |
+| `500` en POST trial-balances con env OK | Migración `0021` sin aplicar | `npm run db:actualizar` |
 | Webhooks no llegan | Endpoint `disabled` (5 días de fallo) o URL rechazada anti-SSRF | `GET /v1/webhook-endpoints/{id}` → status; rehabilitar con PATCH; revisar `api_webhook_attempts` |
 | Cliente reporta error | Pedirle el `X-Request-Id` | Buscarlo en los logs de Vercel — el proxy y el body de error comparten el mismo id |
 | `git pull` en el checkout de main tras el merge | — | `git pull --ff-only` (el merge fue fast-forward) |

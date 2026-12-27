@@ -88,9 +88,11 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
 
 ## Operación pendiente
 
-1. `npm run db:migrate` (0024 y 0025; y 0022 y 0023 si no se aplicaron). La 0025 crea `erp_account_mapping`,
-   `macro_factors` y `agent_telemetry` donde falten. Hasta aplicar la 0024 `/api/privacidad/*` responde 503 y no
-   queda constancia de las autorizaciones.
+1. Base de producción: se creó con `db:push`, así que `db:migrate` falla en ella. Crear una copia (*branch*) en Neon,
+   ejecutar `npm run db:actualizar` (sólo lee y dice qué falta) y luego `npm run db:actualizar -- --aplicar`. Aplica
+   en una transacción lo que falte de 0000–0025 y el índice de 0020, deja al día el registro y desde ahí `db:migrate`
+   sirve. Hasta aplicar la 0024 `/api/privacidad/*` responde 503 y no queda constancia de las autorizaciones; sin la
+   0023 falla la lectura de `workspaces`. Qué garantiza: `src/lib/db/actualizar-base.ts`.
 2. `npm run db:seed-tax-rules` (antes fallaba siempre), `npm run db:seed-calendar` y `npm run db:ingest`.
 3. Cifrado: con este código en **todos** los entornos, seguir `docs/security/CRIPTOGRAFIA_POSCUANTICA.md`. Respaldar la
    semilla antes de usarla; perderla hace irrecuperable lo cifrado con ella. Esperar 30 horas antes de recifrar.
