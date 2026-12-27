@@ -55,21 +55,33 @@ describe('IVA — tarifas mutuamente excluyentes (Arts. 468, 468-1, 468-3, 477, 
     }
   });
 
-  it('no hay dos reglas de IVA con los MISMOS triggers efectivos', () => {
+  it('no hay dos reglas de IVA vigentes a la vez con los MISMOS triggers efectivos', () => {
     // El defecto original: IVA_5_PURCHASE tenía exactamente los mismos triggers
     // que IVA_19_PURCHASE, así que una compra generaba 19% + 5% = 24% de IVA
     // descontable sobre la misma base → descontable improcedente y sanción por
     // inexactitud del 100% (Art. 648 E.T.).
-    const iva = BUILT_IN_RULES.filter((r) => r.taxType === 'IVA');
-    const firmas = iva.map((r) => {
-      const t = r.applicableTriggers;
-      return JSON.stringify({
-        tt: [...(t.transactionTypes ?? [])].sort(),
-        rt: [...(t.requiresTreatments ?? [])].sort(),
-        sp: t.specificity ?? 0,
+    //
+    // La Ley 2646 de 2026 obliga a versionar las listas (sufijo `_2027`), así
+    // que la unicidad se exige en cada fecha, que es lo que lee el motor.
+    for (const fecha of ['2026-08-15T12:00:00-05:00', '2027-01-15T12:00:00-05:00']) {
+      const t0 = Date.parse(fecha);
+      const iva = BUILT_IN_RULES.filter(
+        (r) =>
+          r.taxType === 'IVA' &&
+          (!r.validFrom || Date.parse(r.validFrom) <= t0) &&
+          (!r.validUntil || Date.parse(r.validUntil) >= t0),
+      );
+      const firmas = iva.map((r) => {
+        const t = r.applicableTriggers;
+        return JSON.stringify({
+          tt: [...(t.transactionTypes ?? [])].sort(),
+          rt: [...(t.requiresTreatments ?? [])].sort(),
+          sp: t.specificity ?? 0,
+        });
       });
-    });
-    expect(new Set(firmas).size).toBe(firmas.length);
+      expect(iva.length).toBeGreaterThan(1);
+      expect(new Set(firmas).size).toBe(firmas.length);
+    }
   });
 
   it('la tarifa general del 19% es la residual (especificidad 0) y no exige tratamiento', () => {
@@ -152,6 +164,32 @@ describe('IVA — tarifas mutuamente excluyentes (Arts. 468, 468-1, 468-3, 477, 
     for (const code of RETIRED_RULE_CODES) {
       expect(BUILT_IN_RULES.some((r) => r.code === code)).toBe(false);
     }
+  });
+});
+
+describe('Ley 2646 de 2026 — ninguna lista modificada queda abierta a 2027', () => {
+  const modificadas = [
+    'IVA_5_PURCHASE_BIENES',
+    'IVA_5_PURCHASE_SERVICIOS',
+    'IVA_5_SALE_BIENES',
+    'IVA_5_SALE_SERVICIOS',
+    'IVA_EXCLUIDO',
+    'RTF_RENTA_TRABAJO_TABLA_383',
+  ];
+
+  it.each(modificadas)('%s cierra el 31-dic-2026 y la versión 2027 empieza sin huecos', (code) => {
+    const vieja = rule(code);
+    const nueva = rule(`${code}_2027`);
+    expect(vieja.validUntil).toBe('2026-12-31T23:59:59-05:00');
+    expect(nueva.validFrom).toBe('2027-01-01T00:00:00-05:00');
+    expect(nueva.validUntil).toBeNull();
+    expect(nueva.rate).toBe(vieja.rate);
+    expect(nueva.applicableTriggers.advisory).toMatch(/Ley 2646 de 2026/);
+    expect(vieja.applicableTriggers.advisory ?? '').not.toMatch(/2646/);
+  });
+
+  it('la UVT 2027 no se siembra mientras sea un proyecto', () => {
+    expect(UVT_VALUES.map((u) => u.year)).toEqual([2025, 2026]);
   });
 });
 

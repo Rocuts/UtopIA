@@ -11,6 +11,7 @@
 //      5b. `supplierRegimes` / `customerRegimes` — activación inclusiva.
 //      5c. `verifySupplierRegimes` — no excluye pero exige verificación manual.
 //   6. Si la regla tiene applyThresholdUvt / Cop, comparar contra el subtotal.
+//      Sin UVT oficial del año, la regla queda en revisión manual.
 //   7. Si la regla tiene cityCode, comparar con perfil del tercero.
 //   8. Excluir taxTypes en input.excludeTaxTypes.
 //   9. Resolver EXCLUSIÓN MUTUA por (taxType, exclusionGroup): una operación se
@@ -21,8 +22,14 @@
 
 import type { TaxRuleRow, ThirdPartyTaxProfileRow } from '@/lib/db/schema-tax';
 import type { TaxEvaluationInput } from './types';
-import { readTriggers } from './types';
-import { anioColombia, uvtToCopByYear } from './constants';
+import { readTriggers, TAX_TREATMENT } from './types';
+import { anioColombia, motivoUvtNoDisponible, uvtToCopByYear } from './constants';
+import { valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
+import {
+  avisosDeVigencia,
+  type AvisoVigencia,
+  type ClaveCalculoReforma,
+} from '@/lib/normativa/reformas/ley-2646-2026';
 import { getRules, getTaxProfile } from './repository';
 
 // ---------------------------------------------------------------------------
@@ -52,6 +59,25 @@ export interface MatchedRule {
 }
 
 // ---------------------------------------------------------------------------
+// Reformas: tratamiento declarado → cálculo cuya regla puede haber cambiado
+// ---------------------------------------------------------------------------
+
+const CLAVE_REFORMA_POR_TRATAMIENTO: Readonly<Record<string, ClaveCalculoReforma>> = {
+  [TAX_TREATMENT.IVA_5_BIENES]: 'iva_bienes_5',
+  [TAX_TREATMENT.IVA_5_SERVICIOS]: 'iva_servicios_5',
+  [TAX_TREATMENT.IVA_EXCLUIDO]: 'iva_excluidos',
+  [TAX_TREATMENT.IVA_EXENTO]: 'iva_exentos',
+  [TAX_TREATMENT.RENTA_TRABAJO_TABLA_383]: 'retencion_laboral',
+};
+
+function avisosReforma(tratamientos: readonly string[], anioGravable: number): AvisoVigencia[] {
+  return tratamientos.flatMap((t) => {
+    const claveCalculo = CLAVE_REFORMA_POR_TRATAMIENTO[t];
+    return claveCalculo ? avisosDeVigencia({ claveCalculo, anioGravable }) : [];
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Evaluador principal
 // ---------------------------------------------------------------------------
 
@@ -68,7 +94,8 @@ export async function matchRules(
   // que se convierten las bases mínimas puede fijarlo el caller (`uvtYear`).
   // Antes `uvtYear` se aceptaba en el contrato y se ignoraba. Sin él, el año
   // gravable se mide en hora de Colombia, no en la del servidor.
-  const year = input.uvtYear ?? anioColombia(transactionDate);
+  const transactionYear = anioColombia(transactionDate);
+  const year = input.uvtYear ?? transactionYear;
 
   // ── Paso 1: cargar reglas activas ─────────────────────────────────────────
   const allRules = await getRules(input.workspaceId, transactionDate);
@@ -227,8 +254,18 @@ export async function matchRules(
       }
     }
 
-    // Filtro 5: umbral mínimo en UVT (Art. 401 ET)
-    if (rule.applyThresholdUvt) {
+    // Motivos por los que la regla se muestra pero no se contabiliza.
+    const revision: string[] = [];
+
+    // Filtro 5: umbral mínimo en UVT (Art. 401 ET). Sin UVT oficial del año no
+    // se sabe si el pago supera la base: la regla queda en revisión, en lugar
+    // de tumbar la evaluación completa o de usar la UVT de otro año.
+    if (rule.applyThresholdUvt && valorParaLiquidar('UVT', year) === null) {
+      revision.push(
+        `UVT ${year} no disponible para comparar la base mínima de ` +
+          `${parseFloat(rule.applyThresholdUvt)} UVT. ${motivoUvtNoDisponible(year)}`,
+      );
+    } else if (rule.applyThresholdUvt) {
       const thresholdUvt = parseFloat(rule.applyThresholdUvt);
       const thresholdCop = uvtToCopByYear(thresholdUvt, year);
       const subtotal = parseFloat(input.subtotalCop);
@@ -249,17 +286,26 @@ export async function matchRules(
 
     // Revisión manual: la regla aplica pero su cifra no se contabiliza sin
     // que el caller declare las calificaciones que el motor no puede inferir.
-    let manualReview: string | undefined;
     if (triggers.manualReview) {
       const unless = triggers.manualReview.unlessTreatments;
       const satisfied =
         unless !== undefined &&
         unless.length > 0 &&
         unless.every((t) => declaredTreatments.has(t));
-      if (!satisfied) {
-        manualReview = triggers.manualReview.message;
-        warnings.push(`Regla ${rule.code} requiere revisión manual: ${manualReview}`);
-      }
+      if (!satisfied) revision.push(triggers.manualReview.message);
+    }
+
+    // Reforma: el tratamiento declarado se definió con la lista o la tabla de
+    // 2026. Se aplica por fecha aunque la BD conserve las reglas anteriores.
+    const listaConfirmada = declaredTreatments.has(TAX_TREATMENT.LISTA_IVA_LEY_2646_CONFIRMADA);
+    for (const aviso of avisosReforma(triggers.requiresTreatments ?? [], transactionYear)) {
+      if (aviso.bloqueante && !listaConfirmada) revision.push(aviso.mensaje);
+      else warnings.push(aviso.mensaje);
+    }
+
+    const manualReview = revision.length > 0 ? revision.join(' ') : undefined;
+    if (manualReview) {
+      warnings.push(`Regla ${rule.code} requiere revisión manual: ${manualReview}`);
     }
 
     // La regla pasó todos los filtros.

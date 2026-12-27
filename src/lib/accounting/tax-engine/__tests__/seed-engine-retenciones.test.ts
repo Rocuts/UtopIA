@@ -240,3 +240,94 @@ describe('tributario-calc-23 — año de la UVT en hora de Colombia', () => {
     expect(rtfDe(r).length).toBeGreaterThan(0);
   });
 });
+
+// Ley 2646 de 2026: desde el 01-ene-2027 cambian las listas del 5 % y de
+// excluidos de IVA y la tabla del Art. 383. Además la UVT 2027 puede seguir sin
+// resolución. El motor debe seguir evaluando, pero sin contabilizar en silencio
+// una regla o una base mínima de 2026.
+describe('operaciones de 2027 — Ley 2646 de 2026 y UVT 2027 en proyecto', () => {
+  const ENE_2027 = new Date('2027-01-15T12:00:00-05:00');
+  const deTipo = (r: Awaited<ReturnType<typeof taxEngine.evaluate>>, t: string) =>
+    r.proposedLines.filter((p) => p.taxType === t);
+
+  it('sin UVT oficial no tumba la evaluación: IVA 19 % sale y la retención con base en UVT queda en revisión', async () => {
+    const r = await taxEngine.evaluate(input({ transactionDate: ENE_2027 }));
+    expect(deTipo(r, 'IVA')[0]?.taxAmountCop).toBe('190000.00');
+    const rtf = deTipo(r, 'RETEFUENTE');
+    expect(rtf).toHaveLength(1);
+    expect(rtf[0].confidence).toBe(0);
+    expect(rtf[0].warnings.join(' ')).toMatch(/UVT 2027/);
+    expect(r.totalPayableCop).toBe('1190000.00');
+    expect(r.journalLines.some((l) => l.dimensions?.taxType === 'RETEFUENTE')).toBe(false);
+  });
+
+  it('con la UVT 2027 declarada por el operador la retención se liquida', async () => {
+    vi.stubEnv('UTOPIA_UVT_OFICIAL', '2027=55673|Resolución DIAN 000999 del 30-dic-2026');
+    try {
+      const r = await taxEngine.evaluate(input({ transactionDate: ENE_2027 }));
+      expect(deTipo(r, 'RETEFUENTE')[0]?.taxAmountCop).toBe('40000.00');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each([
+    [TAX_TREATMENT.IVA_5_BIENES, 'purchase', /468-1/],
+    [TAX_TREATMENT.IVA_5_SERVICIOS, 'service_purchase', /468-3/],
+    [TAX_TREATMENT.IVA_EXCLUIDO, 'purchase', /424/],
+  ] as const)('%s en 2027 queda en revisión, con aviso de la reforma', async (t, transactionType, art) => {
+    const r = await taxEngine.evaluate(
+      input({ transactionType, transactionDate: ENE_2027, taxTreatments: [t] }),
+    );
+    const [iva] = deTipo(r, 'IVA');
+    expect(iva.confidence).toBe(0);
+    expect(iva.ruleCode).toMatch(/_2027$/);
+    expect(iva.warnings.join(' ')).toMatch(/Ley 2646 de 2026/);
+    expect(iva.warnings.join(' ')).toMatch(art);
+    expect(r.journalLines.some((l) => l.dimensions?.taxType === 'IVA')).toBe(false);
+  });
+
+  it('confirmar la lista nueva permite contabilizar el 5 %, y el aviso sigue visible', async () => {
+    const r = await taxEngine.evaluate(
+      input({
+        transactionType: 'purchase',
+        transactionDate: ENE_2027,
+        taxTreatments: [TAX_TREATMENT.IVA_5_BIENES, TAX_TREATMENT.LISTA_IVA_LEY_2646_CONFIRMADA],
+      }),
+    );
+    const [iva] = deTipo(r, 'IVA');
+    expect(iva.taxAmountCop).toBe('50000.00');
+    expect(iva.confidence).toBeGreaterThan(0);
+    expect(iva.warnings.join(' ')).toMatch(/Ley 2646 de 2026/);
+  });
+
+  it('la protección no depende de volver a ejecutar el seed (reglas 2026 abiertas en BD)', async () => {
+    vi.mocked(repo.getRules).mockResolvedValue(
+      seedRows()
+        .filter((r) => r.code === 'IVA_5_PURCHASE_BIENES')
+        .map((r) => ({ ...r, validUntil: null })),
+    );
+    const r = await taxEngine.evaluate(
+      input({
+        transactionType: 'purchase',
+        transactionDate: ENE_2027,
+        taxTreatments: [TAX_TREATMENT.IVA_5_BIENES],
+      }),
+    );
+    expect(deTipo(r, 'IVA')[0].confidence).toBe(0);
+  });
+
+  it('el 31-dic-2026 el 5 % se contabiliza igual que antes, sin aviso de la reforma', async () => {
+    const r = await taxEngine.evaluate(
+      input({
+        transactionType: 'purchase',
+        transactionDate: new Date('2026-12-31T21:00:00-05:00'),
+        taxTreatments: [TAX_TREATMENT.IVA_5_BIENES],
+      }),
+    );
+    const [iva] = deTipo(r, 'IVA');
+    expect(iva.ruleCode).toBe('IVA_5_PURCHASE_BIENES');
+    expect(iva.taxAmountCop).toBe('50000.00');
+    expect(iva.warnings.join(' ')).not.toMatch(/2646/);
+  });
+});

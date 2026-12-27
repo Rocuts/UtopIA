@@ -121,7 +121,8 @@ async function resolveTaxBase(
     throw new TaxEngineError(
       TAX_ERR.INVALID_INPUT,
       'No se puede descontar el IVA incluido: la tarifa de IVA aplicable es ambigua. ' +
-        'Declare el tratamiento en `taxTreatments` o envíe la base sin IVA.',
+        'Declare el tratamiento en `taxTreatments` o envíe la base sin IVA.' +
+        iva.map((m) => (m.manualReview ? ` ${m.manualReview}` : '')).join(''),
     );
   }
   const rates = Array.from(
