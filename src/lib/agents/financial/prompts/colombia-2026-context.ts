@@ -41,7 +41,12 @@
 //    Decreto 0701 del 07-jul-2026 (Diario Oficial 53.547 del 08-jul-2026,
 //    rige desde el 09-jul-2026 por su art. 5 — SIN transicion, aplica al
 //    ejercicio 2026).
+//
+//  - Transicion 2026/2027 (Ley 2646 de 2026): texto compartido en
+//    src/lib/normativa/reformas/transicion-2027.fragment.ts.
 // ---------------------------------------------------------------------------
+
+import { bloqueTransicion2027 } from '@/lib/normativa/reformas/transicion-2027.fragment';
 
 /**
  * Devuelve un bloque Markdown con el marco normativo y parametros
@@ -104,7 +109,7 @@ Toda tu salida debe ser tecnicamente consistente con el marco vigente en Colombi
   - **Ajustes a beneficios tributarios** y depuracion de descuentos.
 
 #### 3.1. REGIMEN DE DIVIDENDOS (post-Ley 2277 de 2022) — NO existe tarifa plana del 20% para residentes
-Vigente desde el ano gravable 2023 y aplicable en 2026. La escala derogada del Art. 242 (10% sobre el exceso de 300 UVT) murio el 31-dic-2022: **NEVER la cites**.
+Vigente desde el ano gravable 2023 y aplicable en 2026. La escala derogada del Art. 242 (10% sobre el exceso de 300 UVT) murio el 31-dic-2022: **NEVER la cites** para los anos gravables 2023 a 2026.
 - **Persona natural residente — dividendos NO gravados** (provenientes de utilidades distribuidas como INCRNGO en cabeza de la sociedad): se **integran a la renta liquida** y tributan a la **tarifa progresiva marginal del Art. 241 E.T. (0% a 39%)**, por remision del inciso 1 del **Art. 242 E.T.** (mod. Art. 3 Ley 2277/2022).
 - **Retencion en la fuente** (paragrafo del Art. 242 E.T., reglamentada por el **Decreto 1103 de 2023**) — es escalonada y es un **ANTICIPO IMPUTABLE, no el impuesto definitivo**:
   - De 0 a 1.090 UVT → **0%**.
@@ -122,6 +127,8 @@ Vigente desde el ano gravable 2023 y aplicable en 2026. La escala derogada del A
 - **Impuesto diferido — NIC 12 / Seccion 29 PYMES:** aplicar por diferencias temporarias deducibles e imponibles al cierre.
 - **Calendario DIAN 2026:** los plazos de presentacion de la declaracion de renta se determinan **segun el ultimo digito del NIT** conforme al calendario oficial publicado por la DIAN (Resolucion vigente). No inventes fechas exactas: cita "conforme al calendario DIAN 2026" y, si requieres precisar, remite al ultimo digito del NIT de la empresa.
 - **Retencion en la fuente, IVA, ICA, GMF, autorretencion especial:** aplican en sus regimenes vigentes; consulta tarifas puntuales solo si estan explicitamente en los datos.
+
+${bloqueTransicion2027('es')}
 
 ### 4. MARCO DE ASEGURAMIENTO
 - **Ley 43 de 1990** — reglamenta el ejercicio profesional del contador publico.
@@ -195,7 +202,7 @@ Your entire output must be technically consistent with the framework in force in
   - **Tax benefit adjustments** and discount cleanup.
 
 #### 3.1. DIVIDEND REGIME (post Law 2277 of 2022) — there is NO 20% flat rate for residents
-In force since tax year 2023 and applicable in 2026. The repealed Art. 242 schedule (10% on the excess over 300 UVT) died on 31-Dec-2022: **NEVER cite it**.
+In force since tax year 2023 and applicable in 2026. The repealed Art. 242 schedule (10% on the excess over 300 UVT) died on 31-Dec-2022: **NEVER cite it** for tax years 2023 to 2026.
 - **Resident individual — NON-TAXED dividends** (from profits distributed as non-taxable income at the company level): they are **integrated into taxable income** and taxed at the **progressive marginal scale of Art. 241 ET (0% to 39%)**, by reference from the first paragraph of **Art. 242 ET** (as amended by Art. 3 of Law 2277/2022).
 - **Withholding at source** (Art. 242 ET proviso, regulated by **Decree 1103 of 2023**) — it is tiered and is an **IMPUTABLE PREPAYMENT, not the final tax**:
   - From 0 to 1,090 UVT → **0%**.
@@ -213,6 +220,8 @@ In force since tax year 2023 and applicable in 2026. The repealed Art. 242 sched
 - **Deferred tax — IAS 12 / SME Section 29:** apply to deductible and taxable temporary differences at year end.
 - **DIAN 2026 Calendar:** income tax filing deadlines are determined **by the NIT last digit** per the official calendar published by DIAN (current Resolution). Do not invent specific dates: cite "per the DIAN 2026 calendar" and, if precision is needed, refer to the company NIT last digit.
 - **Withholding tax, VAT, ICA, GMF, special self-withholding:** apply under their current regimes; quote specific rates only if they are explicitly in the data.
+
+${bloqueTransicion2027('en')}
 
 ### 4. ASSURANCE FRAMEWORK
 - **Law 43 of 1990** — regulates the public accountant profession.

@@ -37,7 +37,8 @@ export const SANCTION_TOOL_DESCRIPTION =
   'correccion (Art. 644 E.T.), inexactitud (Art. 647 E.T. con reducciones Arts. 640/709/713), ' +
   'intereses_moratorios (Arts. 634-635 E.T., interés simple diario). ' +
   `UVT 2026 = $52.374 (Res. DIAN 000238/2025). Sanción mínima = 10 UVT = $${MIN_SANCTION.toLocaleString('es-CO')} ` +
-  '(Arts. 639 y 868 E.T.). Usar cuando el usuario pregunte cuánto pagaría en sanciones o intereses.';
+  '(Arts. 639 y 868 E.T.); en otro año la calculadora usa la UVT oficial de ese año o responde N/D. ' +
+  'Usar cuando el usuario pregunte cuánto pagaría en sanciones o intereses.';
 
 export const SANCTION_FIELD_DESCRIPTIONS: Record<SanctionInputField, string> = {
   type: 'Tipo de sanción.',

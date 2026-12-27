@@ -1,6 +1,12 @@
 /* ============================================================
    1+1 · taxCalculator — Régimen Simple (SIMPLE) vs Ordinario
-   Colombia · año gravable 2026. Funciones puras, sin dependencias.
+   Colombia · reglas tabuladas del año gravable 2026. Funciones puras.
+
+   VIGENCIA: `anioGravable` es opcional y vale 2026, el único año cuyas reglas
+   están tabuladas. La Ley 2646 de 2026 cambia el SIMPLE, el Art. 241 y el
+   Art. 240 desde 2027: para un año sin regla verificada las funciones lanzan
+   `AnioGravableNoDisponibleError` y `compararRegimenes()` devuelve N/D con
+   motivo. El año gravable 2026 se declara en 2027 con estas mismas reglas.
 
    FUENTES NORMATIVAS (verificadas 07-ago-2026):
    - UVT 2026: Res. DIAN 000238 del 15-dic-2025 (vigente desde 01-ene-2026).
@@ -26,26 +32,91 @@
    disponible (`ordinarioDisponible: false` + motivo) y no recomienda régimen.
    ============================================================ */
 
-// ---- Constantes 2026 ----
+import {
+  aniosTabulados,
+  exigirParametro,
+  valorParaLiquidar,
+} from '@/lib/normativa/parametros-anuales';
+import {
+  avisosDeVigencia,
+  type AvisoVigencia,
+  type ClaveCalculoReforma,
+} from '@/lib/normativa/reformas/ley-2646-2026';
+
+// ---- Constantes 2026 (registro único: src/lib/normativa/parametros-anuales.ts) ----
 /** Res. DIAN 000238 del 15-dic-2025 — UVT año gravable 2026. */
-export const UVT_2026 = 52374;
-export const SMMLV_2026 = 1750905;
+export const UVT_2026 = exigirParametro('UVT', 2026);
+export const SMMLV_2026 = exigirParametro('SMMLV', 2026);
 
 /**
- * SMMLV por año con fuente verificada en el repo (2026: Decreto 1469/2025,
- * `SMMLV_2026`). Fuente ÚNICA para las provisiones de nómina (Art. 114-1
+ * SMMLV expedido por año, tomado del registro de parámetros anuales. Lo leen
+ * las provisiones de nómina (Art. 114-1
  * E.T., `accounting/adjustments/provisions/employer.ts`) y el umbral de
  * SAGRILAFT (`fiscal-opinion/sagrilaft.ts`). Un año que no esté aquí es N/D:
  * nunca se sustituye por el SMMLV de otro año (re-auditoría 2026-09, NM-15).
  */
-export const SMMLV_POR_ANIO: Readonly<Record<number, number>> = Object.freeze({
-  2026: SMMLV_2026,
-});
+export const SMMLV_POR_ANIO: Readonly<Record<number, number>> = Object.freeze(
+  Object.fromEntries(
+    aniosTabulados('SMMLV').flatMap((anio) => {
+      const valor = valorParaLiquidar('SMMLV', anio);
+      return valor === null ? [] : [[anio, valor] as const];
+    }),
+  ),
+);
 
 /** SMMLV del año, o `null` si el repo no tiene la constante verificada. */
 export function smmlvVerificado(anio: number | null | undefined): number | null {
   if (typeof anio !== 'number') return null;
   return SMMLV_POR_ANIO[anio] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Vigencia por año gravable
+// ---------------------------------------------------------------------------
+
+/** Único año gravable cuyas tarifas y topes están tabulados en este módulo. */
+export const ANIO_GRAVABLE_TABULADO = 2026;
+
+/** El cálculo pedido no tiene regla o UVT verificada para ese año gravable. */
+export class AnioGravableNoDisponibleError extends Error {
+  constructor(
+    readonly anioGravable: number,
+    readonly motivo: string,
+    readonly avisos: readonly AvisoVigencia[],
+  ) {
+    super(motivo);
+    this.name = 'AnioGravableNoDisponibleError';
+  }
+}
+
+/** Lanza si las reglas de 2026 no sirven para `anio` en alguno de los cálculos. */
+function exigirReglaVigente(anio: number, claves: readonly ClaveCalculoReforma[]): void {
+  if (anio === ANIO_GRAVABLE_TABULADO) return;
+  const avisos = claves
+    .flatMap((claveCalculo) => avisosDeVigencia({ claveCalculo, anioGravable: anio }))
+    .filter((a) => a.bloqueante);
+  const detalle =
+    avisos.length > 0
+      ? avisos.map((a) => a.mensaje).join(' ')
+      : `Sólo están tabuladas las reglas del año gravable ${ANIO_GRAVABLE_TABULADO}.`;
+  throw new AnioGravableNoDisponibleError(
+    anio,
+    `N/D para el año gravable ${anio}. ${detalle}`,
+    avisos,
+  );
+}
+
+/** UVT oficial del año; un proyecto de resolución no sirve para liquidar. */
+function uvtOficial(anio: number): number {
+  const valor = valorParaLiquidar('UVT', anio);
+  if (valor === null) {
+    throw new AnioGravableNoDisponibleError(
+      anio,
+      `N/D para el año gravable ${anio}: la DIAN no tiene una UVT oficial registrada para ese año.`,
+      [],
+    );
+  }
+  return valor;
 }
 
 /**
@@ -95,7 +166,11 @@ export const ART_241_TRAMOS: ReadonlyArray<{
 export const TARIFA_RENTA_PJ_ART_240 = 0.35;
 
 /** Impuesto de renta de persona natural residente — Art. 241 E.T. (COP). */
-export function impuestoArt241(rentaLiquidaGravableCop: number): number {
+export function impuestoArt241(
+  rentaLiquidaGravableCop: number,
+  anioGravable: number = ANIO_GRAVABLE_TABULADO,
+): number {
+  exigirReglaVigente(anioGravable, ['renta_pn_tarifa']);
   const u = uvt(Math.max(0, rentaLiquidaGravableCop));
   const tramo =
     ART_241_TRAMOS.find((t) => u <= t.hastaUvt) ?? ART_241_TRAMOS[ART_241_TRAMOS.length - 1];
@@ -184,7 +259,8 @@ export function uvt(cop: number): number {
 }
 
 /** Tope de ingresos para pertenecer al SIMPLE — Art. 905 num. 2 E.T. */
-export function topeSimple(): number {
+export function topeSimple(anioGravable: number = ANIO_GRAVABLE_TABULADO): number {
+  exigirReglaVigente(anioGravable, ['simple_tope']);
   return TOPE_SIMPLE_UVT * UVT_2026; // 5.237.400.000
 }
 
@@ -192,12 +268,13 @@ export function topeSimple(): number {
  * Umbral desde el cual se es responsable de IVA (e INC de comidas y bebidas)
  * — Art. 437 par. 3 E.T. / Art. 908 par. 4 E.T. NO es el tope del régimen.
  */
-export function umbralNoResponsableIvaInc(): number {
-  return UMBRAL_NO_RESPONSABLE_IVA_UVT * UVT_2026; // 183.309.000
+export function umbralNoResponsableIvaInc(anioGravable: number = ANIO_GRAVABLE_TABULADO): number {
+  return UMBRAL_NO_RESPONSABLE_IVA_UVT * uvtOficial(anioGravable); // 2026: 183.309.000
 }
 
 /** Umbral de obligación de declarar renta — Art. 592 num. 1 E.T. */
-export function topeOrdinario(): number {
+export function topeOrdinario(anioGravable: number = ANIO_GRAVABLE_TABULADO): number {
+  exigirReglaVigente(anioGravable, ['renta_pn_obligacion_declarar']);
   return TOPE_ORD_UVT * UVT_2026; // 73.323.600
 }
 
@@ -215,6 +292,8 @@ export interface SimpleOptions {
    * aplica, porque el Art. 903 par. 4 E.T. prohíbe que cubra el ICA.
    */
   icaConsolidadoRate?: number;
+  /** Año gravable; por defecto 2026. Sin regla verificada, la función lanza. */
+  anioGravable?: number;
 }
 
 export interface SimpleResult {
@@ -245,6 +324,7 @@ export function computeSimple(
   group: RstGroup = 'tiendas',
   opts: SimpleOptions = {},
 ): SimpleResult {
+  exigirReglaVigente(opts.anioGravable ?? ANIO_GRAVABLE_TABULADO, ['simple_tope', 'simple_tarifa']);
   const brackets = RST_GROUPS[group] ?? RST_GROUPS.tiendas;
   const aportesPension = Math.max(0, opts.aportesPension ?? 0);
   const advertencias: string[] = [];
@@ -349,6 +429,10 @@ export function computeRST(
 
 export type TipoContribuyenteRenta = 'persona_natural' | 'persona_juridica';
 
+function claveRenta(tipo: TipoContribuyenteRenta): ClaveCalculoReforma {
+  return tipo === 'persona_juridica' ? 'renta_pj_tarifa' : 'renta_pn_tarifa';
+}
+
 export interface OrdinarioOptions {
   /**
    * Utilidad / ventas, dato del usuario. Sin él se usa 0,35 como supuesto de
@@ -368,6 +452,8 @@ export interface OrdinarioOptions {
    * excepciones distritales). No existe tarifa única nacional.
    */
   icaRate?: number;
+  /** Año gravable; por defecto 2026. Sin regla verificada, la función lanza. */
+  anioGravable?: number;
 }
 
 export interface OrdinarioBreakdown {
@@ -400,6 +486,7 @@ export function computeOrdinario(
   const margenSupuesto = opts.margin == null;
   const margin = opts.margin ?? 0.35;
   const tipoContribuyente: TipoContribuyenteRenta = opts.tipoContribuyente ?? 'persona_natural';
+  exigirReglaVigente(opts.anioGravable ?? ANIO_GRAVABLE_TABULADO, [claveRenta(tipoContribuyente)]);
   const advertencias: string[] = [];
 
   // Utilidad = ventas × margen: aproximación de la renta líquida gravable (no
@@ -487,21 +574,20 @@ const MENSAJES_UMBRAL_IVA: Record<SemaforoLevel, string> = {
 
 function construirSemaforo(
   annualSales: number,
-  umbralUVT: number,
+  tope: number,
   concepto: SemaforoConcepto,
   mensajes: Record<SemaforoLevel, string>,
 ): Semaforo {
-  const tope = umbralUVT * UVT_2026;
   const pct = annualSales / tope;
   const level: SemaforoLevel = pct < 0.8 ? 'verde' : pct < 1 ? 'amarillo' : 'rojo';
   return { level, concepto, pct, tope, sales: annualSales, message: mensajes[level] };
 }
 
 /** Semáforo de PERTENENCIA al Régimen Simple — 100.000 UVT (Art. 905 num. 2 E.T.). */
-export function semaforoTopeSimple(annualSales: number): Semaforo {
+export function semaforoTopeSimple(annualSales: number, anioGravable?: number): Semaforo {
   return construirSemaforo(
     annualSales,
-    TOPE_SIMPLE_UVT,
+    topeSimple(anioGravable),
     'tope-simple',
     MENSAJES_TOPE_SIMPLE,
   );
@@ -511,10 +597,13 @@ export function semaforoTopeSimple(annualSales: number): Semaforo {
  * Semáforo de RESPONSABILIDAD de IVA / INC — 3.500 UVT
  * (Art. 437 par. 3 E.T. y Art. 908 par. 4 E.T.). No habla de régimen.
  */
-export function semaforoResponsabilidadIvaInc(annualSales: number): Semaforo {
+export function semaforoResponsabilidadIvaInc(
+  annualSales: number,
+  anioGravable?: number,
+): Semaforo {
   return construirSemaforo(
     annualSales,
-    UMBRAL_NO_RESPONSABLE_IVA_UVT,
+    umbralNoResponsableIvaInc(anioGravable),
     'umbral-iva-inc',
     MENSAJES_UMBRAL_IVA,
   );
@@ -531,6 +620,8 @@ export interface CompareOptions extends OrdinarioOptions {
 }
 
 export interface CompareResult {
+  /** Año gravable cuyas reglas se aplicaron. */
+  anioGravable: number;
   rst: number;
   ordinario: number;
   /** null cuando falta un dato verificado: no se recomienda régimen a ciegas. */
@@ -562,15 +653,22 @@ export interface CompareResult {
  * (Art. 909 E.T.), así que no se recomienda régimen con supuestos inventados.
  */
 export function compare(annualSales: number, opts: CompareOptions = {}): CompareResult {
+  const anioGravable = opts.anioGravable ?? ANIO_GRAVABLE_TABULADO;
   const simple = computeSimple(annualSales, opts.group, {
+    anioGravable,
     aportesPension: opts.aportesPension,
     icaConsolidadoRate: opts.icaConsolidadoRate,
   });
   const ord = computeOrdinario(annualSales, opts);
 
-  const semaforo = semaforoTopeSimple(annualSales);
-  const semaforoIvaInc = semaforoResponsabilidadIvaInc(annualSales);
-  const advertencias = [...simple.advertencias, ...ord.advertencias];
+  const semaforo = semaforoTopeSimple(annualSales, anioGravable);
+  const semaforoIvaInc = semaforoResponsabilidadIvaInc(annualSales, anioGravable);
+  const advertencias = [
+    ...simple.advertencias,
+    ...ord.advertencias,
+    `Cifras con las reglas del año gravable ${anioGravable}. No sirven para 2027: la Ley 2646 de ` +
+      '2026 cambió el SIMPLE y el impuesto de renta desde ese año.',
+  ];
 
   const faltantes = [
     ord.margenSupuesto ? 'margen de utilidad del negocio' : null,
@@ -585,6 +683,7 @@ export function compare(annualSales: number, opts: CompareOptions = {}): Compare
   // Excluido del SIMPLE: la comparación no existe, solo queda el ordinario.
   if (!simple.aplicaSimple) {
     return {
+      anioGravable,
       rst: 0,
       ordinario: ord.total,
       recommended: 'Ordinario',
@@ -605,6 +704,7 @@ export function compare(annualSales: number, opts: CompareOptions = {}): Compare
     ordinarioDisponible && (!opts.aportesPension || opts.icaConsolidadoRate != null);
 
   return {
+    anioGravable,
     rst: simple.impuesto,
     ordinario: ord.total,
     recommended: datosTerritorialesVerificados
@@ -621,4 +721,31 @@ export function compare(annualSales: number, opts: CompareOptions = {}): Compare
     ordinarioBaseLegal,
     advertencias,
   };
+}
+
+export type ComparacionRegimenes =
+  | { estado: 'liquidado'; anioGravable: number; resultado: CompareResult }
+  | { estado: 'nd'; anioGravable: number; motivo: string; avisos: readonly AvisoVigencia[] };
+
+/**
+ * `compare()` para un año gravable elegido por el usuario. Si la regla de ese
+ * año no está verificada devuelve `nd` con el motivo para mostrar en pantalla,
+ * sin ninguna cifra. Reúne los avisos del SIMPLE y del régimen ordinario.
+ */
+export function compararRegimenes(
+  annualSales: number,
+  opts: CompareOptions & { anioGravable: number },
+): ComparacionRegimenes {
+  const { anioGravable } = opts;
+  try {
+    exigirReglaVigente(anioGravable, [
+      'simple_tope',
+      'simple_tarifa',
+      claveRenta(opts.tipoContribuyente ?? 'persona_natural'),
+    ]);
+    return { estado: 'liquidado', anioGravable, resultado: compare(annualSales, opts) };
+  } catch (e) {
+    if (!(e instanceof AnioGravableNoDisponibleError)) throw e;
+    return { estado: 'nd', anioGravable, motivo: e.motivo, avisos: e.avisos };
+  }
 }

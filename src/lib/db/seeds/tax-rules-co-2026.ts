@@ -97,6 +97,10 @@ const SUSPENSION_FIN = '2026-06-30T23:59:59-05:00';
 /** Restablecimiento pleno del Decreto 0572/2025. */
 const D572_RESTABLECIMIENTO = '2026-07-01T00:00:00-05:00';
 
+/** Último y primer instante a cada lado de la Ley 2646 de 2026. */
+const FIN_REGLAS_2026 = '2026-12-31T23:59:59-05:00';
+const INICIO_LEY_2646 = '2027-01-01T00:00:00-05:00';
+
 // ---------------------------------------------------------------------------
 // Exclusiones de régimen comunes a la retención en la fuente a título de renta
 // ---------------------------------------------------------------------------
@@ -479,7 +483,48 @@ const ICA_RULES: BuiltInRule[] = [
   },
 ];
 
-const BUILT_IN_RULES: BuiltInRule[] = [
+/**
+ * Reglas cuya lista o tabla cambia el 01-ene-2027 por la Ley 2646 de 2026
+ * (docs/spec/normativa-2027.md). La versión de 2026 cierra el 31-dic-2026 y la
+ * versión `_2027` conserva la tarifa pero avisa que la lista cambió; el motor
+ * la deja en revisión manual hasta que se confirme (`rules-engine.ts`). Cerrar
+ * sin abrir la nueva haría que un bien del 5 % cayera al 19 % residual.
+ * No se tocan las bases en UVT de servicios y compras (sin cambio hallado) ni
+ * los exentos del Art. 477, cuya lista cambia en 2029.
+ */
+const CODIGOS_CON_CAMBIO_2027: ReadonlySet<string> = new Set([
+  'IVA_5_PURCHASE_BIENES',
+  'IVA_5_PURCHASE_SERVICIOS',
+  'IVA_5_SALE_BIENES',
+  'IVA_5_SALE_SERVICIOS',
+  'IVA_EXCLUIDO',
+  'RTF_RENTA_TRABAJO_TABLA_383',
+]);
+
+const ADVISORY_LEY_2646 =
+  'La Ley 2646 de 2026 modificó esta lista o tabla desde el 01-ene-2027. El detalle ' +
+  'está pendiente de cotejo con el texto oficial: confirme el caso antes de contabilizar.';
+
+function conVersion2027(regla: BuiltInRule): BuiltInRule[] {
+  if (!CODIGOS_CON_CAMBIO_2027.has(regla.code)) return [regla];
+  const { advisory } = regla.applicableTriggers;
+  return [
+    { ...regla, validUntil: FIN_REGLAS_2026 },
+    {
+      ...regla,
+      code: `${regla.code}_2027`,
+      description: `${regla.description} — desde 2027, modificado por la Ley 2646 de 2026`,
+      applicableTriggers: {
+        ...regla.applicableTriggers,
+        advisory: advisory ? `${ADVISORY_LEY_2646} ${advisory}` : ADVISORY_LEY_2646,
+      },
+      validFrom: INICIO_LEY_2646,
+      validUntil: null,
+    },
+  ];
+}
+
+const REGLAS_2026: BuiltInRule[] = [
   // ── IVA — grupo de exclusión mutua "iva" ──────────────────────────────────
   // El transactionType ya separa compras de ventas; dentro de cada lado sólo
   // puede ganar una tarifa. La residual (19%) lleva especificidad 0.
@@ -665,6 +710,8 @@ const BUILT_IN_RULES: BuiltInRule[] = [
   ...ICA_RULES,
 ];
 
+const BUILT_IN_RULES: BuiltInRule[] = REGLAS_2026.flatMap(conVersion2027);
+
 /**
  * Códigos retirados: se desactivan, no se borran.
  *  - IVA_5_PURCHASE: disparaba con los MISMOS triggers que IVA_19_PURCHASE
@@ -678,6 +725,8 @@ const BUILT_IN_RULES: BuiltInRule[] = [
  */
 const RETIRED_RULE_CODES = ['IVA_5_PURCHASE', 'IVA_0_EXEMPT'] as const;
 
+// La UVT 2027 se añade aquí cuando la DIAN expida la resolución: mientras sólo
+// exista el proyecto no se siembra (ver src/lib/normativa/parametros-anuales.ts).
 const UVT_VALUES = [
   // UVT 2025: Resolución DIAN 000193 del 04-dic-2024 (ver tax-engine/constants.ts).
   // UVT 2026: Resolución DIAN 000238 del 15-dic-2025

@@ -147,6 +147,12 @@ export const TAX_TREATMENT = {
   RENTA_TRABAJO_TABLA_383: 'renta_trabajo_tabla_383',
   /** El comprador (workspace) es agente retenedor de ICA en el municipio del tercero. */
   AGENTE_RETENEDOR_ICA: 'agente_retenedor_ica',
+  /**
+   * El usuario confirmó que el bien o servicio sigue en la lista del 5 %, de
+   * exentos o de excluidos según el texto de la Ley 2646 de 2026. Sin esta
+   * etiqueta, esas reglas quedan en revisión manual desde que cambia su lista.
+   */
+  LISTA_IVA_LEY_2646_CONFIRMADA: 'lista_iva_ley_2646_confirmada',
 } as const;
 
 export type TaxTreatmentTag =

@@ -24,8 +24,21 @@ describe('tasaMoratoriaDelMes', () => {
     expect(t?.fuente).toMatch(/1139/);
   });
 
+  // Antes el ejemplo de "mes sin tasa" era septiembre de 2026. Sus tasas ya
+  // están certificadas y registradas; el mes sin certificar es enero de 2027.
   it('mes sin tasa certificada registrada ⇒ null (no se reutiliza otro mes)', () => {
-    expect(tasaMoratoriaDelMes('2026-09')).toBeNull();
+    expect(tasaMoratoriaDelMes('2027-01')).toBeNull();
+  });
+
+  it.each([
+    ['2026-09', 27.24, /1260/],
+    ['2026-10', 26.59, /1472/],
+    ['2026-11', 26.34, /1707/],
+    ['2026-12', 27.27, /1908/],
+  ])('%s: usura certificada − 2 pp = %d%% con su resolución', (mes, tasaEA, fuente) => {
+    const t = tasaMoratoriaDelMes(mes);
+    expect(t?.tasaEA).toBe(tasaEA);
+    expect(t?.fuente).toMatch(fuente);
   });
 });
 
@@ -38,14 +51,14 @@ describe('mesColombia', () => {
 });
 
 describe('intereses moratorios sin annualRate', () => {
-  it('en septiembre de 2026 (sin tasa registrada) no publica cifra: N/D con motivo', () => {
+  it('en enero de 2027 (sin tasa registrada) no publica cifra: N/D con motivo', () => {
     const run = () =>
       calculateSanction(
         { type: 'intereses_moratorios', principal: 100_000_000, days: 30 },
-        { hoy: new Date('2026-09-23T15:00:00Z') },
+        { hoy: new Date('2027-01-15T15:00:00Z') },
       );
     expect(run).toThrow(SanctionInputError);
-    expect(run).toThrow(/2026-09/);
+    expect(run).toThrow(/2027-01/);
     expect(run).toThrow(/usura/i);
   });
 

@@ -1,30 +1,13 @@
 // ─── WS1 — Smart-Tax Engine: constantes Colombia 2026 ────────────────────────
 //
-// UVT (Unidad de Valor Tributario) y umbrales de retención hardcoded para el
-// hot path. La tabla `uvt_constants` en DB tiene el histórico completo; este
-// archivo evita un round-trip a BD por evaluación.
-//
-// Actualizar cada enero cuando la DIAN publique el decreto de UVT.
-// Referencia 2026: Resolución DIAN 000238 / 2025-12-15.
-// Referencia 2025: Resolución DIAN 000193 / 2024-12-04.
+// UVT (Unidad de Valor Tributario) y umbrales de retención para el hot path,
+// sin round-trip a BD. Los valores de la UVT salen del registro único
+// `src/lib/normativa/parametros-anuales.ts`: ahí se actualiza cada año.
 
-export const UVT_2026_COP = 52_374;
-export const UVT_2025_COP = 49_799;
+import { exigirParametro, parametroAnual, valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
 
-/**
- * Histórico oficial de UVT por año (resoluciones DIAN de cada diciembre).
- * Espejo estático de la tabla `uvt_constants` para mantener el hot path
- * síncrono y sin round-trip a BD. Actualizar cada enero.
- */
-const UVT_BY_YEAR: Record<number, number> = {
-  2026: UVT_2026_COP,
-  2025: UVT_2025_COP,
-  2024: 47_065,
-  2023: 42_412,
-  2022: 38_004,
-  2021: 36_308,
-  2020: 35_607,
-};
+export const UVT_2026_COP = exigirParametro('UVT', 2026);
+export const UVT_2025_COP = exigirParametro('UVT', 2025);
 
 /**
  * Año gravable de un instante, medido en hora de Colombia (America/Bogota).
@@ -40,6 +23,12 @@ export function anioColombia(fecha: Date): number {
   return Number(y);
 }
 
+/** Por qué no hay UVT utilizable para un año (sin norma, o sólo un proyecto). */
+export function motivoUvtNoDisponible(year: number): string {
+  const proyecto = parametroAnual('UVT', year) ? ' (sólo existe un proyecto de resolución)' : '';
+  return `UVT oficial no configurada para ${year}${proyecto}. No se permite usar otro año.`;
+}
+
 /**
  * Convierte un valor en UVT a COP para un año dado usando el UVT oficial de
  * ESE año. Sin valor oficial tabulado se bloquea el cálculo; nunca se sustituye
@@ -50,10 +39,8 @@ export function uvtToCopByYear(uvtAmount: number, year: number): number {
   if (!Number.isInteger(year) || !Number.isFinite(uvtAmount) || uvtAmount < 0) {
     throw new RangeError('UVT: año o cantidad inválidos.');
   }
-  const exact = UVT_BY_YEAR[year];
-  if (exact === undefined) {
-    throw new RangeError(`UVT oficial no configurada para ${year}. No se permite usar otro año.`);
-  }
+  const exact = valorParaLiquidar('UVT', year);
+  if (exact === null) throw new RangeError(motivoUvtNoDisponible(year));
   const result = Math.round(uvtAmount * exact);
   if (!Number.isSafeInteger(result)) throw new RangeError('UVT: resultado fuera del rango monetario seguro.');
   return result;
