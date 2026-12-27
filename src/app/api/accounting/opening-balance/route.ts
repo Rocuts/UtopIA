@@ -28,6 +28,7 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import {
   parseOpeningBalanceFile,
@@ -248,6 +249,8 @@ export async function POST(req: Request) {
       { status: 200 },
     );
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return mapErrorToResponse(err);
   }
 }

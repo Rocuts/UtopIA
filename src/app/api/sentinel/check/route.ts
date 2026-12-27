@@ -10,6 +10,7 @@ import { and, eq } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { accountingPeriods } from '@/lib/db/schema';
 import { notificationSubscriptions } from '@/lib/db/schema-notifications';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { runSentinelCheck } from '@/lib/workflows/sentinel/orchestrator';
 import {
@@ -126,6 +127,8 @@ export async function POST(req: Request) {
       { status: 200, headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     const msg = err instanceof Error ? err.message : 'sentinel_check_failed';
     console.warn('[api/sentinel/check] error:', msg);
     return NextResponse.json(

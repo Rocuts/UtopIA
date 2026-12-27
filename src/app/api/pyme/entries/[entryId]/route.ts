@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme';
 import { patchEntryBodySchema } from '@/lib/validation/pyme-schemas';
@@ -81,6 +82,8 @@ export async function PATCH(req: NextRequest, ctx: RouteContext) {
       entry: serializeEntry(updated),
     });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/entries/[entryId]][PATCH]');
   }
 }
@@ -104,6 +107,8 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext) {
     // 204 No Content — convencion para deletes exitosos.
     return new NextResponse(null, { status: 204 });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/entries/[entryId]][DELETE]');
   }
 }

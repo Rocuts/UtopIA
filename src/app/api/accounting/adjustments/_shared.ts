@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { AdjustmentsError, ADJ_ERR } from '@/lib/accounting/adjustments/types';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { DoubleEntryError } from '@/lib/accounting/types';
 
 // ---------------------------------------------------------------------------
@@ -33,6 +34,8 @@ export function statusForAdjErr(code: string): number {
 }
 
 export function errorResponse(err: unknown) {
+  const unauth = workspaceAuthResponse(err);
+  if (unauth) return unauth;
   if (err instanceof AdjustmentsError) {
     return NextResponse.json(
       { error: err.code, message: err.message, details: err.details ?? null },

@@ -2,6 +2,7 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
+import { isAuthConfigured } from '@/lib/auth/enabled';
 import { getDb } from '@/lib/db/client';
 import { workspaces } from '@/lib/db/schema';
 import { authSubscriptions } from '@/lib/db/schema-auth';
@@ -74,7 +75,7 @@ export async function getWorkspacePlan(workspaceId: string): Promise<PlanId> {
 // Lazy session resolution — same pattern as src/lib/db/workspace.ts (dynamic
 // import keeps pg.Pool/betterAuth out of any non-Node bundle).
 async function getSessionUserId(): Promise<string | null> {
-  if (!process.env.BETTER_AUTH_SECRET) return null;
+  if (!isAuthConfigured()) return null;
   try {
     const { auth } = await import('@/lib/auth/config');
     const h = await headers();

@@ -1,5 +1,6 @@
 import 'server-only';
 import { NextRequest, NextResponse } from 'next/server';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/notifications/repository';
 import { requireAuthSession } from '@/lib/auth/require-session';
@@ -41,6 +42,8 @@ export async function DELETE(
     await repo.updateSubscriptionActive(id, workspace.id, false);
     return NextResponse.json({ ok: true });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     console.error('[api/notifications/subscriptions/[id]] DELETE error', err);
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }

@@ -16,6 +16,7 @@ import {
   upsertSession,
   type PersistedSession,
 } from '@/lib/agents/repair/persistence';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { requireAuthSession } from '@/lib/auth/require-session';
 import { adjustmentSchema } from '@/lib/reports/adjustment-ledger';
@@ -73,6 +74,8 @@ export async function GET(req: Request) {
     const session = await loadSession(ws.id, conversationId);
     return NextResponse.json({ session });
   } catch (error) {
+    const unauth = workspaceAuthResponse(error);
+    if (unauth) return unauth;
     console.error('[repair-session.GET]', error);
     return NextResponse.json(
       { error: 'failed_to_load_repair_session' },
@@ -124,6 +127,8 @@ export async function PUT(req: Request) {
     await upsertSession(ws.id, session);
     return NextResponse.json({ ok: true });
   } catch (error) {
+    const unauth = workspaceAuthResponse(error);
+    if (unauth) return unauth;
     const detail =
       error instanceof Error ? error.message : 'unknown_persistence_error';
     console.error('[repair-session.PUT]', detail);

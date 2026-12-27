@@ -93,7 +93,12 @@ export async function POST(req: NextRequest) {
   }
 
   // Derivar workspaceId desde cookie (NUNCA desde el body)
-  const workspace = await getOrCreateWorkspace();
+  let workspace: Awaited<ReturnType<typeof getOrCreateWorkspace>>;
+  try {
+    workspace = await getOrCreateWorkspace();
+  } catch (err) {
+    return taxErrorResponse(err);
+  }
 
   // Parsear y validar body
   let rawBody: unknown;

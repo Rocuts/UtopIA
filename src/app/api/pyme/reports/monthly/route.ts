@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { getDb } from '@/lib/db/client';
 import { reports } from '@/lib/db/schema';
@@ -68,6 +69,8 @@ export async function POST(req: NextRequest) {
       { status: 201 },
     );
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     if (err instanceof z.ZodError) {
       return NextResponse.json(
         { ok: false, error: 'invalid_input', details: err.flatten() },

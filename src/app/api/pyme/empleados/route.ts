@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme-empleados';
 import { createEmpleadoBodySchema } from '@/lib/validation/pyme-schemas';
@@ -73,6 +74,8 @@ export async function GET() {
       empleados: rows.map((r) => withCosto(r, empleador114_1)),
     });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/empleados][GET]');
   }
 }
@@ -113,6 +116,8 @@ export async function POST(req: NextRequest) {
       { status: 201 },
     );
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/empleados][POST]');
   }
 }

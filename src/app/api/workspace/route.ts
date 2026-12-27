@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/lib/db/client';
 import { workspaces } from '@/lib/db/schema';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { requireAuthSession } from '@/lib/auth/require-session';
 import type { Workspace } from '@/lib/db/schema';
@@ -47,6 +48,8 @@ export async function GET() {
     const ws = await getOrCreateWorkspace();
     return NextResponse.json({ workspace: toPublicWorkspace(ws) });
   } catch (error) {
+    const unauth = workspaceAuthResponse(error);
+    if (unauth) return unauth;
     console.error('[workspace.GET]', error);
     return NextResponse.json(
       { error: 'failed_to_resolve_workspace' },
@@ -88,6 +91,8 @@ export async function PATCH(req: Request) {
       .returning();
     return NextResponse.json({ workspace: toPublicWorkspace(updated) });
   } catch (error) {
+    const unauth = workspaceAuthResponse(error);
+    if (unauth) return unauth;
     console.error('[workspace.PATCH]', error);
     return NextResponse.json(
       { error: 'failed_to_update_workspace' },

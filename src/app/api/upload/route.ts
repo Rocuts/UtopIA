@@ -3,6 +3,7 @@ import { revalidateTag } from 'next/cache';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { uploadContextSchema, blobUploadSchema, ALLOWED_UPLOAD_EXTENSIONS, MAX_UPLOAD_SIZE } from '@/lib/validation/schemas';
 import { toJsonSafe } from '@/lib/preprocessing/json-safe';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { requireAuthSession } from '@/lib/auth/require-session';
 import { addDocumentsToStore, invalidateVectorStore, getStoragePath } from '@/lib/rag/vectorstore';
@@ -787,7 +788,10 @@ async function processDocument(
   if (!isUnitConfirmationReprocess) {
     try {
       workspaceId = (await getOrCreateWorkspace()).id;
-    } catch {
+    } catch (err) {
+      // Sin sesión no hay tenant: se responde 401 en vez de procesar (y
+      // facturar OCR en) un archivo que no pertenece a nadie.
+      if (workspaceAuthResponse(err)) throw err;
       workspaceId = undefined;
     }
   }
@@ -1096,6 +1100,8 @@ export async function POST(req: Request) {
       throw err;
     }
   } catch (error) {
+    const unauth = workspaceAuthResponse(error);
+    if (unauth) return unauth;
     console.error('[upload] Unhandled error:', error instanceof Error ? error.message : error);
     return NextResponse.json(
       { error: 'Internal server error processing file upload. Please try again or use a different file format.' },

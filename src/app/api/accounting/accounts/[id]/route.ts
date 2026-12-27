@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import {
   deactivateAccount,
@@ -53,6 +54,8 @@ export async function PATCH(req: NextRequest, ctx: RouteContext) {
     const updated = await updateAccount(ws.id, accountId, body);
     return NextResponse.json({ ok: true, account: updated });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[accounting/accounts/:id][PATCH]');
   }
 }
@@ -69,6 +72,8 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext) {
     const updated = await deactivateAccount(ws.id, accountId);
     return NextResponse.json({ ok: true, account: updated });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[accounting/accounts/:id][DELETE]');
   }
 }

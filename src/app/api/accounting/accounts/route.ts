@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import {
   buildTree,
@@ -72,6 +73,8 @@ export async function GET(req: NextRequest) {
     const accounts = await listAccounts(ws.id, opts);
     return NextResponse.json({ ok: true, accounts });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[accounting/accounts][GET]');
   }
 }
@@ -108,6 +111,8 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, account }, { status: 201 });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[accounting/accounts][POST]');
   }
 }

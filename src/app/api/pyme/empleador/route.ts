@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { requireAuthSession } from '@/lib/auth/require-session';
 import { getEmpleador114_1, setEmpleador114_1 } from '@/lib/db/workspace-empleador';
@@ -27,6 +28,8 @@ export async function GET() {
     const ws = await getOrCreateWorkspace();
     return NextResponse.json({ ok: true, beneficiario114_1: await getEmpleador114_1(ws.id) });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     console.error('[pyme/empleador][GET]', err);
     return NextResponse.json({ ok: false, error: 'internal_error' }, { status: 500 });
   }
@@ -41,6 +44,8 @@ export async function PUT(req: NextRequest) {
     const value = await setEmpleador114_1(ws.id, body.beneficiario114_1);
     return NextResponse.json({ ok: true, beneficiario114_1: value });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     if (err instanceof z.ZodError) {
       return NextResponse.json(
         { ok: false, error: 'invalid_input', details: err.flatten() },

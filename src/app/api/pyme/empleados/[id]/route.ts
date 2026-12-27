@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme-empleados';
 import { empleadoSalaryIssues, updateEmpleadoBodySchema } from '@/lib/validation/pyme-schemas';
@@ -67,6 +68,8 @@ export async function PATCH(
     }
     return NextResponse.json({ ok: true, empleado: updated });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/empleados/[id]][PATCH]');
   }
 }
@@ -89,6 +92,8 @@ export async function DELETE(
     }
     return NextResponse.json({ ok: true });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/empleados/[id]][DELETE]');
   }
 }

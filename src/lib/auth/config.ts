@@ -4,6 +4,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
 import { stripe as stripePlugin } from '@better-auth/stripe';
 import Stripe from 'stripe';
+import { isAuthConfigured } from '@/lib/auth/enabled';
 import { getDb } from '@/lib/db/client';
 import * as authSchema from '@/lib/db/schema-auth';
 
@@ -159,7 +160,7 @@ type AuthEnvVars = {
 export function assertAuthUrlConfigured(
   env: AuthEnvVars = process.env,
 ): void {
-  if (!env.BETTER_AUTH_SECRET) return; // fase 1: auth apagada, nada que validar
+  if (!isAuthConfigured(env)) return; // fase 1: auth apagada, nada que validar
   if (env.VERCEL_ENV !== 'production') return; // preview/dev: el fallback es válido
   if (env.BETTER_AUTH_URL) return;
   throw new Error(
@@ -197,11 +198,15 @@ assertAuthUrlConfigured();
 // El console.error es la red de seguridad barata para el caso que el assert no
 // puede cubrir todavía: deja rastro inequívoco en los logs de arranque de
 // producción mientras la fase siga siendo implícita.
+//
+// «Secreto presente» lo decide `isAuthConfigured()`, igual que en los gates:
+// BetterAuth también resuelve AUTH_SECRET y BETTER_AUTH_SECRETS, y un
+// despliegue que use esos nombres SÍ está en fase 2.
 // ---------------------------------------------------------------------------
 export function assertAuthSecretConfigured(
   env: AuthEnvVars = process.env,
 ): void {
-  if (env.BETTER_AUTH_SECRET) return;
+  if (isAuthConfigured(env)) return;
   if (env.UTOPIA_AUTH_REQUIRED === '1') {
     throw new Error(
       '[auth] UTOPIA_AUTH_REQUIRED=1 pero BETTER_AUTH_SECRET está ausente: ' +
@@ -238,7 +243,8 @@ export const auth = betterAuth({
 
   plugins: buildBillingPlugins(),
 
-  secret: process.env.BETTER_AUTH_SECRET,
+  // `undefined` deja que BetterAuth resuelva AUTH_SECRET / BETTER_AUTH_SECRETS.
+  secret: process.env.BETTER_AUTH_SECRET || undefined,
   // Prod: explicit BETTER_AUTH_URL (canonical origin). Preview/dev: fall back to
   // the deployment's own VERCEL_URL so session cookies are issued for the host
   // the tester actually visits (no per-preview env fiddling). Local: localhost.

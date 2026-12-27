@@ -4,6 +4,7 @@
 
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { BankingError, isBankReconEnabled } from '@/lib/accounting/banking';
 
 export function disabledResponse() {
@@ -19,6 +20,8 @@ export function checkEnabled(): NextResponse | null {
 }
 
 export function bankingErrorResponse(err: unknown) {
+  const unauth = workspaceAuthResponse(err);
+  if (unauth) return unauth;
   if (err instanceof BankingError) {
     const status =
       err.code === 'BANK_ACCOUNT_NOT_FOUND' ? 404

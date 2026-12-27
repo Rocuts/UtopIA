@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { waitUntil } from '@vercel/functions';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme';
 import { processUpload } from '@/lib/agents/pyme/orchestrator';
@@ -205,6 +206,8 @@ export async function POST(req: NextRequest) {
       { status: 202 },
     );
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     if (err instanceof HttpError) {
       return NextResponse.json(
         { ok: false, error: err.message },

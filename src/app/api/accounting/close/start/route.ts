@@ -11,6 +11,7 @@ import { NextResponse } from 'next/server';
 import { start } from 'workflow/api';
 import { z } from 'zod';
 
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import {
   isMonthlyCloseEnabled,
@@ -57,8 +58,14 @@ export async function POST(req: Request) {
   const { periodId, override, overrideReason } = parsed.data;
 
   // Obtener workspace del usuario (cookie httpOnly — sin args en esta versión)
-  const workspace = await getOrCreateWorkspace();
-  const workspaceId = workspace.id;
+  let workspaceId: string;
+  try {
+    workspaceId = (await getOrCreateWorkspace()).id;
+  } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
+    throw err;
+  }
 
   // ---------------------------------------------------------------------------
   // Frontera de tenant. El `periodId` llega del body y hasta aquí nadie había

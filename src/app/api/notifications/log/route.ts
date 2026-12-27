@@ -1,5 +1,6 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { getRecentLog } from '@/lib/notifications/repository';
 import { requireAuthSession } from '@/lib/auth/require-session';
@@ -20,6 +21,8 @@ export async function GET() {
     const items = await getRecentLog(workspace.id, 30);
     return NextResponse.json({ items });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     console.error('[api/notifications/log] GET error', err);
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }

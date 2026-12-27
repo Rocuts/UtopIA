@@ -106,3 +106,12 @@ describe('assert de ARRANQUE (corre al importar el módulo)', () => {
     await expect(import('../config')).resolves.toBeDefined();
   });
 });
+
+describe('los asserts reconocen los tres nombres del secreto que resuelve BetterAuth', () => {
+  it.each(['BETTER_AUTH_SECRET', 'AUTH_SECRET', 'BETTER_AUTH_SECRETS'])('%s', async (name) => {
+    const { assertAuthUrlConfigured, assertAuthSecretConfigured } = await import('../config');
+    const env = { [name]: 'x'.repeat(32), VERCEL_ENV: 'production', UTOPIA_AUTH_REQUIRED: '1' };
+    expect(() => assertAuthSecretConfigured(env)).not.toThrow();
+    expect(() => assertAuthUrlConfigured(env)).toThrow(/BETTER_AUTH_URL/);
+  });
+});

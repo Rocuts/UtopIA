@@ -6,6 +6,7 @@
 
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { TaxEngineError, TAX_ERR } from '@/lib/accounting/tax-engine';
 
 // ---------------------------------------------------------------------------
@@ -34,6 +35,8 @@ export function taxStatusForCode(code: string): number {
 // ---------------------------------------------------------------------------
 
 export function taxErrorResponse(err: unknown) {
+  const unauth = workspaceAuthResponse(err);
+  if (unauth) return unauth;
   if (err instanceof TaxEngineError) {
     return NextResponse.json(
       {

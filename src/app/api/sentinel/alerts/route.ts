@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { getDb } from '@/lib/db/client';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/workflows/sentinel/repository';
 import { requireAuthSession } from '@/lib/auth/require-session';
@@ -64,6 +65,8 @@ export async function GET(req: Request) {
       { status: 200, headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     const msg = err instanceof Error ? err.message : 'sentinel_alerts_get_failed';
     return NextResponse.json(
       { error: msg },
@@ -129,6 +132,8 @@ export async function PATCH(req: Request) {
     }
     return NextResponse.json({ error: 'unknown_action' }, { status: 400 });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     const msg = err instanceof Error ? err.message : 'sentinel_alerts_patch_failed';
     return NextResponse.json(
       { error: msg },
