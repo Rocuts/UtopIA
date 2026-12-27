@@ -12,6 +12,7 @@
 import { cn } from '@/lib/utils';
 import type { Dictionary } from '@/lib/i18n/dictionaries';
 import type { RegimenTributarioIntake } from '@/types/platform';
+import { LABEL } from './pieces';
 
 type Copy = Dictionary['niifIntake'];
 
@@ -31,12 +32,9 @@ export function RegimenTributarioSelector({
   ];
   return (
     <div>
-      <label
-        id="niif-regimen-tributario-label"
-        className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-2"
-      >
+      <span id="niif-regimen-tributario-label" className={LABEL}>
         {t.regimenTitle}
-      </label>
+      </span>
       <div
         role="radiogroup"
         aria-labelledby="niif-regimen-tributario-label"
@@ -54,10 +52,10 @@ export function RegimenTributarioSelector({
               data-regimen={opt.value ?? 'none'}
               onClick={() => onChange(opt.value)}
               className={cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors',
+                'h-10 rounded-sm border px-3.5 text-sm text-n-1000 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500',
                 active
-                  ? 'bg-n-900 text-n-0 border-n-900'
-                  : 'bg-n-0 text-n-700 border-n-200 hover:border-n-400 hover:text-n-1000',
+                  ? 'border-n-1000 bg-selected font-medium'
+                  : 'border-n-400 bg-n-0 hover:border-n-700',
               )}
             >
               {opt.label}
@@ -65,7 +63,7 @@ export function RegimenTributarioSelector({
           );
         })}
       </div>
-      <p id="niif-regimen-tributario-hint" className="mt-1.5 text-2xs text-n-600">
+      <p id="niif-regimen-tributario-hint" className="mt-1.5 text-sm leading-body text-n-700">
         {t.regimenHint}
       </p>
     </div>

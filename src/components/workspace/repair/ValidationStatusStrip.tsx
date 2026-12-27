@@ -1,20 +1,9 @@
 'use client';
 
-// ---------------------------------------------------------------------------
-// ValidationStatusStrip — strip de validación pegado debajo del transcript del
-// Doctor de Datos. Muestra el resultado del último `recheck_validation`:
-//
-//   - status === null → no renderiza nada (caller decide).
-//   - status.ok       → strip verde + mini-tabla de totales.
-//   - !status.ok      → strip rojo suave + lista de errors + mini-tabla.
-//
-// La mini-tabla muestra activo, pasivo, patrimonio, ingresos, gastos,
-// utilidad neta y el diff de ecuación contable (ya formateado).
-// ---------------------------------------------------------------------------
+// Resultado de la última validación del balance con los ajustes aplicados.
 
 import { memo } from 'react';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/Badge';
 import type {
   RecheckValidationOutput,
   RepairLanguage,
@@ -31,22 +20,22 @@ export interface ValidationStatusStripProps {
 
 const COPY = {
   es: {
-    okTitle: 'Validación pasada — ecuación cuadrada',
-    failTitle: 'Validación falla',
+    okTitle: 'El balance cuadra',
+    failTitle: 'El balance no cuadra',
     rowActivo: 'Activo',
     rowPasivo: 'Pasivo',
     rowPatrimonio: 'Patrimonio',
-    rowEcuacionDiff: 'Diferencia ecuación',
+    rowEcuacionDiff: 'Diferencia (activo menos pasivo y patrimonio)',
     rowAppliedCount: 'Ajustes aplicados',
     pctSuffix: '%',
   },
   en: {
-    okTitle: 'Validation passed — equation balances',
-    failTitle: 'Validation failed',
+    okTitle: 'The trial balance balances',
+    failTitle: 'The trial balance does not balance',
     rowActivo: 'Assets',
     rowPasivo: 'Liabilities',
     rowPatrimonio: 'Equity',
-    rowEcuacionDiff: 'Equation diff',
+    rowEcuacionDiff: 'Difference (assets less liabilities and equity)',
     rowAppliedCount: 'Adjustments applied',
     pctSuffix: '%',
   },
@@ -55,7 +44,7 @@ const COPY = {
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 function formatPeso(amount: number, language: RepairLanguage): string {
-  if (!Number.isFinite(amount)) return '—';
+  if (!Number.isFinite(amount)) return 'N/D';
   const locale = language === 'en' ? 'en-US' : 'es-CO';
   const fmt = new Intl.NumberFormat(locale, {
     style: 'currency',
@@ -66,7 +55,7 @@ function formatPeso(amount: number, language: RepairLanguage): string {
 }
 
 function formatPct(pct: number, language: RepairLanguage): string {
-  if (!Number.isFinite(pct)) return '—';
+  if (!Number.isFinite(pct)) return 'N/D';
   const locale = language === 'en' ? 'en-US' : 'es-CO';
   return `${pct.toLocaleString(locale, {
     maximumFractionDigits: 2,
@@ -87,111 +76,44 @@ function ValidationStatusStripImpl({
   const totals = status.controlTotals;
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={cn(
-        'mx-5 my-3 rounded-md border px-3 py-2.5 transition-colors',
-        ok
-          ? 'border-success/40 bg-success/8'
-          : 'border-danger/40 bg-danger/10',
+    <div role="status" aria-live="polite" className="border-t border-n-200 px-5 py-4 text-sm">
+      <Badge variant="status" status={ok ? 'success' : 'danger'}>
+        {ok ? copy.okTitle : copy.failTitle}
+      </Badge>
+
+      {!ok && status.errors?.length > 0 && (
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-n-1000">
+          {status.errors.map((err, i) => (
+            <li key={i} className="break-words">
+              {err}
+            </li>
+          ))}
+        </ul>
       )}
-    >
-      {/* Header */}
-      <div className="flex items-start gap-2">
-        {ok ? (
-          <CheckCircle2
-            className="w-4 h-4 mt-0.5 shrink-0 text-success"
-            aria-hidden="true"
-          />
-        ) : (
-          <AlertCircle
-            className="w-4 h-4 mt-0.5 shrink-0 text-danger"
-            aria-hidden="true"
-          />
-        )}
-        <div className="min-w-0 flex-1">
-          <div
-            className={cn(
-              'text-xs font-semibold',
-              ok ? 'text-success' : 'text-danger',
-            )}
-          >
-            {ok ? copy.okTitle : copy.failTitle}
-          </div>
-          {/* Diff inline (siempre visible) */}
-          <div className="mt-0.5 text-2xs text-n-700">
-            <span className="text-n-600">{copy.rowEcuacionDiff}:</span>{' '}
-            <span className="font-mono tabular-nums">
-              {formatPeso(totals.ecuacionDiff, language)} (
-              {formatPct(totals.ecuacionPct, language)})
-            </span>
-          </div>
 
-          {/* Errors compactos cuando NO ok */}
-          {!ok && status.errors && status.errors.length > 0 && (
-            <ul className="mt-1.5 space-y-0.5 text-2xs text-danger">
-              {status.errors.slice(0, 5).map((err, i) => (
-                <li key={i} className="flex gap-1">
-                  <span aria-hidden="true">·</span>
-                  <span className="break-words">{err}</span>
-                </li>
-              ))}
-              {status.errors.length > 5 && (
-                <li className="text-n-600">
-                  +{status.errors.length - 5}…
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      {/* Mini-tabla de totales */}
-      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-2xs">
-        <Row
-          label={copy.rowActivo}
-          value={formatPeso(totals.activo, language)}
-        />
-        <Row
-          label={copy.rowPasivo}
-          value={formatPeso(totals.pasivo, language)}
-        />
-        <Row
-          label={copy.rowPatrimonio}
-          value={formatPeso(totals.patrimonio, language)}
-        />
-        <Row
-          label={copy.rowAppliedCount}
-          value={String(status.appliedAdjustmentsCount ?? 0)}
-          mono={false}
-        />
-      </div>
-    </div>
-  );
-}
-
-// Subcomponente local — fila key/value de la mini-tabla.
-function Row({
-  label,
-  value,
-  mono = true,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2 min-w-0">
-      <span className="text-n-600 truncate">{label}</span>
-      <span
-        className={cn(
-          'text-n-900 tabular-nums truncate',
-          mono && 'font-mono',
-        )}
-      >
-        {value}
-      </span>
+      <table className="tabla mt-3">
+        <tbody>
+          {(
+            [
+              [copy.rowActivo, formatPeso(totals.activo, language)],
+              [copy.rowPasivo, formatPeso(totals.pasivo, language)],
+              [copy.rowPatrimonio, formatPeso(totals.patrimonio, language)],
+              [copy.rowAppliedCount, String(status.appliedAdjustmentsCount ?? 0)],
+            ] as const
+          ).map(([label, value]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td className="cifra">{value}</td>
+            </tr>
+          ))}
+          <tr className="total">
+            <th scope="row">{copy.rowEcuacionDiff}</th>
+            <td className="cifra">
+              {formatPeso(totals.ecuacionDiff, language)} ({formatPct(totals.ecuacionPct, language)})
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }

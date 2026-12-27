@@ -39,14 +39,24 @@ describe('badge «Reversado» (contab-nomina-01)', () => {
     expect(displayEntryStatus({ status: 'voided', reversedByEntryId: undefined })).toBe('voided');
   });
 
-  for (const f of ['LedgerView.tsx', 'ContabilidadLanding.tsx']) {
+  for (const f of ['LedgerView.tsx', 'EntriesTable.tsx']) {
     it(`${f} pinta el badge con displayEntryStatus, no con status crudo`, () => {
       const s = src(f);
       expect(s).toMatch(/displayEntryStatus\(/);
       expect(s).toMatch(/reversedByEntryId/);
-      expect(s).not.toMatch(/STATUS_BADGE\[\w+\.status\]/);
+      expect(s).not.toMatch(/<EntryStatusBadge status=\{\w+\.status\}/);
     });
   }
+
+  it('la portada y el listado pintan los asientos con EntriesTable', () => {
+    expect(src('ContabilidadLanding.tsx')).toMatch(/<EntriesTable /);
+    expect(src('JournalList.tsx')).toMatch(/<EntriesTable /);
+  });
+
+  it('el estado contabilizado se llama «Contabilizado»', () => {
+    expect(dict.es.accounting.status.posted).toBe('Contabilizado');
+    expect(dict.es.accounting.post).toBe('Contabilizar');
+  });
 });
 
 describe('montos de asientos con parseCOPStrict (reportes-export-06)', () => {

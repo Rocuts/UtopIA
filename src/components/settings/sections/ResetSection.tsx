@@ -1,138 +1,73 @@
 'use client';
 
 /**
- * ResetSection — Danger-zone card with two destructive actions.
- *
- *  - Full reset: clears all UtopIA localStorage keys + reloads.
- *  - UI-only reset: preserves ERP connections and conversation history.
- *
- * Both actions flow through a GlassModal confirmation so they can't be fired
- * by an accidental tap.
+ * Ajustes › Restablecer. Borra claves de este navegador y recarga para que cada
+ * proveedor lea sus valores iniciales. No toca nada en el servidor.
  */
 
-import { useCallback, useState } from 'react';
-import { AlertTriangle, RotateCcw, Eraser } from 'lucide-react';
-import { EliteCard } from '@/components/ui/EliteCard';
-import { EliteButton } from '@/components/ui/EliteButton';
-import { GlassModal } from '@/components/ui/GlassModal';
+import { useState } from 'react';
+import { DENSITY_STORAGE_KEY } from '@/components/providers/DensityProvider';
+import { THEME_STORAGE_KEY } from '@/components/providers/ThemeProvider';
+import { Button } from '@/components/ui/Button';
+import { ERP_CONNECTIONS_KEY } from '@/components/workspace/erp-connections';
+import { Notice } from '@/components/workspace/accounting/ui';
 import { useLanguage } from '@/context/LanguageContext';
-import { cn } from '@/lib/utils';
+import { Section } from '../Section';
 
-type ResetScope = 'all' | 'ui-only' | null;
-
-const UI_KEYS = ['utopia-theme', 'utopia-density', 'language'];
-const FULL_KEYS = [
-  'utopia-theme',
-  'utopia-density',
-  'language',
-  'utopia_erp_connections',
-  'utopia_conversations',
-];
+const UI_KEYS = [THEME_STORAGE_KEY, DENSITY_STORAGE_KEY, 'language'];
+const SCOPES = {
+  ui: UI_KEYS,
+  all: [...UI_KEYS, ERP_CONNECTIONS_KEY, 'utopia_conversations', 'utopia_conversation_docs'],
+} as const;
 
 export function ResetSection() {
   const { t } = useLanguage();
-  const [pending, setPending] = useState<ResetScope>(null);
-  const [executing, setExecuting] = useState(false);
+  const s = t.workspace.settings;
+  const [confirming, setConfirming] = useState<keyof typeof SCOPES | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const handleConfirm = useCallback(() => {
-    if (!pending || typeof window === 'undefined') return;
-    setExecuting(true);
-    const keys = pending === 'all' ? FULL_KEYS : UI_KEYS;
+  function reset(scope: keyof typeof SCOPES) {
     try {
-      for (const key of keys) {
-        window.localStorage.removeItem(key);
-      }
+      for (const key of SCOPES[scope]) window.localStorage.removeItem(key);
     } catch {
-      // Quota exceptions and private-mode lockouts are non-fatal; reload anyway
-      // so the user at least sees a fresh app state.
+      setFailed(true);
+      return;
     }
-    // Full reload so every provider reads fresh defaults on mount.
     window.location.reload();
-  }, [pending]);
+  }
 
-  const cancel = useCallback(() => {
-    if (executing) return;
-    setPending(null);
-  }, [executing]);
+  const rows = [
+    { scope: 'ui', title: s.resetUi, desc: s.resetUiDesc },
+    { scope: 'all', title: s.resetAll, desc: s.resetAllDesc },
+  ] as const;
 
   return (
-    <>
-      <EliteCard
-        variant="glass"
-        padding="lg"
-        className={cn('border-danger/40')}
-      >
-        <EliteCard.Header className="border-danger/25">
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle className="w-5 h-5 text-danger" aria-hidden="true" />
-            <h2 className="font-serif-elite text-xl leading-tight font-medium tracking-tight text-n-1000">
-              {t.settings.reset.title}
-            </h2>
-          </div>
-        </EliteCard.Header>
-        <EliteCard.Body>
-          <div className="flex flex-col gap-5">
-            <p className="text-sm text-n-700 leading-relaxed">
-              {t.settings.reset.description}
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <EliteButton
-                variant="wine"
-                leftIcon={<RotateCcw className="w-4 h-4" />}
-                onClick={() => setPending('all')}
-              >
-                {t.settings.reset.resetAll}
-              </EliteButton>
-              <EliteButton
-                variant="secondary"
-                leftIcon={<Eraser className="w-4 h-4" />}
-                onClick={() => setPending('ui-only')}
-              >
-                {t.settings.reset.resetUIOnly}
-              </EliteButton>
+    <Section title={s.navReset} desc={s.resetDesc}>
+      <ul className="max-w-2xl border-t border-n-200 text-sm">
+        {rows.map((r) => (
+          <li key={r.scope} className="border-b border-n-200 py-4">
+            <p className="font-semibold text-n-1000">{r.title}</p>
+            <p className="mt-0.5 text-n-700">{r.desc}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {confirming === r.scope ? (
+                <>
+                  <Button variant="danger" onClick={() => reset(r.scope)}>{s.resetConfirm}</Button>
+                  <Button variant="secondary" onClick={() => setConfirming(null)}>{s.cancel}</Button>
+                </>
+              ) : (
+                <Button variant="secondary" aria-label={`${s.resetAction}: ${r.title}`} onClick={() => setConfirming(r.scope)}>
+                  {s.resetAction}
+                </Button>
+              )}
             </div>
-          </div>
-        </EliteCard.Body>
-      </EliteCard>
-
-      <GlassModal
-        open={pending !== null}
-        onClose={cancel}
-        title={t.settings.reset.confirmTitle}
-        description={t.settings.reset.confirmBody}
-        size="md"
-        footer={
-          <>
-            <EliteButton variant="ghost" onClick={cancel} disabled={executing}>
-              {t.settings.reset.cancel}
-            </EliteButton>
-            <EliteButton
-              variant="wine"
-              onClick={handleConfirm}
-              loading={executing}
-              leftIcon={<RotateCcw className="w-4 h-4" />}
-            >
-              {executing ? t.settings.reset.done : t.settings.reset.confirmAction}
-            </EliteButton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <p className="text-xs text-n-600 font-medium">
-            {t.settings.security.keysLabel}
-          </p>
-          <ul className="flex flex-col gap-1">
-            {(pending === 'all' ? FULL_KEYS : UI_KEYS).map((key) => (
-              <li
-                key={key}
-                className="font-mono text-xs-mono text-n-600 px-3 py-1.5 rounded-md bg-n-100/60 border border-gold-500/10"
-              >
-                {key}
-              </li>
-            ))}
-          </ul>
+          </li>
+        ))}
+      </ul>
+      {failed && (
+        <div className="mt-4 max-w-2xl">
+          <Notice alert>{s.resetError}</Notice>
         </div>
-      </GlassModal>
-    </>
+      )}
+    </Section>
   );
 }

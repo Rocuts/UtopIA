@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2, RotateCcw } from 'lucide-react';
 
+import { Button } from '@/components/ui/Button';
 import { AUDIT_REUSE_COPY, auditReuseNotice } from '@/lib/reports/audit-result-notice';
 
 /**
@@ -38,21 +38,21 @@ export function AuditReuseNotice({
   };
 
   return (
-    <div className="mx-6 mt-1 flex flex-wrap items-center gap-2 text-xs text-n-800 no-print" data-audit-reused="true">
-      {notice && <span>{notice}</span>}
+    <div className="no-print text-xs text-n-700" data-audit-reused="true">
+      {notice && <p>{notice}</p>}
       {notice && onRegenerate && (
-        <button
-          type="button"
-          onClick={() => void regenerate()}
-          disabled={busy}
-          title={copy.hint}
-          className="flex items-center gap-1.5 px-2 py-1 rounded border border-n-200 text-n-700 font-medium hover:bg-n-50 hover:text-n-1000 transition-colors disabled:text-n-600 disabled:cursor-not-allowed"
-        >
-          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
-          {busy ? copy.regenerating : copy.regenerate}
-        </button>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <Button variant="secondary" size="sm" loading={busy} onClick={() => void regenerate()}>
+            {busy ? copy.regenerating : copy.regenerate}
+          </Button>
+          <span>{copy.hint}</span>
+        </div>
       )}
-      {error && <span role="alert" className="text-danger">{copy.failed.replace('{detail}', error)}</span>}
+      {error && (
+        <p role="alert" className="mt-2 text-danger">
+          {copy.failed.replace('{detail}', error)}
+        </p>
+      )}
     </div>
   );
 }

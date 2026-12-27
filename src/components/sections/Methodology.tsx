@@ -1,77 +1,45 @@
 'use client';
 
-const STEPS = [
-  {
-    n: '01',
-    title: 'Diagnóstico',
-    desc: 'Analizamos su situación contable, tributaria y financiera con IA.',
-  },
-  {
-    n: '02',
-    title: 'Análisis profundo',
-    desc: 'Cruzamos normativa, doctrina DIAN y mejores prácticas.',
-  },
-  {
-    n: '03',
-    title: 'Estrategia',
-    desc: 'Diseñamos la ruta óptima con alternativas y escenarios.',
-  },
-  {
-    n: '04',
-    title: 'Entregable',
-    desc: 'Borrador técnico, soporte probatorio y plan de acción.',
-  },
-];
+import { useLanguage } from '@/context/LanguageContext';
 
+/** Cada fila es una regla que corre en código (curator-rules, niif-json-validator). */
 export function Methodology() {
+  const m = useLanguage().t.methodology;
   return (
-    <section
-      id="methodology"
-      className="border-t border-n-200"
-      style={{ padding: '84px clamp(22px, 5vw, 56px)' }}
-    >
-      <div className="max-w-[1180px] mx-auto">
-        {/* Section header */}
-        <div className="text-center max-w-[60ch] mx-auto mb-12">
-          <span className="text-xs text-n-500 font-medium block mb-3.5">
-            Metodología
-          </span>
-          <h2
-            className="font-serif-elite font-medium text-n-1000"
-            style={{
-              fontSize: 'clamp(1.9rem, 3.4vw, 2.8rem)',
-              letterSpacing: '-0.02em',
-              lineHeight: 1.08,
-            }}
-          >
-            Un proceso riguroso, de principio a fin.
-          </h2>
+    <section id="comprobaciones" aria-labelledby="titulo-comprobaciones" className="border-y border-n-200 bg-n-50">
+      <div className="mx-auto max-w-[1240px] px-5 py-20 md:px-8">
+        <h2 id="titulo-comprobaciones" className="font-heading text-4xl leading-tight text-n-1000">
+          {m.title}
+        </h2>
+        <p className="mt-4 max-w-[70ch] text-lg leading-normal text-n-700">{m.desc}</p>
+        <div
+          role="region"
+          aria-labelledby="titulo-comprobaciones"
+          tabIndex={0}
+          className="mt-8 overflow-x-auto focus-visible:outline-2 focus-visible:outline-gold-500"
+        >
+          <table className="tabla min-w-[860px]">
+            <thead>
+              <tr>
+                <th scope="col" className="w-[32%]">{m.rule}</th>
+                <th scope="col" className="w-[18%]">{m.accounts}</th>
+                <th scope="col" className="w-[24%]">{m.norm}</th>
+                <th scope="col">{m.failure}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {m.rows.map((r) => (
+                <tr key={r.rule}>
+                  <th scope="row"><span className="font-medium">{r.rule}</span></th>
+                  <td>{r.accounts}</td>
+                  <td>{r.norm}</td>
+                  <td>{r.failure}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-
-        {/* Steps */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-[18px]">
-          {STEPS.map((step) => (
-            <div
-              key={step.n}
-              className="pt-3.5"
-              style={{ borderTop: '2px solid var(--color-n-200)' }}
-            >
-              <div
-                className="font-serif-elite font-normal text-gold-500"
-                style={{ fontSize: '2.5rem', lineHeight: 1 }}
-              >
-                {step.n}
-              </div>
-              <h4
-                className="font-semibold text-n-1000 mt-3 mb-1.5"
-                style={{ fontSize: '0.9375rem' }}
-              >
-                {step.title}
-              </h4>
-              <p className="text-[0.8125rem] text-n-600 leading-snug">{step.desc}</p>
-            </div>
-          ))}
-        </div>
+        <p className="mt-6 max-w-[80ch] text-md leading-normal text-n-700">{m.note}</p>
       </div>
     </section>
   );

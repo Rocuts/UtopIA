@@ -214,7 +214,7 @@ describe('UI del intake: selector y vista previa (es/en)', () => {
   it('la vista previa muestra el régimen elegido o "Sin indicar"', () => {
     const render = (regimen?: RegimenTributarioIntake | null) =>
       renderToStaticMarkup(
-        <IntakePreview caseType="niif_report" data={intake(regimen)} onBack={() => {}} onSubmit={() => {}} />,
+        <IntakePreview caseType="niif_report" data={intake(regimen)} />,
       );
     expect(render('simple')).toContain(dict.es.niifIntake.regimenSimple);
     expect(render()).toContain(dict.es.niifIntake.regimenNone);

@@ -7,7 +7,7 @@ import type { Metadata } from 'next';
  * for crawler clarity while external links still exist.
  */
 export const metadata: Metadata = {
-  title: 'Redirigiendo… · 1+1',
+  title: 'Redirigiendo',
   robots: { index: false, follow: false },
 };
 

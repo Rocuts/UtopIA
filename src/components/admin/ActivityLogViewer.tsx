@@ -5,28 +5,15 @@
  *
  * Consume GET /api/admin/activity (feed unificado: system_activity_log +
  * agent_telemetry + notification_log + tax_engine_audits) con el token admin
- * en el header. Filtros por ventana, severidad, categoría, fuente y texto;
- * stats agregadas, tabla expandible y paginación.
- *
- * NOTA Lenis: el root envuelve la app con ReactLenis (smooth scroll). El
- * contenedor con scroll interno lleva `data-lenis-prevent` o el wheel muere.
+ * en el header. Filtros por ventana, nivel, categoría, origen y texto, tabla
+ * con detalle por fila y paginación.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  Activity,
-  AlertCircle,
-  AlertTriangle,
-  Bug,
-  ChevronDown,
-  Info,
-  Loader2,
-  LogOut,
-  RefreshCw,
-  Search,
-} from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { CAMPO, ENLACE, ETIQUETA, FOCO } from '@/components/privacy/estilos';
+import { Button } from '@/components/ui/Button';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
-import { cn } from '@/lib/utils';
 
 // ── Tipos (espejo de la respuesta del endpoint) ────────────────────────────
 
@@ -60,38 +47,36 @@ interface ActivityResponse {
 // ── Constantes de UI ────────────────────────────────────────────────────────
 
 const WINDOWS: { label: string; hours: number }[] = [
-  { label: '1h', hours: 1 },
-  { label: '6h', hours: 6 },
-  { label: '24h', hours: 24 },
-  { label: '7d', hours: 168 },
-  { label: '30d', hours: 720 },
+  { label: 'Última hora', hours: 1 },
+  { label: 'Últimas 6 horas', hours: 6 },
+  { label: 'Últimas 24 horas', hours: 24 },
+  { label: 'Últimos 7 días', hours: 168 },
+  { label: 'Últimos 30 días', hours: 720 },
 ];
 
-const LEVEL_META: Record<Level, { label: string; cls: string; icon: typeof Info }> = {
-  error: { label: 'Error', cls: 'text-danger bg-danger/10 border-danger/30', icon: AlertCircle },
-  warn: { label: 'Aviso', cls: 'text-warning bg-warning/10 border-warning/30', icon: AlertTriangle },
-  info: { label: 'Info', cls: 'text-info bg-info/10 border-info/30', icon: Info },
-  debug: { label: 'Debug', cls: 'text-n-600 bg-n-100 border-n-300', icon: Bug },
+const LEVEL: Record<Level, { label: string; cls: string }> = {
+  error: { label: 'Error', cls: 'font-semibold text-danger' },
+  warn: { label: 'Aviso', cls: 'font-semibold text-n-1000' },
+  info: { label: 'Información', cls: 'text-n-700' },
+  debug: { label: 'Depuración', cls: 'text-n-700' },
 };
-
-const LEVELS: Level[] = ['error', 'warn', 'info', 'debug'];
 
 const SOURCE_LABEL: Record<Source, string> = {
   activity: 'Sistema',
-  agent: 'Agentes IA',
+  agent: 'Análisis con IA',
   notification: 'Notificaciones',
   tax: 'Motor tributario',
 };
 
 const CATEGORY_LABEL: Record<string, string> = {
   api: 'API',
-  agent: 'Agentes',
+  agent: 'Análisis con IA',
   financial: 'Financiero',
   accounting: 'Contabilidad',
   tax: 'Tributario',
   erp: 'ERP',
   notification: 'Notificaciones',
-  auth: 'Auth',
+  auth: 'Acceso',
   security: 'Seguridad',
   system: 'Sistema',
 };
@@ -115,21 +100,9 @@ function fmtAbsolute(ts: string): string {
   }
 }
 
-function fmtRelative(ts: string): string {
-  const diff = Date.now() - new Date(ts).getTime();
-  const s = Math.floor(diff / 1000);
-  if (s < 60) return `hace ${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `hace ${m}m`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `hace ${h}h`;
-  return `hace ${Math.floor(h / 24)}d`;
-}
-
 function fmtDuration(ms: number | null): string {
-  if (ms == null) return '—';
-  if (ms < 1000) return `${ms}ms`;
-  return `${(ms / 1000).toFixed(1)}s`;
+  if (ms == null) return 'N/D';
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 })} s`;
 }
 
 function toggle<T>(arr: T[], v: T): T[] {
@@ -228,225 +201,140 @@ export function ActivityLogViewer({
     return Array.from(set);
   }, [data]);
 
-  return (
-    <main className="min-h-screen bg-n-0 text-n-1000 flex flex-col">
-      {/* ── Header ──────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-20 border-b border-n-200 bg-n-0/95 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
-          <Activity className="w-5 h-5 text-gold-500 shrink-0" aria-hidden="true" />
-          <div className="min-w-0">
-            <h1 className="text-sm font-semibold text-n-1000 leading-tight">
-              Consola de Actividad
-            </h1>
-            <p className="text-xs text-n-600 leading-tight">
-              {total.toLocaleString('es-CO')} eventos · ventana {hours}h
-            </p>
-          </div>
+  const byLevel = data?.stats.byLevel;
 
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              onClick={() => setAutoRefresh((v) => !v)}
-              aria-pressed={autoRefresh}
-              className={cn(
-                'h-9 px-3 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1.5',
-                autoRefresh
-                  ? 'border-success/40 text-success bg-success/10'
-                  : 'border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100',
-              )}
-              title="Auto-actualizar cada 15s (sólo en la primera página)"
-            >
-              <span
-                className={cn(
-                  'w-1.5 h-1.5 rounded-full',
-                  autoRefresh ? 'bg-success animate-pulse' : 'bg-n-400',
-                )}
-                aria-hidden="true"
-              />
-              Auto
-            </button>
-            <button
-              onClick={() => void reload()}
-              disabled={loading}
-              className="h-9 w-9 rounded-lg border border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100 transition-colors inline-flex items-center justify-center disabled:opacity-50"
-              title="Actualizar"
-              aria-label="Actualizar"
-            >
-              <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} aria-hidden="true" />
-            </button>
-            <button
-              onClick={onLogout}
-              className="h-9 px-3 rounded-lg border border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100 transition-colors inline-flex items-center gap-1.5 text-xs font-medium"
-              title="Salir"
-            >
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              Salir
-            </button>
+  return (
+    <main className="min-h-screen bg-n-0 px-5 pt-8 pb-20 text-sm text-n-800 md:px-9">
+      <div className="mx-auto max-w-[1240px]">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <h1 className="font-heading text-4xl leading-tight text-n-1000">Registro de actividad</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/admin/privacidad" className={`mr-3 inline-flex min-h-10 items-center ${ENLACE}`}>
+              Solicitudes de datos personales
+            </Link>
+            <Button variant="secondary" loading={loading} onClick={() => void reload()}>
+              Actualizar
+            </Button>
+            <Button variant="ghost" onClick={onLogout}>Salir</Button>
           </div>
         </div>
-      </header>
+        {data && byLevel && (
+          <p className="mt-3 text-md text-n-700">
+            {total.toLocaleString('es-CO')} eventos con estos filtros: {(byLevel.error ?? 0).toLocaleString('es-CO')}{' '}
+            de error, {(byLevel.warn ?? 0).toLocaleString('es-CO')} de aviso y{' '}
+            {(byLevel.info ?? 0).toLocaleString('es-CO')} informativos.
+          </p>
+        )}
 
-      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-5 flex-1 flex flex-col gap-5 min-h-0">
-        {/* ── Stats ────────────────────────────────────────────────────── */}
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <StatCard label="Total" value={total} tone="neutral" />
-          <StatCard label="Errores" value={data?.stats.byLevel.error ?? 0} tone="danger" />
-          <StatCard label="Avisos" value={data?.stats.byLevel.warn ?? 0} tone="warning" />
-          <StatCard label="Info" value={data?.stats.byLevel.info ?? 0} tone="info" />
-        </section>
-
-        {/* ── Filtros ──────────────────────────────────────────────────── */}
-        <section className="space-y-3">
-          {/* Búsqueda + ventana */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-n-500"
-                aria-hidden="true"
-              />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Buscar en mensaje, acción o categoría…"
-                aria-label="Buscar en mensaje, acción o categoría"
-                className="w-full h-10 pl-9 pr-3 rounded-lg bg-n-50 border border-n-300 text-n-1000 text-sm placeholder:text-n-400 focus:outline-none focus:ring-2 focus:ring-gold-500 focus:border-transparent"
-              />
-            </div>
-            <div className="flex items-center gap-1 rounded-lg border border-n-300 bg-n-50 p-1">
+        <div className="mt-8 flex flex-wrap items-end gap-x-6 gap-y-4 border-t border-n-900 pt-5">
+          <div className="w-full sm:w-80">
+            <label htmlFor="admin-buscar" className={ETIQUETA}>Buscar en el mensaje, la acción o la categoría</label>
+            <input
+              id="admin-buscar"
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className={`${CAMPO} mt-2 h-10`}
+            />
+          </div>
+          <div>
+            <label htmlFor="admin-ventana" className={ETIQUETA}>Periodo</label>
+            <select
+              id="admin-ventana"
+              value={hours}
+              onChange={(e) => setHours(Number(e.target.value))}
+              className={`${CAMPO} mt-2 h-10`}
+            >
               {WINDOWS.map((w) => (
-                <button
-                  key={w.hours}
-                  onClick={() => setHours(w.hours)}
-                  aria-pressed={hours === w.hours}
-                  className={cn(
-                    'h-8 px-3 rounded-md text-xs font-medium transition-colors',
-                    hours === w.hours
-                      ? 'bg-gold-500 text-black'
-                      : 'text-n-700 hover:text-n-1000 hover:bg-n-100',
-                  )}
-                >
-                  {w.label}
-                </button>
+                <option key={w.hours} value={w.hours}>{w.label}</option>
               ))}
-            </div>
+            </select>
           </div>
+          <Check
+            label="Actualizar cada 15 segundos (sólo en la primera página)"
+            checked={autoRefresh}
+            onChange={() => setAutoRefresh((v) => !v)}
+          />
+        </div>
 
-          {/* Chips de severidad / fuente / categoría */}
-          <div className="flex flex-wrap items-center gap-2">
-            <FilterGroup label="Nivel">
-              {LEVELS.map((lv) => (
-                <Chip
-                  key={lv}
-                  active={levels.includes(lv)}
-                  onClick={() => setLevels((p) => toggle(p, lv))}
-                  className={levels.includes(lv) ? LEVEL_META[lv].cls : undefined}
-                >
-                  {LEVEL_META[lv].label}
-                </Chip>
-              ))}
-            </FilterGroup>
+        <div className="mt-5 grid gap-x-10 gap-y-4 lg:grid-cols-[max-content_minmax(0,1fr)]">
+          <Filter
+            legend="Nivel"
+            options={(Object.keys(LEVEL) as Level[]).map((lv) => [lv, LEVEL[lv].label])}
+            selected={levels}
+            onToggle={(v) => setLevels((p) => toggle(p, v))}
+          />
+          <Filter
+            legend="Origen"
+            options={(Object.keys(SOURCE_LABEL) as Source[]).map((s) => [s, SOURCE_LABEL[s]])}
+            selected={sources}
+            onToggle={(v) => setSources((p) => toggle(p, v))}
+          />
+          <Filter
+            legend="Categoría"
+            options={knownCategories.map((c) => {
+              const n = data?.stats.byCategory[c];
+              return [c, `${CATEGORY_LABEL[c] ?? c}${n ? ` (${n.toLocaleString('es-CO')})` : ''}`];
+            })}
+            selected={categories}
+            onToggle={(v) => setCategories((p) => toggle(p, v))}
+          />
+        </div>
 
-            <Divider />
-
-            <FilterGroup label="Fuente">
-              {(['activity', 'agent', 'notification', 'tax'] as Source[]).map((s) => (
-                <Chip
-                  key={s}
-                  active={sources.includes(s)}
-                  onClick={() => setSources((p) => toggle(p, s))}
-                >
-                  {SOURCE_LABEL[s]}
-                </Chip>
-              ))}
-            </FilterGroup>
-          </div>
-
-          <FilterGroup label="Categoría">
-            {knownCategories.map((c) => (
-              <Chip
-                key={c}
-                active={categories.includes(c)}
-                onClick={() => setCategories((p) => toggle(p, c))}
-              >
-                {CATEGORY_LABEL[c] ?? c}
-                {data?.stats.byCategory[c] ? (
-                  <span className="ml-1 text-n-600">{data.stats.byCategory[c]}</span>
-                ) : null}
-              </Chip>
-            ))}
-          </FilterGroup>
-        </section>
-
-        {/* ── Tabla ────────────────────────────────────────────────────── */}
-        <section
-          data-lenis-prevent
-          className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-n-200 bg-n-0"
-        >
+        <div className="mt-8">
           {error ? (
-            <EmptyState
-              icon={AlertCircle}
-              title="No se pudo cargar la actividad"
-              detail={error}
-              tone="danger"
-            />
+            <p role="alert" className="rounded-md bg-notice px-4 py-3 text-n-1000">
+              No se pudo consultar el registro. {error}
+            </p>
           ) : loading && !data ? (
-            <EmptyState icon={Loader2} title="Cargando actividad…" spin />
+            <p role="status" className="text-n-700">Consultando el registro…</p>
           ) : events.length === 0 ? (
-            <EmptyState
-              icon={Activity}
-              title="Sin eventos en esta ventana"
-              detail="Ajusta los filtros o amplía el rango de tiempo. La bitácora se llena a medida que el sistema opera."
-            />
+            <p role="status" className="max-w-[70ch] text-n-700">
+              No hay eventos con estos filtros. Amplíe el periodo o quite alguno: el registro se llena a medida que se
+              usa la plataforma.
+            </p>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-n-50 border-b border-n-200 text-left">
-                <tr className="text-xs text-n-600">
-                  <th className="font-medium px-4 py-2.5 w-[150px]">Hora</th>
-                  <th className="font-medium px-2 py-2.5 w-[90px]">Nivel</th>
-                  <th className="font-medium px-2 py-2.5 w-[130px]">Categoría</th>
-                  <th className="font-medium px-2 py-2.5">Evento</th>
-                  <th className="font-medium px-2 py-2.5 w-[80px] text-right">Dur.</th>
-                  <th className="px-2 py-2.5 w-[40px]" />
-                </tr>
-              </thead>
-              <tbody>
-                {events.map((ev) => (
-                  <LogRow
-                    key={ev.id}
-                    ev={ev}
-                    open={expanded === ev.id}
-                    onToggle={() => setExpanded((cur) => (cur === ev.id ? null : ev.id))}
-                  />
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-
-        {/* ── Paginación ───────────────────────────────────────────────── */}
-        {events.length > 0 && (
-          <footer className="flex items-center justify-between text-xs text-n-600 pb-2">
-            <span>
-              {from.toLocaleString('es-CO')}–{to.toLocaleString('es-CO')} de{' '}
-              {total.toLocaleString('es-CO')}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0}
-                className="h-8 px-3 rounded-lg border border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100 transition-colors disabled:opacity-40"
-              >
-                Anterior
-              </button>
-              <span className="tabular-nums text-n-700">Pág. {page + 1}</span>
-              <button
-                onClick={() => setPage((p) => p + 1)}
-                disabled={!hasMore}
-                className="h-8 px-3 rounded-lg border border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100 transition-colors disabled:opacity-40"
-              >
-                Siguiente
-              </button>
+            <div className="relative overflow-x-auto">
+              <table className="tabla min-w-[820px]">
+                <thead>
+                  <tr>
+                    <th scope="col">Hora</th>
+                    <th scope="col">Nivel</th>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Evento</th>
+                    <th scope="col" className="cifra">Duración</th>
+                    <th scope="col"><span className="sr-only">Detalle</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {events.map((ev) => (
+                    <LogRow
+                      key={ev.id}
+                      ev={ev}
+                      open={expanded === ev.id}
+                      onToggle={() => setExpanded((cur) => (cur === ev.id ? null : ev.id))}
+                    />
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </footer>
+          )}
+        </div>
+
+        {events.length > 0 && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-n-700">
+            <p>
+              Del {from.toLocaleString('es-CO')} al {to.toLocaleString('es-CO')}, de {total.toLocaleString('es-CO')}
+            </p>
+            <div className="flex gap-2">
+              <Button variant="secondary" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+                Anterior
+              </Button>
+              <Button variant="secondary" disabled={!hasMore} onClick={() => setPage((p) => p + 1)}>
+                Siguiente
+              </Button>
+            </div>
+          </div>
         )}
       </div>
     </main>
@@ -455,134 +343,77 @@ export function ActivityLogViewer({
 
 // ── Subcomponentes ───────────────────────────────────────────────────────────
 
-function StatCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: 'neutral' | 'danger' | 'warning' | 'info';
-}) {
-  const toneCls =
-    tone === 'danger'
-      ? 'text-danger'
-      : tone === 'warning'
-        ? 'text-warning'
-        : tone === 'info'
-          ? 'text-info'
-          : 'text-n-1000';
+function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
-    <div className="rounded-xl border border-n-200 bg-n-0 px-4 py-3">
-      <p className="text-xs text-n-600">{label}</p>
-      <p className={cn('text-2xl font-semibold tabular-nums mt-0.5', toneCls)}>
-        {value.toLocaleString('es-CO')}
-      </p>
-    </div>
+    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-n-800">
+      <input type="checkbox" checked={checked} onChange={onChange} className={`h-4 w-4 accent-gold-600 ${FOCO}`} />
+      {label}
+    </label>
   );
 }
 
-function FilterGroup({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      <span className="text-xs font-medium text-n-600 mr-0.5">{label}:</span>
-      {children}
-    </div>
-  );
-}
-
-function Chip({
-  active,
-  onClick,
-  children,
-  className,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        'h-7 px-2.5 rounded-full text-xs font-medium border transition-colors',
-        active
-          ? className ?? 'bg-gold-500/15 border-gold-500/40 text-gold-700'
-          : 'border-n-300 text-n-700 hover:text-n-1000 hover:bg-n-100',
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Divider() {
-  return <span className="hidden sm:block w-px h-5 bg-n-200" aria-hidden="true" />;
-}
-
-function LogRow({
-  ev,
-  open,
+function Filter<T extends string>({
+  legend,
+  options,
+  selected,
   onToggle,
 }: {
-  ev: ActivityEvent;
-  open: boolean;
-  onToggle: () => void;
+  legend: string;
+  options: [T, string][];
+  selected: T[];
+  onToggle: (value: T) => void;
 }) {
-  const meta = LEVEL_META[ev.level];
-  const Icon = meta.icon;
+  return (
+    <fieldset className="lg:last:col-span-2">
+      <legend className={ETIQUETA}>{legend}</legend>
+      <div className="flex flex-wrap gap-x-5">
+        {options.map(([value, label]) => (
+          <Check key={value} label={label} checked={selected.includes(value)} onChange={() => onToggle(value)} />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function LogRow({ ev, open, onToggle }: { ev: ActivityEvent; open: boolean; onToggle: () => void }) {
+  const level = LEVEL[ev.level];
+  const detail = [
+    ['Origen', SOURCE_LABEL[ev.source]],
+    ['Identificador', ev.id],
+    ['Espacio de trabajo', ev.workspaceId ?? 'N/D'],
+  ];
   return (
     <>
-      <tr
-        onClick={onToggle}
-        className="border-b border-n-100 hover:bg-n-50 cursor-pointer align-top"
-      >
-        <td className="px-4 py-2.5 whitespace-nowrap">
-          <span className="text-n-1000 tabular-nums">{fmtAbsolute(ev.ts)}</span>
-          <span className="block text-[11px] text-n-600">{fmtRelative(ev.ts)}</span>
+      <tr className={open ? 'activa' : undefined}>
+        <td className="whitespace-nowrap">{fmtAbsolute(ev.ts)}</td>
+        <td className={level.cls}>{level.label}</td>
+        <td>{CATEGORY_LABEL[ev.category] ?? ev.category}</td>
+        <td className="text-n-1000">
+          {ev.message}
+          <code className="block font-code text-xs text-n-700">{ev.action}</code>
         </td>
-        <td className="px-2 py-2.5">
-          <span
-            className={cn(
-              'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border',
-              meta.cls,
-            )}
-          >
-            <Icon className="w-3 h-3" aria-hidden="true" />
-            {meta.label}
-          </span>
-        </td>
-        <td className="px-2 py-2.5">
-          <span className="text-n-700">{CATEGORY_LABEL[ev.category] ?? ev.category}</span>
-        </td>
-        <td className="px-2 py-2.5">
-          <span className="text-n-1000">{ev.message}</span>
-          <span className="block font-mono text-[11px] text-n-600">{ev.action}</span>
-        </td>
-        <td className="px-2 py-2.5 text-right tabular-nums text-n-600 whitespace-nowrap">
-          {fmtDuration(ev.durationMs)}
-        </td>
-        <td className="px-2 py-2.5 text-n-600">
-          <ChevronDown
-            className={cn('w-4 h-4 transition-transform', open && 'rotate-180')}
-            aria-hidden="true"
-          />
+        <td className="cifra">{fmtDuration(ev.durationMs)}</td>
+        <td className="cifra">
+          <button type="button" aria-expanded={open} onClick={onToggle} className={ENLACE}>
+            {open ? 'Cerrar' : 'Ver detalle'}
+          </button>
         </td>
       </tr>
       {open && (
-        <tr className="border-b border-n-100 bg-n-50">
-          <td colSpan={6} className="px-4 py-3">
-            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-xs mb-3">
-              <Field label="Fuente" value={SOURCE_LABEL[ev.source]} />
-              <Field label="ID" value={ev.id} mono />
-              <Field label="Workspace" value={ev.workspaceId ?? '—'} mono />
-              <Field label="Timestamp" value={fmtAbsolute(ev.ts)} />
+        <tr>
+          <td colSpan={6}>
+            <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-1">
+              {detail.map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt className="text-n-700">{label}</dt>
+                  <dd className="break-all text-n-1000">{value}</dd>
+                </Fragment>
+              ))}
             </dl>
             {ev.metadata && Object.keys(ev.metadata).length > 0 && (
               <pre
                 data-lenis-prevent
-                className="max-h-64 overflow-auto rounded-lg bg-n-100 border border-n-200 p-3 text-[11px] leading-relaxed text-n-800 font-mono"
+                className="mt-3 max-h-64 overflow-auto rounded-md bg-n-50 p-3 font-code text-xs leading-relaxed text-n-800"
               >
                 {JSON.stringify(ev.metadata, null, 2)}
               </pre>
@@ -591,45 +422,5 @@ function LogRow({
         </tr>
       )}
     </>
-  );
-}
-
-function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-n-600 text-[10px]">{label}</dt>
-      <dd className={cn('text-n-1000 truncate', mono && 'font-mono text-[11px]')} title={value}>
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function EmptyState({
-  icon: Icon,
-  title,
-  detail,
-  tone,
-  spin,
-}: {
-  icon: typeof Activity;
-  title: string;
-  detail?: string;
-  tone?: 'danger';
-  spin?: boolean;
-}) {
-  return (
-    <div className="h-full min-h-[280px] flex flex-col items-center justify-center text-center px-6 py-12">
-      <Icon
-        className={cn(
-          'w-8 h-8 mb-3',
-          tone === 'danger' ? 'text-danger' : 'text-n-600',
-          spin && 'animate-spin',
-        )}
-        aria-hidden="true"
-      />
-      <p className="text-sm font-medium text-n-1000">{title}</p>
-      {detail && <p className="text-xs text-n-600 mt-1 max-w-md">{detail}</p>}
-    </div>
   );
 }

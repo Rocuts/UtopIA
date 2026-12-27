@@ -5,7 +5,7 @@ const es = {
   cargando: 'Consultando sus datos…',
   sinDatos: 'Todavía no guardamos datos suyos en el servidor. Cuando empiece a usar la plataforma, aquí podrá consultarlos.',
   errorCarga: 'No pudimos consultar esta sección. Recargue la página para intentarlo de nuevo.',
-  errorGeneral: 'No pudimos completar la operación. Inténtelo de nuevo.',
+  errorGeneral: 'No pudimos completar la operación. Vuelva a intentar.',
   verPolitica: 'Leer la política de tratamiento de datos',
 
   autTitulo: 'Su autorización',
@@ -24,7 +24,7 @@ const es = {
   expBoton: 'Descargar mis datos',
   expPreparando: 'Preparando el archivo…',
   expLista: 'Descarga lista.',
-  expError: 'La descarga quedó incompleta y no se guardó. Inténtelo de nuevo.',
+  expError: 'La descarga quedó incompleta y no se guardó. Vuelva a intentar.',
 
   solTitulo: 'Consultas y reclamos',
   solDesc: 'Consulta: 10 días hábiles. Reclamo para corregir, actualizar o suprimir un dato: 15 días hábiles.',

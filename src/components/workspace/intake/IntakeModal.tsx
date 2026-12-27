@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useCallback, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { X } from 'lucide-react';
+import { XIcon } from '@/components/ui/icons';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { DianDefenseIntake } from './DianDefenseIntake';
 import { TaxRefundIntake } from './TaxRefundIntake';
@@ -13,8 +12,6 @@ import { GenericPipelineIntake } from './GenericPipelineIntake';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useLanguage } from '@/context/LanguageContext';
 import { dict } from '@/lib/i18n/dictionaries';
-
-// ─── Component ───────────────────────────────────────────────────────────────
 
 export function IntakeModal() {
   const { intakeModalOpen, setIntakeModalOpen, activeCaseType } = useWorkspace();
@@ -54,77 +51,94 @@ export function IntakeModal() {
         return <FinancialIntelIntake />;
       case 'niif_report':
         return <NiifReportIntake />;
-      // Los 6 pipelines genéricos comparten componente y sólo difieren en
-      // copy: título, subtítulo (con su cita normativa) y nombres de agentes.
-      // Todo eso vive en `intake.pipelines` para que no haya que tocar este
-      // switch al corregir una traducción.
+      // Los 6 restantes comparten formulario; su título y subtítulo, con la
+      // cita normativa, viven en `intake.pipelines`.
       case 'tax_planning':
-        return <GenericPipelineIntake caseType="tax_planning" useCase="tax-planning" {...t.pipelines.tax_planning} />;
+        return (
+          <GenericPipelineIntake
+            caseType="tax_planning"
+            useCase="tax-planning"
+            {...t.pipelines.tax_planning}
+          />
+        );
       case 'transfer_pricing':
-        return <GenericPipelineIntake caseType="transfer_pricing" useCase="transfer-pricing" {...t.pipelines.transfer_pricing} />;
+        return (
+          <GenericPipelineIntake
+            caseType="transfer_pricing"
+            useCase="transfer-pricing"
+            {...t.pipelines.transfer_pricing}
+          />
+        );
       case 'business_valuation':
-        return <GenericPipelineIntake caseType="business_valuation" useCase="business-valuation" {...t.pipelines.business_valuation} />;
+        return (
+          <GenericPipelineIntake
+            caseType="business_valuation"
+            useCase="business-valuation"
+            {...t.pipelines.business_valuation}
+          />
+        );
       case 'fiscal_audit_opinion':
-        return <GenericPipelineIntake caseType="fiscal_audit_opinion" useCase="fiscal-audit-opinion" {...t.pipelines.fiscal_audit_opinion} />;
+        return (
+          <GenericPipelineIntake
+            caseType="fiscal_audit_opinion"
+            useCase="fiscal-audit-opinion"
+            {...t.pipelines.fiscal_audit_opinion}
+          />
+        );
       case 'tax_reconciliation':
-        return <GenericPipelineIntake caseType="tax_reconciliation" useCase="tax-reconciliation" {...t.pipelines.tax_reconciliation} />;
+        return (
+          <GenericPipelineIntake
+            caseType="tax_reconciliation"
+            useCase="tax-reconciliation"
+            {...t.pipelines.tax_reconciliation}
+          />
+        );
       case 'feasibility_study':
-        return <GenericPipelineIntake caseType="feasibility_study" useCase="feasibility-study" {...t.pipelines.feasibility_study} />;
+        return (
+          <GenericPipelineIntake
+            caseType="feasibility_study"
+            useCase="feasibility-study"
+            {...t.pipelines.feasibility_study}
+          />
+        );
       default:
         return null;
     }
   };
 
-  return (
-    <AnimatePresence>
-      {intakeModalOpen && activeCaseType && activeCaseType !== 'general_chat' && (
-        <motion.div
-          key="intake-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-n-1000/50 backdrop-blur-sm"
-          role="presentation"
-          // INTENTIONAL: no backdrop-click close. Intake modals contain forms
-          // with user-typed data + uploaded files; a misclick on the empty band
-          // around the modal would lose all progress silently. Close paths are:
-          // (1) explicit X button, (2) ESC via useFocusTrap, (3) handleSubmit.
-        >
-          <motion.div
-            key="intake-container"
-            ref={modalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="intake-modal-title"
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-            className="relative w-[min(920px,calc(100vw-32px))] h-[min(880px,92vh)] bg-n-0 rounded-xl shadow-e5 flex flex-col overflow-hidden"
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-n-200 shrink-0">
-              <h2 id="intake-modal-title" className="text-base font-semibold text-n-900">
-                {t.modal.titles[activeCaseType]}
-              </h2>
-              <button
-                type="button"
-                onClick={handleClose}
-                className="p-1.5 rounded-lg text-n-700 hover:text-n-1000 hover:bg-n-100 transition-colors"
-                aria-label={t.modal.close}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+  if (!intakeModalOpen || !activeCaseType || activeCaseType === 'general_chat') return null;
 
-            {/* Form Content — wheel events go to inner scrollable via data-lenis-prevent */}
-            <div className="flex-1 min-h-0 overflow-hidden" data-lenis-prevent>
-              {renderIntakeForm()}
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+  return (
+    // Sin cierre al hacer clic en el fondo: el formulario tiene datos escritos y
+    // archivos leídos. Se cierra con el botón, con Escape o al enviarlo.
+    <div
+      role="presentation"
+      className="fixed inset-0 z-[100] flex items-stretch justify-center bg-black/50 md:items-center"
+    >
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="intake-modal-title"
+        className="flex w-full flex-col overflow-hidden bg-n-0 shadow-e5 md:h-[min(860px,92vh)] md:w-[min(840px,calc(100vw-32px))] md:rounded-xl"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-4 px-5 pb-1 pt-4 md:px-8 md:pt-6">
+          <h2 id="intake-modal-title" className="font-heading text-2xl text-n-1000">
+            {t.preview.caseLabels[activeCaseType]}
+          </h2>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label={t.modal.close}
+            className="flex h-10 w-10 items-center justify-center rounded-md text-n-700 hover:bg-n-100 hover:text-n-1000 focus-visible:outline-2 focus-visible:outline-gold-500"
+          >
+            <XIcon size={20} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden" data-lenis-prevent>
+          {renderIntakeForm()}
+        </div>
+      </div>
+    </div>
   );
 }

@@ -8,7 +8,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock('@/hooks/pyme/useSyncStatus', () => ({
-  useSyncStatus: () => ({ isOnline: true, pending: 0, syncing: false, label: () => 'ok' }),
+  useSyncStatus: () => ({
+    isOnline: true, readable: true, pending: 0, rejected: [], syncing: false, retry: vi.fn(),
+  }),
 }));
 const summaryArgs = vi.fn();
 vi.mock('@/components/workspace/pyme/usePymeData', () => ({

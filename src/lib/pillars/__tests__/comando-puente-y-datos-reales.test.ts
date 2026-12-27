@@ -1,12 +1,19 @@
-// ratios-kpis-13 — Puente P&L del Centro de Mando sin doble conteo.
-// ratios-kpis-06 — Con datos reales no se muestran segmentos DuPont ni series
-// del mockup.
-import { describe, it, expect } from 'vitest';
+// ratios-kpis-13 — Puente P&L de Indicadores sin doble conteo.
+// ratios-kpis-06 — Con datos reales no se muestran gráficos ni series del
+// ejemplo; el ejemplo sólo se abre a pedido y dice que lo es.
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('echarts-for-react/lib/core', () => ({ default: () => null }));
+vi.mock('@/lib/charts/setup', () => ({ echarts: { registerTheme: () => undefined } }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('@/context/LanguageContext', () => ({ useLanguage: () => ({ language: 'es' }) }));
 
 import { buildPnlBridge } from '../pnl-bridge';
+import { aggregatePillars } from '../service';
 import { makePnlSnapshot } from './_fixtures';
-import { resolveCommandCenterData } from '@/components/workspace/pillars/PillarsCommandCenter';
-import { MOCK_DUPONT_SEGMENTS, MOCK_PILLARS } from '@/components/workspace/pillars/mock-data';
+import { PillarsCommandCenter } from '@/components/workspace/pillars/PillarsCommandCenter';
 
 describe('ratios-kpis-13 — puente P&L', () => {
   it('bloques disjuntos que cierran al centavo contra la utilidad neta', () => {
@@ -33,25 +40,33 @@ describe('ratios-kpis-13 — puente P&L', () => {
   });
 });
 
-describe('ratios-kpis-06 — Centro de Mando con datos reales', () => {
-  it('demo=false sin segmentos ⇒ sin treemap DuPont ni series del mockup', () => {
-    const d = resolveCommandCenterData({ pillars: MOCK_PILLARS, demo: false });
-    expect(d.isDemo).toBe(false);
-    expect(d.segments).toEqual([]);
-    expect(d.pnlBridge).toBeUndefined();
-    expect(d.inflectionSeries).toEqual([]);
-    expect(d.runway).toEqual([]);
-    expect(d.liquidity).toBeUndefined();
-    expect(d.valorTrend).toEqual([]);
-    expect(d.escudoTrend).toEqual([]);
-    expect(d.verdadTrend).toEqual([]);
-    expect(d.futuroTrend).toEqual([]);
-    expect(JSON.stringify(d)).not.toContain('Línea Premium');
+describe('ratios-kpis-06 — Indicadores con datos reales', () => {
+  const pillars = aggregatePillars({ snapshot: makePnlSnapshot() });
+
+  it('demo=false sin series ⇒ sólo las tablas: ni gráficos ni rastro del ejemplo', () => {
+    const html = renderToStaticMarkup(createElement(PillarsCommandCenter, { demo: false, pillars }));
+    expect(html).toContain('Rentabilidad');
+    expect(html).not.toContain('chart-canvas-container');
+    expect(html).not.toMatch(/ejemplo/i);
+    expect(html).not.toMatch(/De los ingresos a la utilidad|Saldos de base/);
+    // La proyección dice por qué no está, en lugar de dibujar una.
+    expect(html).toContain('No hay proyección: el periodo no dice cuántos meses cubre.');
   });
 
-  it('en modo demo (sin datos) sí usa las maquetas, rotuladas como Demo', () => {
-    const d = resolveCommandCenterData({});
-    expect(d.isDemo).toBe(true);
-    expect(d.segments).toBe(MOCK_DUPONT_SEGMENTS);
+  it('sin saldos: dice qué falta y no muestra ninguna cifra; el ejemplo se ofrece por su nombre', () => {
+    const html = renderToStaticMarkup(createElement(PillarsCommandCenter, { demo: true, example: { pillars } }));
+    const texto = html.replace(/<[^>]+>/g, ' ');
+    expect(texto).toContain('Aún no hay saldos para calcular');
+    expect(texto).toContain('Ver un ejemplo');
+    expect(texto).not.toMatch(/\$\s?\d|\d%/);
+    expect(html).not.toContain('<table');
+  });
+
+  it('si la lectura falla no afirma que falten saldos', () => {
+    const html = renderToStaticMarkup(
+      createElement(PillarsCommandCenter, { demo: true, example: { pillars }, loadFailed: true }),
+    );
+    expect(html).toContain('No se pudieron leer los saldos');
+    expect(html).not.toContain('Aún no hay saldos');
   });
 });

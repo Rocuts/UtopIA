@@ -1,21 +1,12 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  Send,
-  Mic,
-  MicOff,
-  Upload,
-  FileText,
-  X,
-  Square,
-} from 'lucide-react';
+import { MicrophoneIcon, PaperclipIcon, XIcon } from '@/components/ui/icons';
+import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/context/LanguageContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useRealtimeAPI } from '@/hooks/useRealtimeAPI';
 import { useToast } from '@/design-system/components/Toast';
-import { cn } from '@/lib/utils';
 import { uploadDocument } from '@/lib/upload/blob-client';
 import {
   loadConversation,
@@ -30,8 +21,7 @@ import type {
   RiskAssessmentData,
   UploadedDocument,
 } from './types';
-import type { AgentNode, AgentTier } from '@/types/platform';
-import { SPRING, INITIAL_MSG } from './chat/constants';
+import { INITIAL_MSG } from './chat/constants';
 import {
   generateId,
   classifyError,
@@ -42,9 +32,8 @@ import {
   uploadErrorText,
   type ChatErrorKind,
 } from './chat/utils';
-import type { PipelineVizState } from './chat/types';
 import { CaseHeader } from './chat/CaseHeader';
-import { PipelineBanner } from './chat/PipelineBanner';
+import { Composer, IconButton } from './chat/Conversation';
 import { TypingIndicator } from './chat/TypingIndicator';
 import { UserMessage } from './chat/UserMessage';
 import { AssistantMessage } from './chat/AssistantMessage';
@@ -147,14 +136,8 @@ export function ChatWorkspace({
   /** id of the message currently being streamed from the server (if any) */
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
 
-  // Pipeline viz state
-  const [vizState, setVizState] = useState<PipelineVizState>({
-    visible: false,
-    collapsed: false,
-    tier: 'T1',
-    nodes: [],
-    toolLog: [],
-  });
+  /** Especialidades que el servidor está consultando, para el aviso de avance. */
+  const [areas, setAreas] = useState<string[]>([]);
 
   // Informe especializado lanzado desde un asistente. Corre en el proveedor del
   // workspace; aquí sólo se muestra y, al terminar, se incorpora una vez.
@@ -204,7 +187,6 @@ export function ChatWorkspace({
   // Voice
   const {
     isConnecting,
-    volume,
     startSession,
     stopSession,
   } = useRealtimeAPI();
@@ -279,7 +261,7 @@ export function ChatWorkspace({
   const sendMessage = useCallback(async (allMessages: ChatMessage[]) => {
     setIsTyping(true);
     setProgressStatus(undefined);
-    setVizState({ visible: false, collapsed: false, tier: 'T1', nodes: [], toolLog: [] });
+    setAreas([]);
 
     // Create the in-progress assistant message up front so tokens can stream into it.
     const streamId = generateId();
@@ -377,51 +359,10 @@ export function ChatWorkspace({
                 } else if (currentEvent === 'progress') {
                   setProgressStatus(eventData.type);
 
-                  if (eventData.type === 'classifying') {
-                    setVizState(prev => ({
-                      ...prev,
-                      visible: true,
-                      nodes: [{ id: 'classifier', label: 'Clasificador', status: 'active', branch: 'main' }],
-                    }));
-                  } else if (eventData.type === 'enhancing') {
-                    setVizState(prev => ({
-                      ...prev,
-                      nodes: prev.nodes.map(n => n.id === 'classifier' ? { ...n, status: 'complete' as const } : n)
-                        .concat([{ id: 'enhancer', label: 'Optimizador', status: 'active', branch: 'main' }]),
-                    }));
-                  } else if (eventData.type === 'routing') {
-                    const tier = (eventData.agents?.length ?? 0) > 1 ? 'T3' : 'T2';
-                    // `id` DEBE seguir siendo el string crudo del servidor: el
-                    // evento `agent_working` referencia al agente por displayName.
-                    // Solo la etiqueta y la rama se derivan del mapa.
-                    const agentNodes: AgentNode[] = (eventData.agents ?? []).map((a: string) => {
-                      const { label, branch } = resolveAgentPresentation(a);
-                      return { id: a, label, status: 'pending' as const, branch };
-                    });
-                    setVizState(prev => ({
-                      ...prev,
-                      tier: tier as AgentTier,
-                      nodes: prev.nodes.map(n => n.id === 'enhancer' ? { ...n, status: 'complete' as const } : n)
-                        .concat(agentNodes)
-                        .concat(tier === 'T3' ? [{ id: 'synthesizer', label: 'Sintetizador', status: 'pending' as const, branch: 'main' }] : []),
-                    }));
-                  } else if (eventData.type === 'agent_working') {
-                    const agentId = eventData.agent;
-                    setVizState(prev => ({
-                      ...prev,
-                      nodes: prev.nodes.map(n =>
-                        n.id === agentId ? { ...n, status: 'active' as const, lastTool: eventData.status } : n
-                      ),
-                      toolLog: [...prev.toolLog, `${agentId}: ${eventData.status}`],
-                    }));
-                  } else if (eventData.type === 'synthesizing') {
-                    setVizState(prev => ({
-                      ...prev,
-                      nodes: prev.nodes.map(n =>
-                        n.id === 'synthesizer' ? { ...n, status: 'active' as const } :
-                        (n.status === 'active' ? { ...n, status: 'complete' as const } : n)
-                      ),
-                    }));
+                  if (eventData.type === 'routing') {
+                    setAreas((eventData.agents ?? []).map((agent: string) =>
+                      resolveAgentPresentation(agent).label.replace(/^Ag\. /, ''),
+                    ));
                   }
                 } else if (currentEvent === 'result') {
                   data = eventData;
@@ -446,17 +387,6 @@ export function ChatWorkspace({
       if (!resolved) throw new Error('No response data received');
       const truncated = resolved.truncated;
       if (!data) data = { content: resolved.content };
-
-      setVizState(prev => ({
-        ...prev,
-        collapsed: true,
-        // Un stream cortado NO completa el pipeline: los nodos que seguian
-        // activos/pendientes quedan en error, no en "complete".
-        nodes: prev.nodes.map(n => ({
-          ...n,
-          status: truncated && n.status !== 'complete' ? ('error' as const) : ('complete' as const),
-        })),
-      }));
 
       const finalContent = resolved.content;
 
@@ -602,8 +532,7 @@ export function ChatWorkspace({
 
   // ─── Handlers ───────────────────────────────────────────────────────────────
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = () => {
     if (!input.trim() || busy) return;
     let content = input.trim();
     if (content.length > 9_800) {
@@ -621,7 +550,7 @@ export function ChatWorkspace({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(e); }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(); }
   };
 
   const handleStop = useCallback(() => {
@@ -687,8 +616,8 @@ export function ChatWorkspace({
       setMessages(prev => [...prev, {
         id: generateId(), role: 'assistant',
         content: language === 'es'
-          ? `He procesado su documento **"${file.name}"** (${data.chunks} fragmentos). Ahora puedo responder preguntas basadas en su contenido.`
-          : `I've processed your document **"${file.name}"** (${data.chunks} chunks). I can now answer questions based on its content.`,
+          ? `El documento **"${file.name}"** quedó cargado. Puede preguntar por su contenido.`
+          : `The document **"${file.name}"** was loaded. You can ask about its contents.`,
         timestamp: new Date().toISOString(),
         meta: 'upload-notice',
       }]);
@@ -724,196 +653,153 @@ export function ChatWorkspace({
   const showStarters = !busy && messages.length === 1 && messages[0].id === '1';
   const hasUserMessages = messages.some(m => m.role === 'user');
 
+  const es = language === 'es';
+  const streamingMessage = messages.find(m => m.id === streamingMessageId);
+  const waiting = busy && !streamingMessage?.content.trim();
+
   // ─── Render ─────────────────────────────────────────────────────────────────
 
   return (
     <div
-      className="flex flex-col h-full relative"
+      className="relative flex h-full flex-col"
       onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
       onDragLeave={e => { e.preventDefault(); setIsDragging(false); }}
       onDrop={async e => { e.preventDefault(); setIsDragging(false); const file = e.dataTransfer.files?.[0]; if (file) await uploadFile(file); }}
     >
-      {/* Drag overlay */}
-      <AnimatePresence>
-        {isDragging && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 z-50 bg-n-0/90 border-2 border-dashed border-gold-500 rounded-sm flex flex-col items-center justify-center gap-3"
-          >
-            <Upload className="w-8 h-8 text-gold-500" />
-            <p className="text-sm font-medium text-n-900">
-              {language === 'es' ? 'Suelte su documento aquí' : 'Drop your document here'}
-            </p>
-            <p className="text-xs text-n-600">
-              PDF, Excel, Word, CSV, imágenes
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-1 border-2 border-dashed border-gold-500 bg-n-0/95 text-center">
+          <p className="text-lg font-medium text-n-1000">
+            {es ? 'Suelte aquí el documento' : 'Drop the document here'}
+          </p>
+          <p className="text-sm text-n-700">
+            {es ? 'PDF, Excel, Word, CSV o imagen' : 'PDF, Excel, Word, CSV or image'}
+          </p>
+        </div>
+      )}
 
-      {/* Case header */}
-      <CaseHeader useCase={useCase} caseId={conversationId} language={language} />
-
-      {/* Pipeline Banner */}
-      <PipelineBanner vizState={vizState} onToggle={() => setVizState(prev => ({ ...prev, collapsed: !prev.collapsed }))} />
-
-      {/* Messages */}
       <div
         ref={scrollContainerRef}
         data-lenis-prevent
-        className="flex-1 min-h-0 overflow-y-auto styled-scrollbar"
-        style={{ overscrollBehavior: 'contain' }}
+        className="styled-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
-        <div
-          className="flex flex-col w-full"
-          role="log"
-          aria-live="polite"
-          aria-relevant="additions"
-          aria-label={language === 'es' ? 'Historial de mensajes' : 'Message history'}
-        >
-          {messages.map(msg =>
-            msg.role === 'user'
-              ? <UserMessage key={msg.id} message={msg} />
-              : <AssistantMessage
-                  key={msg.id}
-                  message={msg}
-                  language={language}
-                  useCase={useCase}
-                  isStreaming={streamingMessageId === msg.id}
-                  canRegenerate={hasUserMessages && msg.id !== '1' && !msg.errorKind && !msg.id.startsWith(REPORT_MESSAGE_PREFIX)}
-                  onRegenerate={handleRegenerate}
-                />
-          )}
-          {reportError && (
-            <AssistantMessage
-              message={reportError}
-              language={language}
-              useCase={useCase}
-              canRegenerate={false}
-              onRegenerate={handleRegenerate}
-            />
-          )}
-          {showStarters && (
-            <StarterChips useCase={useCase} language={language} onPick={pickStarter} />
-          )}
-          <AnimatePresence>
-            {busy && !streamingMessageId && (
+        <div className="mx-auto w-full max-w-[1240px] px-5 pb-8 pt-8 md:px-9">
+          <CaseHeader useCase={useCase} language={language} />
+          <div
+            className="mt-4 max-w-[var(--chat-reading-width)]"
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
+            aria-label={es ? 'Historial de mensajes' : 'Message history'}
+          >
+            {messages.map(msg =>
+              msg.role === 'user'
+                ? <UserMessage key={msg.id} message={msg} language={language} />
+                : <AssistantMessage
+                    key={msg.id}
+                    message={msg}
+                    language={language}
+                    useCase={useCase}
+                    isStreaming={streamingMessageId === msg.id || msg.id === '1'}
+                    canRegenerate={hasUserMessages && !msg.errorKind && !msg.id.startsWith(REPORT_MESSAGE_PREFIX)}
+                    onRegenerate={handleRegenerate}
+                  />
+            )}
+            {reportError && (
+              <AssistantMessage
+                message={reportError}
+                language={language}
+                useCase={useCase}
+                canRegenerate={false}
+                onRegenerate={handleRegenerate}
+              />
+            )}
+            {showStarters && (
+              <StarterChips useCase={useCase} language={language} onPick={pickStarter} />
+            )}
+            {waiting && (
               <TypingIndicator
                 language={language}
                 progressStatus={progressStatus}
-                detail={reportRun?.status === 'running' ? reportRun.progress ?? (language === 'es' ? 'Preparando el informe...' : 'Preparing the report...') : null}
+                areas={areas}
+                detail={reportRun?.status === 'running' ? reportRun.progress ?? (es ? 'Preparando el informe...' : 'Preparing the report...') : null}
               />
             )}
-          </AnimatePresence>
-          <div ref={messagesEndRef} />
+            <div ref={messagesEndRef} />
+          </div>
         </div>
       </div>
 
-      {/* Voice overlay */}
-      <AnimatePresence>
-        {voiceMode && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
-            transition={{ type: 'spring', ...SPRING }}
-            className="absolute bottom-24 right-4 z-40"
-          >
-            <div className="w-[120px] h-[120px] rounded-lg overflow-hidden bg-n-900 border border-n-200 shadow-lg relative">
-              <div className="absolute inset-0 flex items-center justify-center">
-                <motion.div
-                  className="rounded-full"
-                  style={{ width: 48, height: 48, background: 'radial-gradient(circle, var(--color-n-0) 0%, var(--color-gold-500) 50%, transparent 100%)' }}
-                  animate={{ scale: isConnecting ? [1, 1.2, 1] : [1 + volume * 0.5, 1 + volume * 0.8, 1 + volume * 0.5], opacity: isConnecting ? [0.5, 1, 0.5] : 0.9 }}
-                  transition={{ duration: isConnecting ? 1 : 0.3, repeat: Infinity, ease: 'easeInOut' }}
-                />
+      <div className="border-t border-n-200 bg-n-0">
+        <div className="mx-auto w-full max-w-[1240px] px-5 py-4 md:px-9">
+          <div className="max-w-[var(--chat-reading-width)]">
+            {voiceMode && (
+              <div role="status" className="mb-3 flex items-center justify-between gap-3 bg-notice px-4 py-2 text-sm text-n-1000">
+                <span>
+                  {isConnecting
+                    ? es ? 'Conectando el micrófono' : 'Connecting the microphone'
+                    : es ? 'Lo está escuchando. Hable con normalidad.' : 'It is listening. Speak normally.'}
+                </span>
+                <Button variant="secondary" size="sm" onClick={toggleVoice}>
+                  {es ? 'Terminar' : 'End'}
+                </Button>
               </div>
-              <button type="button" onClick={toggleVoice} className="absolute bottom-1 right-1 p-1 rounded bg-danger/90 text-n-0 hover:bg-danger transition-colors" aria-label="Detener voz">
-                <MicOff className="w-3 h-3" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            )}
 
-      {/* Attached documents strip */}
-      <AnimatePresence>
-        {uploadedDocs.length > 0 && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ type: 'spring', ...SPRING }}
-            className="overflow-hidden border-t border-n-200 bg-n-50"
-          >
-            <div className="px-4 py-2 flex items-center gap-2 overflow-x-auto styled-scrollbar">
-              {uploadedDocs.map((doc, i) => (
-                <div key={`${doc.filename}-${i}`} className="flex items-center gap-1.5 bg-n-0 border border-n-200 rounded px-2 py-1 shrink-0">
-                  <FileText className="w-3 h-3 text-n-600" />
-                  <span className="text-xs text-n-900 max-w-[120px] truncate">{doc.filename}</span>
-                  <button type="button" onClick={() => removeDocument(doc.filename, doc.uploadedAt)} className="p-0.5 text-n-700 hover:text-danger transition-colors" aria-label={`Remover ${doc.filename}`}>
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            {uploadedDocs.length > 0 && (
+              <ul className="mb-3 max-h-32 overflow-y-auto border-t border-n-200 text-sm" aria-label={es ? 'Documentos de esta consulta' : 'Documents in this consultation'}>
+                {uploadedDocs.map((doc, i) => (
+                  <li key={`${doc.filename}-${i}`} className="flex items-center gap-2 border-b border-n-200">
+                    <span className="min-w-0 flex-1 truncate text-n-1000">{doc.filename}</span>
+                    {isUploading && !doc.extractedText && (
+                      <span className="text-n-700">{es ? 'Leyendo' : 'Reading'}</span>
+                    )}
+                    <IconButton
+                      label={es ? `Quitar ${doc.filename}` : `Remove ${doc.filename}`}
+                      onClick={() => removeDocument(doc.filename, doc.uploadedAt)}
+                      className="size-8 max-md:size-10"
+                    >
+                      <XIcon size={16} />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+            )}
 
-      {/* Input area */}
-      <div className="p-4 bg-n-0 border-t border-n-200 relative z-20">
-        <div className="max-w-[var(--chat-reading-width)] mx-auto w-full">
-          <form onSubmit={handleSubmit} className="flex items-end gap-2 bg-n-50 border border-n-200 rounded-lg p-1.5 focus-within:border-gold-500 transition-colors">
-            <button type="button" onClick={toggleVoice} className={cn('p-2.5 rounded-md flex items-center justify-center shrink-0 transition-colors', voiceMode ? 'text-danger bg-danger/10' : 'text-n-700 hover:text-n-1000 hover:bg-n-100')} aria-pressed={voiceMode} aria-label={voiceMode ? 'Detener voz' : 'Voz'}>
-              {voiceMode ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            </button>
-            <input ref={fileInputRef} type="file" accept=".txt,.md,.csv,.json,.xml,.pdf,.xlsx,.xls,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.tiff,.tif,.bmp,.heic" onChange={handleFileSelect} className="hidden" />
-            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="p-2.5 rounded-md flex items-center justify-center shrink-0 transition-colors text-n-700 hover:text-n-1000 hover:bg-n-100 disabled:opacity-50" aria-label="Subir documento">
-              <Upload className="w-4 h-4" />
-            </button>
-            <textarea
-              ref={textareaRef}
+            <Composer
+              textareaRef={textareaRef}
               rows={1}
               value={input}
-              onChange={e => setInput(e.target.value)}
+              onValueChange={setInput}
               onKeyDown={handleKeyDown}
-              placeholder={language === 'es'
-                ? (useCase === 'general' ? 'Escriba su consulta o suba un documento...' : 'Haga una pregunta sobre este caso...')
-                : (useCase === 'general' ? 'Type your question or upload a document...' : 'Ask a question about this case...')}
-              disabled={busy}
-              className="flex-1 bg-transparent border-none focus:ring-0 text-n-900 text-md resize-none py-2.5 px-2 outline-none min-h-[40px] max-h-[120px] placeholder:text-n-400 disabled:opacity-50"
-              aria-label={language === 'es' ? 'Escribir mensaje' : 'Type message'}
+              onSubmit={handleSubmit}
+              onStop={handleStop}
+              busy={busy}
+              sendLabel={es ? 'Enviar' : 'Send'}
+              stopLabel={es ? 'Detener generación' : 'Stop generation'}
+              placeholder={es ? 'Escriba su consulta' : 'Type your question'}
+              aria-label={es ? 'Escribir mensaje' : 'Type message'}
+              tools={
+                <>
+                  <input ref={fileInputRef} type="file" accept=".txt,.md,.csv,.json,.xml,.pdf,.xlsx,.xls,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.tiff,.tif,.bmp,.heic" onChange={handleFileSelect} className="hidden" />
+                  <IconButton
+                    label={es ? 'Adjuntar documento' : 'Attach document'}
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
+                  >
+                    <PaperclipIcon size={18} />
+                  </IconButton>
+                  <IconButton
+                    label={voiceMode ? (es ? 'Terminar la consulta por voz' : 'End voice') : (es ? 'Consultar por voz' : 'Ask by voice')}
+                    aria-pressed={voiceMode}
+                    onClick={toggleVoice}
+                  >
+                    <MicrophoneIcon size={18} weight={voiceMode ? 'fill' : 'regular'} />
+                  </IconButton>
+                </>
+              }
             />
-            {busy ? (
-              <button
-                type="button"
-                onClick={handleStop}
-                className="p-2.5 rounded-md bg-gold-500 text-black shrink-0 hover:bg-gold-600 transition-colors flex items-center gap-1.5 px-3"
-                aria-label={language === 'es' ? 'Detener generación' : 'Stop generation'}
-                title={language === 'es' ? 'Detener' : 'Stop'}
-              >
-                <Square className="w-3.5 h-3.5 fill-current" />
-                <span className="text-xs font-medium hidden sm:inline">
-                  {language === 'es' ? 'Detener' : 'Stop'}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className="p-2.5 rounded-md bg-n-900 text-n-0 shrink-0 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-n-700 transition-colors"
-                aria-label={language === 'es' ? 'Enviar' : 'Send'}
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            )}
-          </form>
-          <p className="text-center text-xs text-n-600 mt-3 font-mono num">
-            {t.chat.disclaimer}
-          </p>
+            <p className="mt-2 text-xs text-n-600">{t.chat.disclaimer}</p>
+          </div>
         </div>
       </div>
     </div>

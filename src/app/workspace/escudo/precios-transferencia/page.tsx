@@ -1,31 +1,38 @@
 'use client';
 
-/**
- * /workspace/escudo/precios-transferencia — submódulo en preparación.
- *
- * Auditoría V7a-extra-01: esta página era una maqueta estática con cifras
- * literales (montos, porcentajes, estados y casos) presentadas como datos de la
- * empresa, sin rótulo de demostración. Ahora muestra el rótulo visible
- * "Módulo en preparación — sin datos de su empresa" y ninguna cifra.
- * El CTA abre el flujo real existente (`transfer_pricing`) con los datos del
- * usuario.
- */
-
-import { ArrowLeftRight } from 'lucide-react';
-
+import { TaxServicePage } from '@/components/workspace/escudo/TaxServicePage';
 import { useLanguage } from '@/context/LanguageContext';
-import { ModuleInPreparation } from '@/components/workspace/areas/shared/ModuleInPreparation';
+import {
+  TP_UMBRAL_INGRESOS_UVT,
+  TP_UMBRAL_PATRIMONIO_UVT,
+} from '@/lib/agents/financial/transfer-pricing/lib/deterministic';
 
 export default function PreciosTransferenciaPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const sub = t.elite.areas.escudo.submodules.preciosTransferencia;
+  const uvt = (n: number) => `${n.toLocaleString(language === 'es' ? 'es-CO' : 'en-US')} UVT`;
   return (
-    <ModuleInPreparation
-      area="escudo"
-      title={sub.title}
-      description={sub.description}
-      icon={ArrowLeftRight}
-      intakeCaseType="transfer_pricing"
-    />
+    <TaxServicePage service="preciosTransferencia" caseType="transfer_pricing">
+      <h2 className="font-heading text-xl leading-display text-n-1000">{sub.thresholdsTitle}</h2>
+      <table className="tabla mt-2 max-w-3xl">
+        <thead>
+          <tr>
+            <th scope="col">{sub.criterion}</th>
+            <th scope="col" className="cifra">{sub.threshold}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">{sub.equity}</th>
+            <td className="cifra">{uvt(TP_UMBRAL_PATRIMONIO_UVT)}</td>
+          </tr>
+          <tr>
+            <th scope="row">{sub.income}</th>
+            <td className="cifra">{uvt(TP_UMBRAL_INGRESOS_UVT)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="mt-4 max-w-3xl text-sm leading-body text-n-800">{sub.thresholdsNote}</p>
+    </TaxServicePage>
   );
 }

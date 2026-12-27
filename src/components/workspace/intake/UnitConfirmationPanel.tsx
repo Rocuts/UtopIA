@@ -12,12 +12,16 @@
 // Nunca se elige una unidad por defecto.
 // ---------------------------------------------------------------------------
 
-import { AlertTriangle, CheckCircle, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 
 import type { Dictionary } from '@/lib/i18n/dictionaries';
-import { UNIDADES_MONETARIAS, type UnidadMonetaria, type UploadUnitInfo } from '@/lib/upload/ingest-directives';
+import {
+  UNIDADES_MONETARIAS,
+  type UnidadMonetaria,
+  type UploadUnitInfo,
+} from '@/lib/upload/ingest-directives';
 import { cn } from '@/lib/utils';
+import { Options, TEXT_BUTTON } from './pieces';
 
 type Copy = Dictionary['niifIntake'];
 
@@ -56,30 +60,25 @@ export function UnitConfirmationPanel({
       role={pending ? 'alert' : undefined}
       aria-live="polite"
       className={cn(
-        'rounded-lg border px-4 py-3 space-y-2',
-        pending ? 'border-warning bg-warning/10' : 'border-n-200 bg-n-50',
+        'space-y-2 text-sm leading-body text-n-1000',
+        pending ? 'bg-notice px-4 py-3' : 'border-t border-n-200 pt-3',
       )}
     >
-      <div className="flex items-center gap-2">
-        {pending ? (
-          <AlertTriangle className="w-4 h-4 text-warning shrink-0" aria-hidden />
-        ) : (
-          <CheckCircle className="w-4 h-4 text-success shrink-0" aria-hidden />
-        )}
-        <h4 className="text-sm font-semibold text-n-1000">{t.unitTitle}</h4>
-      </div>
+      <h4 id="niif-unit-title" className="text-md font-semibold">
+        {t.unitTitle}
+      </h4>
 
       {unit.declared && (
-        <p className="text-xs text-n-800">
+        <p>
           {t.unitDeclared.replace('{unit}', unitName(t, unit.declared))}{' '}
-          {unit.declaredText && <q className="font-medium text-n-1000">{unit.declaredText}</q>}
+          {unit.declaredText && <q>{unit.declaredText}</q>}
         </p>
       )}
 
       {pending ? (
-        <p className="text-xs text-n-700">{t.unitExplain}</p>
+        <p>{t.unitExplain}</p>
       ) : unit.confirmed ? (
-        <p className="text-xs text-n-800">
+        <p>
           {unit.confirmed === 'pesos'
             ? t.unitConfirmedPesos
             : t.unitConfirmed.replace('{unit}', unitName(t, unit.confirmed))}
@@ -87,49 +86,32 @@ export function UnitConfirmationPanel({
       ) : null}
 
       {showOptions && (
-        <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={t.unitTitle}>
-          {UNIDADES_MONETARIAS.map((u) => (
-            <button
-              key={u}
-              type="button"
-              disabled={confirming}
-              aria-pressed={unit.confirmed === u}
-              onClick={() => {
-                setChanging(false);
-                onConfirm(u);
-              }}
-              className={cn(
-                'px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors',
-                'focus:outline-none focus:ring-1 focus:ring-gold-500 disabled:opacity-60 disabled:text-n-600',
-                unit.confirmed === u
-                  ? 'border-gold-500 bg-gold-500/10 text-n-1000'
-                  : 'border-n-300 bg-n-0 text-n-800 hover:border-gold-500 hover:text-n-1000',
-              )}
-            >
-              {unitOptionLabel(t, u)}
-            </button>
-          ))}
+        <div className="pt-1">
+          <Options
+            labelledBy="niif-unit-title"
+            options={UNIDADES_MONETARIAS.map((value) => ({
+              value,
+              label: unitOptionLabel(t, value),
+            }))}
+            isActive={(value) => unit.confirmed === value}
+            onPick={(value) => {
+              setChanging(false);
+              onConfirm(value);
+            }}
+            disabled={confirming}
+          />
         </div>
       )}
 
       {!pending && !changing && !confirming && (
-        <button
-          type="button"
-          onClick={() => setChanging(true)}
-          className="text-xs font-medium text-n-700 underline underline-offset-2 hover:text-n-1000"
-        >
+        <button type="button" onClick={() => setChanging(true)} className={TEXT_BUTTON}>
           {t.unitChange}
         </button>
       )}
 
-      {confirming && (
-        <p className="flex items-center gap-1.5 text-xs text-n-700">
-          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
-          {t.unitConfirming}
-        </p>
-      )}
+      {confirming && <p>{t.unitConfirming}</p>}
       {status === 'error' && (
-        <p className="text-xs text-danger">
+        <p className="text-danger">
           {t.unitError}
           {error ? ` (${error})` : ''}
         </p>

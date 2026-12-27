@@ -117,7 +117,15 @@ describe('ERPConnector — diálogos modales', () => {
   it('los botones de solo icono tienen nombre accesible', () => {
     const botones = etiquetasDeApertura(src, 'button');
     const soloIcono = botones.filter((b) => /aria-label=|title=/.test(b));
-    expect(soloIcono.length).toBeGreaterThanOrEqual(3);
+    // Queda uno, el de cerrar el diálogo; las acciones de la tabla llevan texto.
+    expect(soloIcono.length).toBeGreaterThanOrEqual(1);
     expect(soloIcono.filter((b) => !/aria-label=/.test(b))).toEqual([]);
+    expect(botones.filter((b) => !/aria-label=/.test(b))).toEqual([]);
+  });
+
+  it('las acciones de cada fila nombran el programa sobre el que actúan', () => {
+    for (const accion of ['Conectar', 'Leer datos de', 'Quitar']) {
+      expect(limpio).toContain(`aria-label={es ? \`${accion} \${p.name}\``);
+    }
   });
 });

@@ -10,14 +10,14 @@
  */
 
 import { useMemo, useState } from 'react';
-import { CalendarPlus, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { GlassModal } from '@/components/ui/GlassModal';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/design-system/components/Toast';
-import { cn } from '@/lib/utils';
 
-import type { AccountingPeriod } from './PeriodsManagementView';
 import { periodMonthLabel, periodMonthOptions } from './period-close';
+import type { AccountingPeriod } from './periods';
+import { controlClass, Field, Notice } from './ui';
 
 interface Props {
   open: boolean;
@@ -89,8 +89,8 @@ export function OpenPeriodModal({
         toast(
           'success',
           isEs
-            ? `Periodo ${monthName(month)} ${year} creado`
-            : `Period ${monthName(month)} ${year} created`,
+            ? `${monthName(month)} de ${year} quedó abierto`
+            : `${monthName(month)} ${year} is open`,
         );
         onPeriodOpened?.(json.period);
         return;
@@ -107,9 +107,9 @@ export function OpenPeriodModal({
         return;
       }
       const err = 'error' in json ? json.error : 'unknown_error';
-      toast('error', isEs ? `Error: ${err}` : `Error: ${err}`, 6000);
+      toast('error', `Error: ${err}`, 6000);
     } catch {
-      toast('error', isEs ? 'Falla de red.' : 'Network failure.', 6000);
+      toast('error', isEs ? 'Sin conexión con el servidor. Vuelva a intentar.' : 'No connection to the server. Try again.', 6000);
     } finally {
       setSubmitting(false);
     }
@@ -122,52 +122,30 @@ export function OpenPeriodModal({
       title={isEs ? 'Abrir nuevo periodo' : 'Open new period'}
       description={
         isEs
-          ? 'Selecciona el mes y año del periodo contable a abrir. El sistema valida que no haya solapamiento.'
-          : 'Select the month and year of the accounting period to open. The system validates non-overlap.'
+          ? 'Elija el mes y el año. No puede haber dos periodos del mismo mes.'
+          : 'Choose the month and year. A month can only have one period.'
       }
       size="md"
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className={cn(
-              'inline-flex items-center px-4 py-2 rounded-md',
-              'border border-gold-500/30 text-n-800 hover:text-n-1000 hover:bg-gold-500/10 transition-colors',
-              'text-sm',
-            )}
-          >
+          <Button variant="secondary" onClick={onClose}>
             {isEs ? 'Cancelar' : 'Cancel'}
-          </button>
-          <button
-            type="submit"
-            form="open-period-form"
-            disabled={submitting || overlap}
-            className={cn(
-              'inline-flex items-center gap-2 px-4 py-2 rounded-md',
-              'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
-              'text-sm font-semibold',
-              'disabled:opacity-50 disabled:cursor-not-allowed',
-            )}
-          >
-            {submitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-            )}
-            {isEs ? 'Crear periodo' : 'Create period'}
-          </button>
+          </Button>
+          <Button type="submit" form="open-period-form" loading={submitting} disabled={overlap}>
+            {isEs ? 'Abrir periodo' : 'Open period'}
+          </Button>
         </>
       }
     >
-      <form id="open-period-form" onSubmit={handleSubmit} className="flex flex-col gap-5 py-2">
-        <div className="grid grid-cols-2 gap-4">
-          <Field label={isEs ? 'Mes' : 'Month'}>
+      <form id="open-period-form" onSubmit={handleSubmit} className="flex flex-col gap-4 py-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+          <Field label={isEs ? 'Mes' : 'Month'} htmlFor="open-period-month">
             <select
+              id="open-period-month"
               value={month}
               onChange={(e) => setMonth(Number(e.target.value))}
               disabled={submitting}
-              className={selectClass}
+              className={controlClass}
               data-testid="month-select"
             >
               {monthOptions.map((o) => (
@@ -175,12 +153,13 @@ export function OpenPeriodModal({
               ))}
             </select>
           </Field>
-          <Field label={isEs ? 'Año' : 'Year'}>
+          <Field label={isEs ? 'Año' : 'Year'} htmlFor="open-period-year">
             <select
+              id="open-period-year"
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
               disabled={submitting}
-              className={selectClass}
+              className={controlClass}
               data-testid="year-select"
             >
               {yearOptions.map((y) => (
@@ -190,29 +169,13 @@ export function OpenPeriodModal({
           </Field>
         </div>
         {overlap && (
-          <div className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
+          <Notice alert>
             {isEs
-              ? `Ya existe un periodo en ${monthName(month)} ${year}.`
+              ? `Ya existe un periodo en ${monthName(month)} de ${year}.`
               : `A period already exists for ${monthName(month)} ${year}.`}
-          </div>
+          </Notice>
         )}
       </form>
     </GlassModal>
-  );
-}
-
-const selectClass = cn(
-  'w-full rounded-md border border-gold-500/25 bg-n-0 px-3 py-2',
-  'text-sm text-n-1000 font-mono',
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-  'disabled:opacity-50',
-);
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="font-mono text-xs-mono text-n-600">{label}</span>
-      {children}
-    </label>
   );
 }

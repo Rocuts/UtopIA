@@ -1,70 +1,34 @@
 'use client';
 
 /**
- * JournalEntryForm — editable double-entry journal form.
+ * JournalEntryForm — captura de un asiento de doble partida.
  *
- * Visual contract:
- *   - Header: date input + description.
- *   - Body: editable rows for `account / third-party / cost-center /
- *     description / debit / credit`.
- *   - Footer: live totals, balance badge (green = balanced, red = out),
- *     and the two action buttons (Save draft, Post).
+ * Rejilla pensada para teclado: Enter pasa a la casilla siguiente (salta
+ * tercero y centro de costo si la cuenta no los pide) y al final del renglón
+ * abre otro; ↑ y ↓ cambian de renglón. Los totales y la diferencia quedan
+ * siempre a la vista en la barra inferior.
  *
- * Behavioral contract:
- *   - All monetary state is held as user-format strings ("1.234.567,89").
- *     The COP helpers in `@/lib/format/cop` parse them to JS-numeric
- *     strings ("1234567.89") before POST.
- *   - Live totals are computed in centavos via `sumCOPStrings()` so
- *     long entries don't accumulate float error.
- *   - "Post" is disabled unless the entry is balanced AND every line has
- *     either a debit OR a credit (never both, never neither).
+ * Contrato:
+ *   - Los montos viven como texto del usuario («1.234.567,89») y se convierten
+ *     con los helpers de `@/lib/format/cop` al enviar.
+ *   - Totales en centavos con `sumCOPStrings()`.
+ *   - Contabilizar exige asiento cuadrado y débito O crédito en cada renglón.
  *
- * API surface (assumed; see CLAUDE.md / agent-1.E spec):
- *   POST /api/accounting/journal     { workspaceId?, periodId, entryDate,
- *                                       description, lines, status }
- *   GET  /api/accounting/accounts?tree=1
- *   GET  /api/accounting/accounts?postable=1&search=…  (via AccountAutocomplete)
- *
- * This component is intentionally `workspaceId`-agnostic on the wire —
- * the route handler resolves the workspace from the cookie set by
- * `getOrCreateWorkspace()`.
+ * POST /api/accounting/journal { periodId, entryDate, description, status,
+ * lines, sourceType }. El workspace lo resuelve el servidor.
  */
 
-import {
-  useCallback,
-  useId,
-  useMemo,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  AlertCircle,
-  Check,
-  Loader2,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { TrashIcon } from '@/components/ui/icons';
 import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
-import {
-  formatCOP,
-  sumCOPStrings,
-} from '@/lib/format/cop';
+import { formatPesos, sumCOPStrings } from '@/lib/format/cop';
 import { amountForTotals, findAmountIssues, parseLineAmount } from './journal-amounts';
-import {
-  AccountAutocomplete,
-  type AccountSuggestion,
-} from './AccountAutocomplete';
-
-// ─── Types ───────────────────────────────────────────────────────────────────
-
-export interface PeriodOption {
-  id: string;
-  year: number;
-  month: number;
-  status: 'open' | 'closed' | 'locked';
-  label?: string;
-}
+import { AccountAutocomplete, gridCellClass, type AccountSuggestion } from './AccountAutocomplete';
+import type { AccountingPeriod } from './periods';
+import { controlClass, Field, Notice, PeriodOptions } from './ui';
 
 interface DraftLine {
   id: string;
@@ -72,22 +36,19 @@ interface DraftLine {
   thirdPartyId: string | null;
   costCenterId: string | null;
   description: string;
-  /** User-format string ("1.234.567,89"). Empty = 0. */
+  /** Texto del usuario («1.234.567,89»). Vacío = 0. */
   debit: string;
-  /** User-format string. Empty = 0. */
+  /** Texto del usuario. Vacío = 0. */
   credit: string;
 }
 
 export interface JournalEntryFormProps {
-  /** Periods available for this workspace. The active period is the
-   * default selection. */
-  periods: PeriodOption[];
-  /** Default period id (typically the open period for the current month). */
+  periods: AccountingPeriod[];
+  /** Periodo elegido al abrir (el abierto). */
   defaultPeriodId: string | null;
-  /** Optional: pre-warm the period selector when the parent already
-   * resolved it server-side. */
-  defaultEntryDate?: string;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function nowIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -108,29 +69,23 @@ function newLine(): DraftLine {
   };
 }
 
-function periodLabel(p: PeriodOption): string {
-  if (p.label) return p.label;
-  const month = String(p.month).padStart(2, '0');
-  return `${p.year}-${month}`;
-}
-
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function JournalEntryForm({
   periods,
   defaultPeriodId,
-  defaultEntryDate,
 }: JournalEntryFormProps) {
   const { t, language } = useLanguage();
   const router = useRouter();
   const formId = useId();
   const ac = t.accounting;
+  const es = language === 'es';
 
   // ─── Header state ─────────────────────────────────────────────────────────
   const [periodId, setPeriodId] = useState<string>(
     defaultPeriodId ?? periods.find((p) => p.status === 'open')?.id ?? '',
   );
-  const [entryDate, setEntryDate] = useState<string>(defaultEntryDate ?? nowIso());
+  const [entryDate, setEntryDate] = useState<string>(nowIso());
   const [description, setDescription] = useState<string>('');
 
   // ─── Lines state ──────────────────────────────────────────────────────────
@@ -139,6 +94,16 @@ export function JournalEntryForm({
   // ─── Form-level state ─────────────────────────────────────────────────────
   const [submitting, setSubmitting] = useState<null | 'draft' | 'posted'>(null);
   const [error, setError] = useState<string | null>(null);
+  const gridRef = useRef<HTMLTableSectionElement>(null);
+  const focusLastLineRef = useRef(false);
+
+  // La API recibe el identificador interno del tercero y del centro de costo.
+  const hasFreeTextIds = lines.some((l) =>
+    [l.thirdPartyId, l.costCenterId].some((v) => v !== null && !UUID.test(v.trim())),
+  );
+  const idsNote = es
+    ? 'El tercero y el centro de costo se indican con su identificador interno, no con el NIT ni el código. Déjelos vacíos si no los tiene.'
+    : 'Third party and cost center take their internal identifier, not the tax ID or code. Leave them empty if you do not have it.';
 
   // ─── Montos: parseCOPStrict (auditoría reportes-export-06) ────────────────
   // Una entrada no interpretable NO se convierte en "0": se muestra el error y
@@ -213,6 +178,7 @@ export function JournalEntryForm({
   );
 
   const addLine = useCallback(() => {
+    focusLastLineRef.current = true;
     setLines((prev) => [...prev, newLine()]);
   }, []);
 
@@ -300,15 +266,13 @@ export function JournalEntryForm({
           let msg = ac.errorGeneric;
           try {
             const j = (await res.json()) as { error?: string; message?: string };
-            msg = j.error ?? j.message ?? msg;
+            msg = j.message ?? (hasFreeTextIds ? idsNote : j.error) ?? msg;
           } catch {
             /* ignore */
           }
           throw new Error(msg);
         }
 
-        // Success — bounce back to /workspace/contabilidad so the
-        // "Recent entries" section reloads via SSR.
         router.push('/workspace/contabilidad');
         router.refresh();
       } catch (err) {
@@ -318,443 +282,283 @@ export function JournalEntryForm({
         setSubmitting(null);
       }
     },
-    [validation, description, lines, periodId, entryDate, ac, router, amountIssueMessage],
+    [validation, description, lines, periodId, entryDate, ac, router, amountIssueMessage, hasFreeTextIds, idsNote],
   );
 
+  // ─── Teclado ──────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!focusLastLineRef.current) return;
+    focusLastLineRef.current = false;
+    gridRef.current?.querySelector<HTMLInputElement>('tr:last-child [data-celda]')?.focus();
+  }, [lines.length]);
+
+  /** Lleva el foco a la siguiente casilla que haya que llenar; al final, abre renglón. */
+  const advance = useCallback(
+    (from: HTMLElement) => {
+      const row = from.closest('tr');
+      if (!row) return;
+      const inRow = [...row.querySelectorAll<HTMLElement>('[data-celda]')];
+      const rest = inRow.slice(inRow.indexOf(from) + 1).filter((c) => c.dataset.celda !== 'opcional');
+      // Con débito escrito no hay crédito que capturar en el mismo renglón.
+      const debitDone =
+        from.dataset.columna === 'debit' && (from as HTMLInputElement).value.trim() !== '';
+      const next = debitDone
+        ? row.nextElementSibling?.querySelector<HTMLElement>('[data-celda]')
+        : (rest[0] ?? row.nextElementSibling?.querySelector<HTMLElement>('[data-celda]'));
+      if (next) next.focus();
+      else addLine();
+    },
+    [addLine],
+  );
+
+  function handleGridKeyDown(e: React.KeyboardEvent<HTMLTableSectionElement>) {
+    const target = e.target as HTMLElement;
+    if (e.defaultPrevented || target.dataset.celda === undefined) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      advance(target);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const row = target.closest('tr');
+      const sibling = e.key === 'ArrowDown' ? row?.nextElementSibling : row?.previousElementSibling;
+      const cell = sibling?.querySelector<HTMLElement>(`[data-columna="${target.dataset.columna}"]`);
+      if (cell) {
+        e.preventDefault();
+        cell.focus();
+      }
+    }
+  }
+
   // ─── Render ───────────────────────────────────────────────────────────────
+  const hasAmounts = Number(totals.debit) > 0 || Number(totals.credit) > 0;
+  const diffAbs = totals.diff.replace(/^-/, '');
+  const balanceText = !hasAmounts
+    ? es ? 'Sin valores todavía' : 'No amounts yet'
+    : totals.isBalanced
+      ? ac.balanced
+      : totals.diff.startsWith('-')
+        ? es
+          ? `Descuadre: faltan ${formatPesos(diffAbs)} en débitos`
+          : `Out of balance: ${formatPesos(diffAbs)} missing in debits`
+        : es
+          ? `Descuadre: faltan ${formatPesos(diffAbs)} en créditos`
+          : `Out of balance: ${formatPesos(diffAbs)} missing in credits`;
+
   return (
     <form
-      id={formId}
       onSubmit={(e) => e.preventDefault()}
+      aria-label={ac.newEntry}
       className="flex flex-col gap-6"
-      aria-labelledby={`${formId}-title`}
     >
-      {/* Header */}
-      <section
-        aria-label={ac.entry}
-        className={cn(
-          'rounded-xl border border-gold-500/20 bg-n-0',
-          'p-5 grid grid-cols-1 md:grid-cols-3 gap-4',
-        )}
-      >
-        <div>
-          <label
-            htmlFor={`${formId}-period`}
-            className="block text-xs-mono text-n-700 font-medium mb-1"
-          >
-            {ac.period}
-          </label>
+      <div className="grid gap-3 sm:grid-cols-[14rem_11rem_minmax(0,1fr)]">
+        <Field label={ac.period} htmlFor={`${formId}-period`}>
           <select
             id={`${formId}-period`}
+            className={controlClass}
             value={periodId}
             onChange={(e) => setPeriodId(e.target.value)}
-            className={cn(
-              'w-full h-9 px-3 rounded-md border bg-n-0',
-              'border-gold-500/25 focus:border-gold-500/60 outline-none',
-              'text-sm text-n-1000',
-              'focus-visible:ring-2 focus-visible:ring-gold-500',
-            )}
           >
-            <option value="" disabled>
-              {ac.selectPeriod}
-            </option>
-            {periods.map((p) => (
-              <option key={p.id} value={p.id}>
-                {periodLabel(p)} {p.status !== 'open' ? `(${p.status})` : ''}
-              </option>
-            ))}
+            <option value="" disabled>{ac.selectPeriod}</option>
+            <PeriodOptions periods={periods} />
           </select>
-        </div>
-
-        <div>
-          <label
-            htmlFor={`${formId}-date`}
-            className="block text-xs-mono text-n-700 font-medium mb-1"
-          >
-            {ac.date}
-          </label>
+        </Field>
+        <Field label={ac.date} htmlFor={`${formId}-date`}>
           <input
             id={`${formId}-date`}
             type="date"
+            className={controlClass}
             value={entryDate}
             onChange={(e) => setEntryDate(e.target.value)}
-            className={cn(
-              'w-full h-9 px-3 rounded-md border bg-n-0',
-              'border-gold-500/25 focus:border-gold-500/60 outline-none',
-              'text-sm text-n-1000 tabular-nums',
-              'focus-visible:ring-2 focus-visible:ring-gold-500',
-            )}
           />
-        </div>
-
-        <div>
-          <label
-            htmlFor={`${formId}-desc`}
-            className="block text-xs-mono text-n-700 font-medium mb-1"
-          >
-            {ac.description}
-          </label>
+        </Field>
+        <Field label={ac.description} htmlFor={`${formId}-desc`}>
           <input
             id={`${formId}-desc`}
             type="text"
+            className={controlClass}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={
-              language === 'es'
-                ? 'Ej. Causación nómina abril 2026'
-                : 'e.g. April 2026 payroll accrual'
-            }
-            className={cn(
-              'w-full h-9 px-3 rounded-md border bg-n-0',
-              'border-gold-500/25 focus:border-gold-500/60 outline-none',
-              'text-sm text-n-1000 placeholder:text-n-500',
-              'focus-visible:ring-2 focus-visible:ring-gold-500',
-            )}
+            placeholder={es ? 'Causación de la nómina de abril' : 'April payroll accrual'}
           />
-        </div>
-      </section>
+        </Field>
+      </div>
 
-      {/* Lines */}
-      <section
-        aria-label={language === 'es' ? 'Líneas del asiento' : 'Entry lines'}
-        className={cn(
-          'rounded-xl border border-gold-500/20 bg-n-0 overflow-hidden',
-        )}
-      >
-        <div className="overflow-x-auto styled-scrollbar">
-          <table className="min-w-full text-sm">
-            <thead className="bg-n-50 border-b border-gold-500/15">
+      <section aria-label={es ? 'Líneas del asiento' : 'Entry lines'}>
+        <div className="relative overflow-x-auto">
+          <table className="tabla min-w-[62rem] [&_tbody_td]:border-r [&_tbody_td]:border-r-n-200 [&_tbody_td]:p-0! [&_thead_th]:px-2! [&_tbody_td:first-child]:border-l [&_tbody_td:first-child]:border-l-n-200">
+            <thead>
               <tr>
-                <th
-                  scope="col"
-                  className="px-3 py-2 text-left text-xs-mono font-medium text-n-600 w-[28%]"
-                >
-                  {ac.account}
-                </th>
-                <th
-                  scope="col"
-                  className="px-3 py-2 text-left text-xs-mono font-medium text-n-600 w-[12%]"
-                >
-                  {ac.thirdParty}
-                </th>
-                <th
-                  scope="col"
-                  className="px-3 py-2 text-left text-xs-mono font-medium text-n-600 w-[12%]"
-                >
-                  {ac.costCenter}
-                </th>
-                <th
-                  scope="col"
-                  className="px-3 py-2 text-left text-xs-mono font-medium text-n-600 w-[18%]"
-                >
-                  {ac.description}
-                </th>
-                <th
-                  scope="col"
-                  className="px-3 py-2 text-right text-xs-mono font-medium text-n-600 w-[12%]"
-                >
-                  {ac.debit}
-                </th>
-                <th
-                  scope="col"
-                  className="px-3 py-2 text-right text-xs-mono font-medium text-n-600 w-[12%]"
-                >
-                  {ac.credit}
-                </th>
-                <th scope="col" className="w-[6%]" aria-hidden="true" />
+                <th scope="col" className="w-10"><span className="sr-only">{es ? 'Línea' : 'Line'}</span></th>
+                <th scope="col">{ac.account}</th>
+                <th scope="col" className="w-56">{es ? 'Detalle' : 'Detail'}</th>
+                <th scope="col" className="w-36">{ac.thirdParty}</th>
+                <th scope="col" className="w-36">{ac.costCenter}</th>
+                <th scope="col" className="cifra w-36">{ac.debit}</th>
+                <th scope="col" className="cifra w-36">{ac.credit}</th>
+                <th scope="col" className="w-10"><span className="sr-only">{ac.removeLine}</span></th>
               </tr>
             </thead>
-            <tbody>
-              {lines.map((ln, idx) => (
-                <tr
-                  key={ln.id}
-                  className={cn(
-                    'border-b last:border-b-0 border-gold-500/10',
-                    'even:bg-n-50 hover:bg-gold-500/8 transition-colors',
-                  )}
-                >
-                  <td className="px-2 py-1.5 align-top">
-                    <AccountAutocomplete
-                      size="sm"
-                      value={ln.account}
-                      onSelect={(acc) => updateLine(ln.id, { account: acc })}
-                      placeholder={ac.accountSearch}
-                      emptyText={
-                        language === 'es' ? 'Sin coincidencias' : 'No matches'
-                      }
-                    />
-                    {ln.account?.requiresThirdParty && !ln.thirdPartyId && (
-                      <p className="mt-1 text-2xs text-warning flex items-center gap-1">
-                        <AlertCircle aria-hidden="true" className="h-3 w-3" />
-                        {ac.requiresThirdParty}
-                      </p>
-                    )}
-                    {ln.account?.requiresCostCenter && !ln.costCenterId && (
-                      <p className="mt-1 text-2xs text-warning flex items-center gap-1">
-                        <AlertCircle aria-hidden="true" className="h-3 w-3" />
-                        {ac.requiresCostCenter}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-2 py-1.5 align-top">
-                    <input
-                      type="text"
-                      value={ln.thirdPartyId ?? ''}
-                      onChange={(e) =>
-                        updateLine(ln.id, { thirdPartyId: e.target.value || null })
-                      }
-                      placeholder="—"
-                      aria-label={`${ac.thirdParty} línea ${idx + 1}`}
-                      className={cn(
-                        'w-full h-8 px-2 rounded border bg-n-0 text-xs',
-                        'border-gold-500/15 focus:border-gold-500/45 outline-none',
-                        'text-n-1000 placeholder:text-n-500',
-                        'focus-visible:ring-2 focus-visible:ring-gold-500',
-                      )}
-                    />
-                  </td>
-                  <td className="px-2 py-1.5 align-top">
-                    <input
-                      type="text"
-                      value={ln.costCenterId ?? ''}
-                      onChange={(e) =>
-                        updateLine(ln.id, { costCenterId: e.target.value || null })
-                      }
-                      placeholder="—"
-                      aria-label={`${ac.costCenter} línea ${idx + 1}`}
-                      className={cn(
-                        'w-full h-8 px-2 rounded border bg-n-0 text-xs',
-                        'border-gold-500/15 focus:border-gold-500/45 outline-none',
-                        'text-n-1000 placeholder:text-n-500',
-                        'focus-visible:ring-2 focus-visible:ring-gold-500',
-                      )}
-                    />
-                  </td>
-                  <td className="px-2 py-1.5 align-top">
-                    <input
-                      type="text"
-                      value={ln.description}
-                      onChange={(e) => updateLine(ln.id, { description: e.target.value })}
-                      placeholder="—"
-                      aria-label={`${ac.description} línea ${idx + 1}`}
-                      className={cn(
-                        'w-full h-8 px-2 rounded border bg-n-0 text-xs',
-                        'border-gold-500/15 focus:border-gold-500/45 outline-none',
-                        'text-n-1000 placeholder:text-n-500',
-                        'focus-visible:ring-2 focus-visible:ring-gold-500',
-                      )}
-                    />
-                  </td>
-                  <td className="px-2 py-1.5 align-top text-right">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={ln.debit}
-                      onChange={(e) => handleDebitChange(ln.id, e.target.value)}
-                      placeholder="0,00"
-                      aria-label={`${ac.debit} línea ${idx + 1}`}
-                      aria-invalid={parseLineAmount(ln.debit) === null}
-                      className={cn(
-                        'w-full h-8 px-2 rounded border bg-n-0 text-xs text-right',
-                        parseLineAmount(ln.debit) === null
-                          ? 'border-danger/60 focus:border-danger outline-none'
-                          : 'border-gold-500/15 focus:border-gold-500/45 outline-none',
-                        'text-n-1000 placeholder:text-n-500 tabular-nums',
-                        'focus-visible:ring-2 focus-visible:ring-gold-500',
-                      )}
-                    />
-                  </td>
-                  <td className="px-2 py-1.5 align-top text-right">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={ln.credit}
-                      onChange={(e) => handleCreditChange(ln.id, e.target.value)}
-                      placeholder="0,00"
-                      aria-label={`${ac.credit} línea ${idx + 1}`}
-                      aria-invalid={parseLineAmount(ln.credit) === null}
-                      className={cn(
-                        'w-full h-8 px-2 rounded border bg-n-0 text-xs text-right',
-                        parseLineAmount(ln.credit) === null
-                          ? 'border-danger/60 focus:border-danger outline-none'
-                          : 'border-gold-500/15 focus:border-gold-500/45 outline-none',
-                        'text-n-1000 placeholder:text-n-500 tabular-nums',
-                        'focus-visible:ring-2 focus-visible:ring-gold-500',
-                      )}
-                    />
-                  </td>
-                  <td className="px-1 py-1.5 align-top text-center">
-                    <button
-                      type="button"
-                      onClick={() => removeLine(ln.id)}
-                      disabled={lines.length <= 2}
-                      aria-label={ac.removeLine}
-                      className={cn(
-                        'p-1.5 rounded text-n-600 hover:text-danger hover:bg-danger/8',
-                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-danger',
-                        'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent',
-                        'disabled:hover:text-n-500',
-                      )}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+            <tbody ref={gridRef} onKeyDown={handleGridKeyDown}>
+              {lines.map((ln, idx) => {
+                const cell = (name: string) => `${name}, ${es ? 'línea' : 'line'} ${idx + 1}`;
+                const debitBad = parseLineAmount(ln.debit) === null;
+                const creditBad = parseLineAmount(ln.credit) === null;
+                return (
+                  <tr key={ln.id}>
+                    <td className="text-center! leading-10 text-n-700">{idx + 1}</td>
+                    <td>
+                      <AccountAutocomplete
+                        variant="grid"
+                        value={ln.account}
+                        onSelect={(acc) => updateLine(ln.id, { account: acc })}
+                        onPicked={() => {
+                          const active = document.activeElement;
+                          if (active instanceof HTMLElement) advance(active);
+                        }}
+                        ariaLabel={cell(ac.account)}
+                        placeholder={es ? 'Código o nombre' : 'Code or name'}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        data-celda=""
+                        data-columna="description"
+                        value={ln.description}
+                        onChange={(e) => updateLine(ln.id, { description: e.target.value })}
+                        aria-label={cell(es ? 'Detalle' : 'Detail')}
+                        className={gridCellClass}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        data-celda={ln.account?.requiresThirdParty ? '' : 'opcional'}
+                        data-columna="thirdParty"
+                        value={ln.thirdPartyId ?? ''}
+                        onChange={(e) => updateLine(ln.id, { thirdPartyId: e.target.value || null })}
+                        placeholder={ln.account?.requiresThirdParty ? (es ? 'Requerido' : 'Required') : ''}
+                        aria-label={cell(ac.thirdParty)}
+                        className={cn(gridCellClass, ln.account?.requiresThirdParty && !ln.thirdPartyId && 'bg-notice')}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        data-celda={ln.account?.requiresCostCenter ? '' : 'opcional'}
+                        data-columna="costCenter"
+                        value={ln.costCenterId ?? ''}
+                        onChange={(e) => updateLine(ln.id, { costCenterId: e.target.value || null })}
+                        placeholder={ln.account?.requiresCostCenter ? (es ? 'Requerido' : 'Required') : ''}
+                        aria-label={cell(ac.costCenter)}
+                        className={cn(gridCellClass, ln.account?.requiresCostCenter && !ln.costCenterId && 'bg-notice')}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        data-celda=""
+                        data-columna="debit"
+                        value={ln.debit}
+                        onChange={(e) => handleDebitChange(ln.id, e.target.value)}
+                        aria-label={cell(ac.debit)}
+                        aria-invalid={debitBad}
+                        className={cn(gridCellClass, 'text-right')}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        data-celda=""
+                        data-columna="credit"
+                        value={ln.credit}
+                        onChange={(e) => handleCreditChange(ln.id, e.target.value)}
+                        aria-label={cell(ac.credit)}
+                        aria-invalid={creditBad}
+                        className={cn(gridCellClass, 'text-right')}
+                      />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => removeLine(ln.id)}
+                        disabled={lines.length <= 2}
+                        aria-label={`${ac.removeLine} ${idx + 1}`}
+                        className="flex h-10 w-full items-center justify-center text-n-700 hover:text-danger focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <TrashIcon className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
-            <tfoot className="bg-n-50 border-t-2 border-gold-500/30">
-              <tr>
-                <td colSpan={4} className="px-3 py-2 text-left">
-                  <button
-                    type="button"
-                    onClick={addLine}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 px-2 py-1 rounded',
-                      'text-xs font-medium text-gold-700 hover:bg-gold-500/8',
-                      'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-                    )}
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    {ac.addLine}
-                  </button>
-                </td>
-                <td
-                  className={cn(
-                    'px-3 py-2 text-right text-sm font-mono font-semibold tabular-nums',
-                    'text-n-1000',
-                  )}
-                  aria-label={ac.totals + ' ' + ac.debit}
-                >
-                  <span className="block text-2xs text-n-600 font-medium">
-                    {ac.totals}
-                  </span>
-                  {formatCOP(totals.debit)}
-                </td>
-                <td
-                  className={cn(
-                    'px-3 py-2 text-right text-sm font-mono font-semibold tabular-nums',
-                    'text-n-1000',
-                  )}
-                  aria-label={ac.totals + ' ' + ac.credit}
-                >
-                  <span className="block text-2xs text-n-600 font-medium">
-                    {ac.totals}
-                  </span>
-                  {formatCOP(totals.credit)}
-                </td>
-                <td />
-              </tr>
-            </tfoot>
           </table>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button variant="secondary" onClick={addLine} type="button">
+            {ac.addLine}
+          </Button>
+          <p className="text-xs text-n-700">
+            {es
+              ? 'Enter pasa a la casilla que sigue por llenar y, al final del renglón, abre otro. Las flechas ↑ y ↓ cambian de renglón.'
+              : 'Enter moves to the next cell to fill in and opens a new line at the end of the row. The ↑ and ↓ arrows change rows.'}
+          </p>
+        </div>
       </section>
 
-      {/* Status badge + actions */}
-      <section
-        aria-label={language === 'es' ? 'Estado del balance' : 'Balance status'}
-        className="flex flex-col md:flex-row md:items-center md:justify-between gap-3"
-      >
-        <div role="status" aria-live="polite">
-          {totals.isBalanced && Number(totals.debit) > 0 ? (
-            <span
-              className={cn(
-                'inline-flex items-center gap-2 px-3 py-1.5 rounded-md',
-                'bg-success/10 border border-success/30',
-                'text-success font-semibold text-sm',
-              )}
-            >
-              <Check className="h-4 w-4" aria-hidden="true" />
-              {ac.balanced}
-            </span>
-          ) : Number(totals.debit) > 0 || Number(totals.credit) > 0 ? (
-            <span
-              className={cn(
-                'inline-flex items-center gap-2 px-3 py-1.5 rounded-md',
-                'bg-danger/10 border border-danger/30',
-                'text-danger font-semibold text-sm',
-              )}
-            >
-              <AlertCircle className="h-4 w-4" aria-hidden="true" />
-              {ac.unbalanced}: {formatCOP(totals.diff)}
-            </span>
-          ) : (
-            <span className="text-xs-mono text-n-600 font-medium">
-              {language === 'es'
-                ? 'Ingrese al menos dos líneas'
-                : 'Enter at least two lines'}
-            </span>
-          )}
-        </div>
+      {hasFreeTextIds && !error && <Notice>{idsNote}</Notice>}
+      {amountIssueMessage && amountIssueMessage !== error && (
+        <div role="alert"><Notice>{amountIssueMessage}</Notice></div>
+      )}
+      {error && <Notice alert>{error}</Notice>}
 
-        <div className="flex items-center gap-2">
-          <button
+      <section
+        aria-label={es ? 'Totales del asiento' : 'Entry totals'}
+        className="sticky bottom-0 z-20 -mx-5 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-n-900 bg-n-0 px-5 py-3 md:mx-0 md:px-0"
+      >
+        <dl className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
+          <div>
+            <dt className="text-xs text-n-700">{es ? 'Total débitos' : 'Total debits'}</dt>
+            <dd className="text-lg font-semibold tabular-nums text-n-1000">{formatPesos(totals.debit)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-n-700">{es ? 'Total créditos' : 'Total credits'}</dt>
+            <dd className="text-lg font-semibold tabular-nums text-n-1000">{formatPesos(totals.credit)}</dd>
+          </div>
+        </dl>
+        <p
+          role="status"
+          className={cn(
+            'text-sm font-semibold tabular-nums',
+            !hasAmounts ? 'text-n-700' : totals.isBalanced ? 'text-success' : 'text-danger',
+          )}
+        >
+          {balanceText}
+        </p>
+        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+          <Button
             type="button"
+            variant="secondary"
             onClick={() => submit('draft')}
+            loading={submitting === 'draft'}
             disabled={submitting !== null || amountIssues.length > 0}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-4 py-2 rounded-md',
-              'border border-gold-500/30 text-n-1000 bg-n-0',
-              'hover:bg-gold-500/8 transition-colors',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-              'disabled:opacity-50 disabled:cursor-not-allowed',
-              'text-sm font-medium',
-            )}
           >
-            {submitting === 'draft' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : null}
             {ac.saveDraft}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => submit('posted')}
+            loading={submitting === 'posted'}
             disabled={submitting !== null || !validation.ok || amountIssues.length > 0}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-4 py-2 rounded-md',
-              'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-              'focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
-              'disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-gold-500/30',
-              'text-sm font-semibold',
-            )}
           >
-            {submitting === 'posted' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
             {ac.post}
-          </button>
+          </Button>
         </div>
       </section>
-
-      {amountIssueMessage && amountIssueMessage !== error && (
-        <div
-          role="alert"
-          className={cn(
-            'rounded-md border border-danger/30 bg-danger/8 px-3 py-2',
-            'text-sm text-danger flex items-center gap-2',
-          )}
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{amountIssueMessage}</span>
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className={cn(
-            'rounded-md border border-danger/30 bg-danger/8 px-3 py-2',
-            'text-sm text-danger flex items-center gap-2',
-          )}
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
     </form>
   );
 }
-
-export default JournalEntryForm;

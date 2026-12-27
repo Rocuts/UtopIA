@@ -142,6 +142,8 @@ export const listEntriesQuerySchema = z.object({
 });
 
 export const createEntryBodySchema = z.object({
+  // Lo genera el equipo: reenviar la misma anotación no la duplica.
+  id: z.string().uuid().optional(),
   bookId: z.string().uuid(),
   entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   description: z.string().min(1).max(500),

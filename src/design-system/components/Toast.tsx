@@ -1,8 +1,16 @@
 'use client';
 
-import { useState, useEffect, useCallback, createContext, useContext } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { CheckCircle, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+import {
+  CheckCircleIcon,
+  InfoIcon,
+  WarningCircleIcon,
+  WarningIcon,
+  XIcon,
+  type Icon,
+} from '@/components/ui/icons';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
 
 type ToastVariant = 'success' | 'error' | 'warning' | 'info';
@@ -26,74 +34,62 @@ export function useToast() {
   return ctx;
 }
 
-const ICONS: Record<ToastVariant, React.ComponentType<{ className?: string }>> = {
-  success: CheckCircle,
-  error: AlertCircle,
-  warning: AlertTriangle,
-  info: Info,
-};
-
-const STYLES: Record<ToastVariant, string> = {
-  success: 'bg-[#F0FDF4] border-[#BBF7D0] text-[#16A34A]',
-  error: 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]',
-  warning: 'bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]',
-  info: 'bg-[#EFF6FF] border-[#BFDBFE] text-[#2563EB]',
+const VARIANT: Record<ToastVariant, { icon: Icon; ink: string }> = {
+  success: { icon: CheckCircleIcon, ink: 'text-success' },
+  error: { icon: WarningCircleIcon, ink: 'text-danger' },
+  warning: { icon: WarningIcon, ink: 'text-warning' },
+  info: { icon: InfoIcon, ink: 'text-n-700' },
 };
 
 function ToastNotification({ item, onDismiss }: { item: ToastItem; onDismiss: (id: string) => void }) {
-  const Icon = ICONS[item.variant];
+  const { language } = useLanguage();
+  const { icon: StateIcon, ink } = VARIANT[item.variant];
 
   useEffect(() => {
-    const duration = item.duration ?? 4000;
-    const timer = setTimeout(() => onDismiss(item.id), duration);
+    const timer = setTimeout(() => onDismiss(item.id), item.duration ?? 4000);
     return () => clearTimeout(timer);
   }, [item, onDismiss]);
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, x: 50, scale: 0.95 }}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 50, scale: 0.95 }}
-      transition={{ duration: 0.2 }}
-      className={cn('flex items-center gap-2 px-4 py-3 rounded-lg border shadow-md min-w-[280px] max-w-[400px]', STYLES[item.variant])}
-    >
-      <Icon className="w-4 h-4 shrink-0" />
-      <span className="text-sm flex-1">{item.message}</span>
+    <div className="pointer-events-auto flex w-full items-start gap-3 rounded-md border border-n-900 bg-n-0 py-2 pl-4 pr-2 shadow-md sm:w-96">
+      <StateIcon size={18} weight="fill" className={cn('mt-[7px] shrink-0', ink)} aria-hidden="true" />
+      <p className="min-w-0 flex-1 break-words py-1.5 text-sm text-n-1000">{item.message}</p>
       <button
+        type="button"
         onClick={() => onDismiss(item.id)}
-        className="p-1.5 opacity-60 hover:opacity-100 transition-opacity shrink-0"
-        aria-label="Cerrar"
+        aria-label={language === 'es' ? 'Cerrar aviso' : 'Close notice'}
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-n-700 transition-colors hover:bg-n-100 hover:text-n-1000 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 max-md:h-10 max-md:w-10"
       >
-        <X className="w-3.5 h-3.5" />
+        <XIcon size={16} aria-hidden="true" />
       </button>
-    </motion.div>
+    </div>
   );
 }
 
-export function ToastProvider({ children }: { children: React.ReactNode }) {
+export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const dismiss = useCallback((id: string) => {
-    setToasts(prev => prev.filter(t => t.id !== id));
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const toast = useCallback((variant: ToastVariant, message: string, duration?: number) => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts(prev => [...prev, { id, variant, message, duration }]);
+    setToasts((prev) => [...prev, { id: crypto.randomUUID(), variant, message, duration }]);
   }, []);
 
+  const value = useMemo(() => ({ toast }), [toast]);
+
   return (
-    <ToastContext.Provider value={{ toast }}>
+    <ToastContext.Provider value={value}>
       {children}
-      <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-[200] flex flex-col gap-2 items-end pointer-events-none">
-        <AnimatePresence>
-          {toasts.map(t => (
-            <div key={t.id} className="pointer-events-auto">
-              <ToastNotification item={t} onDismiss={dismiss} />
-            </div>
-          ))}
-        </AnimatePresence>
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-[200] flex flex-col items-end gap-2 sm:left-auto"
+      >
+        {toasts.map((t) => (
+          <ToastNotification key={t.id} item={t} onDismiss={dismiss} />
+        ))}
       </div>
     </ToastContext.Provider>
   );

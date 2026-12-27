@@ -1,34 +1,18 @@
 'use client';
 
-// ---------------------------------------------------------------------------
-// ReportFollowUpChat — chat de seguimiento adjunto al reporte financiero.
-// ---------------------------------------------------------------------------
-// Se monta dentro de `ReportViewer` (en `PipelineWorkspace.tsx`) cuando el
-// pipeline ha completado. Consume `/api/chat` via SSE con
-// `useCase: 'financial-report'` para que el orquestrador suba el limite
-// del `documentContext` al contexto completo del reporte + data cruda.
+// Preguntas sobre el informe terminado. Consulta `/api/chat` (SSE) con
+// `useCase: 'financial-report'`, que amplía el contexto al informe completo y al
+// balance original.
 //
-// Contrato:
-// - Props: { report, rawData, company, language, onPatchReport? }
-// - UI: panel colapsable (48px colapsado / 40vh expandido) con transcript,
-//   composer y chips sugeridos.
-// - a11y: `aria-expanded` en el toggle, `aria-live="polite"` en el transcript,
-//   `aria-label` en textarea y boton.
-// - Patch-apply: si la respuesta contiene el sentinel
-//     <<<PATCH_REPORT>>>\n<markdown>\n<<<END_PATCH>>>
-//   se parsea y se ofrece "Aplicar al reporte" via `onPatchReport(newMd)`.
-// ---------------------------------------------------------------------------
+// Si la respuesta trae `<<<PATCH_REPORT>>>…<<<END_PATCH>>>`, se ofrece aplicar
+// esa versión al informe con `onPatchReport`.
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { ChevronDown, ChevronUp, Send, MessageSquare, CheckCircle, AlertTriangle, Sparkles } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import rehypeSanitize from 'rehype-sanitize';
-import { MARKDOWN_SANITIZE_SCHEMA } from '@/lib/security/markdown-sanitize-schema';
-import { cn } from '@/lib/utils';
+import { CaretDownIcon, CaretUpIcon } from '@/components/ui/icons';
+import { Button } from '@/components/ui/Button';
 import { AvisoIA } from '@/components/privacy/AvisoIA';
 import { consumeSSE } from '@/lib/sse/consume';
+import { Answer, CitedNorms, Composer, Question, Turn, Working } from './chat/Conversation';
 import { DOCUMENT_MAX_CHARS } from '@/lib/validation/schemas';
 import type { FinancialReport, CompanyInfo } from '@/lib/agents/financial/types';
 import type { ReportIterationTurn } from './types';
@@ -57,38 +41,36 @@ export interface ReportFollowUpChatProps {
 
 const COPY = {
   es: {
-    toggleCollapsed: 'Preguntar al agente sobre este reporte',
-    toggleExpanded: 'Chat de seguimiento del reporte',
-    inputPlaceholder: 'Pregunta sobre este reporte... (Cmd/Ctrl+Enter para enviar)',
-    sendLabel: 'Enviar pregunta',
-    sending: 'Enviando...',
-    emptyHint: 'Sugerencias rápidas:',
-    applyPatch: 'Aplicar al reporte',
-    patchApplied: 'Aplicado',
-    detectedPatch: 'El agente propuso una actualización del reporte.',
-    genericError: 'No se pudo completar la respuesta. Intenta de nuevo.',
-    streaming: 'Generando respuesta...',
+    title: 'Preguntar sobre este informe',
+    inputPlaceholder: 'Escriba su pregunta sobre el informe',
+    shortcut: 'Ctrl + Enter para enviar.',
+    send: 'Enviar pregunta',
+    examples: 'Preguntas de ejemplo',
+    applyPatch: 'Aplicar al informe',
+    patchApplied: 'El cambio ya está en el informe.',
+    detectedPatch: 'La respuesta propone una versión corregida del informe.',
+    genericError: 'No se pudo completar la respuesta. Intente de nuevo.',
+    streaming: 'Revisando el informe y el balance',
   },
   en: {
-    toggleCollapsed: 'Ask the agent about this report',
-    toggleExpanded: 'Report follow-up chat',
-    inputPlaceholder: 'Ask about this report... (Cmd/Ctrl+Enter to send)',
-    sendLabel: 'Send question',
-    sending: 'Sending...',
-    emptyHint: 'Quick suggestions:',
-    applyPatch: 'Apply to report',
-    patchApplied: 'Applied',
-    detectedPatch: 'The agent proposed an update to the report.',
-    genericError: 'The response could not be completed. Try again.',
-    streaming: 'Generating response...',
+    title: 'Ask about this report',
+    inputPlaceholder: 'Type your question about the report',
+    shortcut: 'Ctrl + Enter to send.',
+    send: 'Send question',
+    examples: 'Example questions',
+    applyPatch: 'Apply to the report',
+    patchApplied: 'The change is already in the report.',
+    detectedPatch: 'The answer proposes a corrected version of the report.',
+    genericError: 'The answer could not be completed. Try again.',
+    streaming: 'Reviewing the report and the trial balance',
   },
 } as const;
 
-const STARTER_CHIPS = {
+const EXAMPLES = {
   es: [
-    'Valida la ecuación Activo = Pasivo + Patrimonio y corrige si descuadra',
-    'Revisa el patrimonio vs balance de prueba y propón corrección',
-    'Verifica cada total contra las cuentas del balance original',
+    'Valide que el activo sea igual al pasivo más el patrimonio y corrija si no cuadra',
+    'Compare el patrimonio con el balance de prueba y proponga la corrección',
+    'Verifique cada total contra las cuentas del balance original',
   ],
   en: [
     'Validate Assets = Liabilities + Equity and fix if off-balance',
@@ -179,7 +161,6 @@ export function ReportFollowUpChat({
   conversationId: conversationIdProp,
 }: ReportFollowUpChatProps) {
   const copy = COPY[language];
-  const chips = STARTER_CHIPS[language];
 
   const [expanded, setExpanded] = useState(false);
   const [turns, setTurns] = useState<ReportIterationTurn[]>(() => initialTurns ?? []);
@@ -390,178 +371,104 @@ export function ReportFollowUpChat({
   );
 
   return (
-    <div className="border-t border-n-200 bg-n-0">
-      {/* Toggle bar */}
+    <section className="border-t border-n-200">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
         aria-controls={panelId}
-        className="w-full flex items-center justify-between px-6 h-12 text-sm font-medium text-n-900 hover:bg-n-50 transition-colors"
+        className="flex min-h-12 w-full items-center justify-between gap-4 text-left text-n-1000 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
       >
-        <span className="flex items-center gap-2">
-          <MessageSquare className="w-4 h-4 text-gold-500" />
-          {expanded ? copy.toggleExpanded : copy.toggleCollapsed}
-          {turns.length > 0 && (
-            <span className="text-xs text-n-600 font-mono">
-              ({turns.length})
-            </span>
-          )}
-        </span>
-        {expanded ? (
-          <ChevronDown className="w-4 h-4 text-n-600" />
-        ) : (
-          <ChevronUp className="w-4 h-4 text-n-600" />
-        )}
+        <span className="font-heading text-lg">{copy.title}</span>
+        {expanded ? <CaretUpIcon size={18} /> : <CaretDownIcon size={18} />}
       </button>
 
-      {/* Panel expandible */}
-      <AnimatePresence initial={false}>
-        {expanded && (
-          <motion.div
-            key="panel"
-            id={panelId}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: '40vh', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="overflow-hidden border-t border-n-200 bg-n-0 flex flex-col"
+      {expanded && (
+        <div id={panelId} className="max-w-[var(--chat-reading-width)] pb-6">
+          <div
+            ref={transcriptRef}
+            data-lenis-prevent
+            aria-live="polite"
+            className="styled-scrollbar max-h-[60vh] overflow-y-auto"
           >
-            {/* Transcript — scrollable. data-lenis-prevent para no pelear con Lenis. */}
-            <div
-              ref={transcriptRef}
-              data-lenis-prevent
-              aria-live="polite"
-              className="flex-1 min-h-0 overflow-y-auto styled-scrollbar px-6 py-4 space-y-3"
-            >
-              {turns.length === 0 ? (
-                <div className="text-xs text-n-600">
-                  <div className="mb-3 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-gold-500" />
-                    <span className="font-semibold">{copy.emptyHint}</span>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {chips.map((chip) => (
+            {turns.length === 0 && (
+              <section>
+                <h3 className="text-sm text-n-700">{copy.examples}</h3>
+                <ul className="mb-4 mt-1 border-t border-n-200">
+                  {EXAMPLES[language].map((example) => (
+                    <li key={example} className="border-b border-n-200">
                       <button
-                        key={chip}
                         type="button"
-                        onClick={() => handleChipClick(chip)}
-                        className="text-left px-3 py-2 rounded border border-n-200 bg-n-50 text-n-600 text-xs hover:border-gold-500 hover:text-n-900 transition-colors"
+                        onClick={() => handleChipClick(example)}
+                        className="min-h-10 w-full py-2 text-left text-sm text-n-800 hover:bg-n-50 hover:text-n-1000 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500"
                       >
-                        {chip}
+                        {example}
                       </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                turns.map((turn) => (
-                  <div
-                    key={turn.id}
-                    className={cn(
-                      'flex',
-                      turn.role === 'user' ? 'justify-end' : 'justify-start',
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        'max-w-[85%] rounded px-3 py-2 text-sm',
-                        turn.role === 'user'
-                          ? 'bg-n-900 text-n-0'
-                          : 'bg-n-50 border border-n-200 text-n-900',
-                      )}
-                    >
-                      {turn.role === 'assistant' ? (
-                        <div className="prose prose-sm max-w-none text-n-900 prose-p:leading-relaxed prose-headings:text-n-900">
-                          {turn.content ? (
-                            <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA]]}>
-                              {turn.content}
-                            </ReactMarkdown>
-                          ) : (
-                            <span className="text-n-600 italic text-xs">{copy.streaming}</span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="whitespace-pre-wrap">{turn.content}</span>
-                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
-                      {turn.streaming && turn.content && (
-                        <span className="inline-block w-2 h-3 ml-0.5 bg-gold-500 animate-pulse align-text-bottom" />
-                      )}
-
-                      {/* Affordance de parche */}
+            {turns.map((turn) => {
+              // El error se muestra una sola vez, en su aviso.
+              if (turn.role === 'assistant' && error && turn.content === error) return null;
+              return (
+                <Turn key={turn.id} from={turn.role} language={language} className="py-4">
+                  {turn.role === 'user' ? (
+                    <Question>{turn.content}</Question>
+                  ) : (
+                    <>
+                      <Answer>{turn.content}</Answer>
+                      {turn.streaming && !turn.content && <Working>{copy.streaming}</Working>}
+                      {!turn.streaming && <CitedNorms text={turn.content} language={language} />}
                       {turn.patch && onPatchReport && !turn.applied && (
-                        <div className="mt-2 pt-2 border-t border-n-200 flex items-center gap-2">
-                          <AlertTriangle className="w-3.5 h-3.5 text-gold-500" />
-                          <span className="text-xs text-n-600">{copy.detectedPatch}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleApplyPatch(turn.id, turn.patch!.newConsolidatedMarkdown)}
-                            className="ml-auto px-2 py-1 rounded bg-gold-500 text-black text-xs-mono font-medium hover:bg-gold-600 transition-colors"
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 bg-notice px-4 py-3 text-sm">
+                          <p>{copy.detectedPatch}</p>
+                          <Button
+                            size="sm"
+                            onClick={() =>
+                              handleApplyPatch(turn.id, turn.patch!.newConsolidatedMarkdown)
+                            }
                           >
                             {copy.applyPatch}
-                          </button>
+                          </Button>
                         </div>
                       )}
-                      {turn.applied && (
-                        <div className="mt-2 pt-2 border-t border-n-200 flex items-center gap-1.5 text-success text-xs-mono">
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          {copy.patchApplied}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-
-              {error && (
-                <div className="flex items-start gap-2 rounded border border-danger bg-danger/10 px-3 py-2 text-xs text-danger">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span className="whitespace-pre-wrap break-words">{error}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Composer */}
-            <div className="border-t border-n-200 bg-n-0 px-6 py-3">
-              <div className="flex items-end gap-2">
-                <textarea
-                  ref={textareaRef}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  rows={2}
-                  placeholder={copy.inputPlaceholder}
-                  aria-label={copy.inputPlaceholder}
-                  className="flex-1 resize-none rounded border border-n-200 bg-n-0 px-3 py-2 text-sm text-n-900 placeholder:text-n-400 focus:border-gold-500 focus:outline-none"
-                  disabled={isStreaming}
-                />
-                <button
-                  type="button"
-                  onClick={handleSend}
-                  disabled={isStreaming || !input.trim()}
-                  aria-label={copy.sendLabel}
-                  className={cn(
-                    'flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium transition-colors shrink-0',
-                    // Deshabilitado ≠ invisible. `text-n-400` sobre `bg-n-100`
-                    // daba 1.94:1 en claro y 2.28:1 en oscuro: el botón "Enviar"
-                    // desaparecía justo mientras el usuario espera la respuesta,
-                    // que es cuando más necesita ver que sigue ahí. n-600 es el
-                    // mínimo de CLAUDE.md para estado disabled → 4.99:1 / 5.99:1.
-                    isStreaming || !input.trim()
-                      ? 'bg-n-100 text-n-600 cursor-not-allowed'
-                      : 'bg-gold-500 text-black hover:bg-gold-600',
+                      {turn.applied && <p className="mt-3 text-sm text-n-700">{copy.patchApplied}</p>}
+                    </>
                   )}
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  {isStreaming ? copy.sending : copy.sendLabel}
-                </button>
-              </div>
-              <AvisoIA idioma={language} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+                </Turn>
+              );
+            })}
+          </div>
+
+          {error && (
+            <p
+              role="alert"
+              className="mb-4 whitespace-pre-wrap break-words bg-notice px-4 py-3 text-sm text-n-1000"
+            >
+              {error}
+            </p>
+          )}
+
+          <Composer
+            textareaRef={textareaRef}
+            rows={2}
+            value={input}
+            onValueChange={setInput}
+            onKeyDown={handleKeyDown}
+            onSubmit={handleSend}
+            busy={isStreaming}
+            sendLabel={copy.send}
+            placeholder={copy.inputPlaceholder}
+            aria-label={copy.inputPlaceholder}
+            tools={<span className="px-2 text-xs text-n-600">{copy.shortcut}</span>}
+          />
+          <AvisoIA idioma={language} />
+        </div>
+      )}
+    </section>
   );
 }
 

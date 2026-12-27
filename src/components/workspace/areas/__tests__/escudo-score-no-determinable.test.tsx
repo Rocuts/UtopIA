@@ -97,12 +97,12 @@ beforeEach(() => {
 });
 
 describe('EscudoArea — Score DIAN no publicable', () => {
-  it('es: «No determinable» con motivo; sin 0/100 ni «Riesgo Bajo»', () => {
+  it('es: «No determinable» con motivo; sin 0/100 ni «Riesgo bajo»', () => {
     withScore(noPublicable);
     const t = text(<EscudoArea />);
     expect(t).toContain('No determinable');
     expect(t).toContain(MOTIVO);
-    expect(t).not.toMatch(/Riesgo Bajo/);
+    expect(t).not.toMatch(/Riesgo Bajo/i);
     expect(t).not.toMatch(/\b0\s*\/100/);
     expect(t).not.toMatch(/Riesgo DIAN\s+BAJO/);
   });
@@ -120,7 +120,8 @@ describe('EscudoArea — Score DIAN no publicable', () => {
     withScore({ score: 68, nivel: 'muy_alto', factores: [] } as FiscalRiskScore);
     const t = text(<EscudoArea />);
     expect(t).toMatch(/68\s*\/100/);
-    expect(t).toContain('Riesgo Alto');
+    // El nivel es el del cálculo (`muy_alto`), no uno rebajado a «alto».
+    expect(t).toContain('Riesgo muy alto');
     expect(t).not.toContain('No determinable');
   });
 });

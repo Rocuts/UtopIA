@@ -1,16 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/Button';
 import type { FactFormState } from '@/lib/facts/panel-helpers';
+import { cn } from '@/lib/utils';
+import { controlClass, Notice } from '../accounting/ui';
 
-const inputCls = cn(
-  'w-full h-10 px-3 rounded-lg border bg-n-0 border-n-200',
-  'text-sm text-n-1000 placeholder:text-n-500',
-  'focus:outline-none focus:border-gold-500/60 focus-visible:ring-2 focus-visible:ring-gold-500/40 transition-colors',
-  'disabled:bg-n-50 disabled:text-n-800 disabled:cursor-not-allowed',
-);
-const labelCls = 'block text-xs font-medium text-n-800 mb-1';
+const labelClass = 'mb-1 block text-xs font-medium text-n-700';
 
 export function FactForm({
   initial,
@@ -42,119 +38,103 @@ export function FactForm({
         e.preventDefault();
         onSubmit(form);
       }}
-      className="rounded-xl border border-n-200 bg-n-0 p-4 space-y-3"
+      className="grid max-w-3xl gap-4 sm:grid-cols-3"
     >
       <div>
-        <label className={labelCls}>{t('Tipo de hecho', 'Fact type')}</label>
+        <label htmlFor="fact-kind" className={labelClass}>{t('Tipo de dato', 'Fact type')}</label>
         <select
+          id="fact-kind"
           value={form.kind}
           onChange={(e) => set('kind', e.target.value as FactFormState['kind'])}
-          className={inputCls}
+          className={controlClass}
           disabled={isEdit}
-          aria-label={t('Tipo de hecho', 'Fact type')}
         >
-          <option value="narrative">{t('Narrativo (contexto)', 'Narrative (context)')}</option>
-          <option value="donation">{t('Donación (Art. 257 E.T.)', 'Donation (Art. 257)')}</option>
+          <option value="narrative">{t('Hecho del negocio', 'Business event')}</option>
+          <option value="donation">{t('Donación (Art. 257 E.T.)', 'Donation (Art. 257 E.T.)')}</option>
         </select>
+      </div>
+
+      <div className="sm:col-span-2">
+        <label htmlFor="fact-title" className={labelClass}>{t('Título', 'Title')}</label>
+        <input
+          id="fact-title"
+          // El formulario abre arriba de la tabla: el foco lleva hasta él.
+          autoFocus
+          className={controlClass}
+          value={form.title}
+          onChange={(e) => set('title', e.target.value)}
+          required
+          maxLength={200}
+        />
+      </div>
+
+      {isDonation && (
+        <>
+          <div>
+            <label htmlFor="fact-period" className={labelClass}>{t('Año gravable (obligatorio)', 'Tax year (required)')}</label>
+            <input
+              id="fact-period"
+              className={cn(controlClass, 'tabular-nums')}
+              value={form.fiscalPeriod}
+              onChange={(e) => set('fiscalPeriod', e.target.value)}
+              disabled={isEdit}
+              maxLength={8}
+              inputMode="numeric"
+              placeholder="2026"
+            />
+          </div>
+          <div>
+            <label htmlFor="fact-amount" className={labelClass}>{t('Monto donado en pesos (obligatorio)', 'Donated amount in COP (required)')}</label>
+            <input
+              id="fact-amount"
+              className={cn(controlClass, 'text-right tabular-nums')}
+              value={form.montoPesos}
+              onChange={(e) => set('montoPesos', e.target.value)}
+              required
+              inputMode="decimal"
+              placeholder="1.500.000,00"
+            />
+          </div>
+          <div>
+            <label htmlFor="fact-article" className={labelClass}>{t('Artículo del E.T.', 'E.T. article')}</label>
+            <input
+              id="fact-article"
+              className={cn(controlClass, 'tabular-nums')}
+              value={form.articulo}
+              onChange={(e) => set('articulo', e.target.value)}
+            />
+          </div>
+        </>
+      )}
+
+      <div className="sm:col-span-3">
+        <label htmlFor="fact-body" className={labelClass}>{t('Descripción', 'Description')}</label>
+        <textarea
+          id="fact-body"
+          className={cn(controlClass, 'h-auto min-h-24 resize-y py-2')}
+          value={form.body}
+          onChange={(e) => set('body', e.target.value)}
+          required
+        />
         {isEdit && (
-          <p className="text-[11px] text-n-600">
+          <p className="mt-1 text-xs text-n-700">
             {t(
-              'El tipo y el período no cambian al editar — se crea una versión nueva del mismo hecho.',
-              'Kind and period are fixed when editing — a new version of the same fact is created.',
+              'El tipo y el año no cambian al editar: se guarda una versión nueva del mismo dato.',
+              'Type and year stay fixed when editing: a new version of the same fact is saved.',
             )}
           </p>
         )}
       </div>
 
-      <div>
-        <label className={labelCls}>{t('Título', 'Title')}</label>
-        <input
-          className={inputCls}
-          value={form.title}
-          onChange={(e) => set('title', e.target.value)}
-          required
-          maxLength={200}
-          placeholder={t('Donación fundación X', 'Donation to foundation X')}
-        />
-      </div>
-
-      <div>
-        <label className={labelCls}>{t('Descripción', 'Description')}</label>
-        <textarea
-          className={cn(inputCls, 'h-auto min-h-[72px] py-2 resize-y')}
-          value={form.body}
-          onChange={(e) => set('body', e.target.value)}
-          required
-          placeholder={t('Anclado en tus palabras…', 'Anchored in your words…')}
-        />
-      </div>
-
-      {isDonation && (
-        <div>
-          <label className={labelCls}>
-            {t('Período fiscal (año)', 'Fiscal period (year)')}
-            <span className="text-danger"> *</span>
-          </label>
-          <input
-            className={inputCls}
-            value={form.fiscalPeriod}
-            onChange={(e) => set('fiscalPeriod', e.target.value)}
-            disabled={isEdit}
-            maxLength={8}
-            inputMode="numeric"
-            placeholder="2026"
-          />
+      {error && (
+        <div className="sm:col-span-3">
+          <Notice alert>{error}</Notice>
         </div>
       )}
 
-      {isDonation && (
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>
-              {t('Monto donado (COP)', 'Donation amount (COP)')}<span className="text-danger"> *</span>
-            </label>
-            <input
-              className={inputCls}
-              value={form.montoPesos}
-              onChange={(e) => set('montoPesos', e.target.value)}
-              required
-              inputMode="numeric"
-              placeholder="50000000"
-            />
-          </div>
-          <div>
-            <label className={labelCls}>{t('Artículo E.T.', 'E.T. article')}</label>
-            <input
-              className={inputCls}
-              value={form.articulo}
-              onChange={(e) => set('articulo', e.target.value)}
-              placeholder="257"
-            />
-          </div>
-        </div>
-      )}
-
-      {error && <p className="text-xs text-danger">{error}</p>}
-
-      <div className="flex items-center justify-end gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="h-9 px-3 rounded-lg text-sm text-n-800 hover:text-n-1000 hover:bg-gold-500/6 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
-        >
-          {t('Cancelar', 'Cancel')}
-        </button>
-        <button
-          type="submit"
-          disabled={submitting}
-          className={cn(
-            'h-9 px-4 rounded-lg text-sm font-semibold bg-gold-500 text-black',
-            'hover:bg-gold-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-            'disabled:opacity-50 disabled:cursor-not-allowed',
-          )}
-        >
-          {submitting ? t('Guardando…', 'Saving…') : t('Guardar', 'Save')}
-        </button>
+      <div className="flex gap-2 sm:col-span-3">
+        <Button type="submit" loading={submitting}>{t('Guardar dato', 'Save fact')}</Button>
+        <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>{t('Cancelar', 'Cancel')}</Button>
       </div>
     </form>
   );

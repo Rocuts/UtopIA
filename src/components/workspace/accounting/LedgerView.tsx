@@ -1,35 +1,24 @@
 'use client';
 
 /**
- * LedgerView — read-only general ledger.
+ * LedgerView — libro mayor, sólo lectura.
  *
- * Renders journal lines with a running balance per account. The "balance"
- * column comes from the server (`GET /api/accounting/journal?view=ledger`,
- * `listLedgerLines`): saldo acumulado de LA cuenta de cada línea (débito −
- * crédito) desde el saldo anterior al período, en centavos exactos. Antes se
- * acumulaba en el cliente con Number() sobre todas las líneas mezclando
- * cuentas (sin filtro de cuenta daba la suma de cuentas distintas) y sin
- * saldo anterior (W3-C).
- *
- * Filters supported (server-side): account, period, third-party, cost
- * center. The component fires a fresh `GET /api/accounting/journal?…`
- * whenever any filter changes, debounced 200 ms.
+ * El saldo viene del servidor (`GET /api/accounting/journal?view=ledger`,
+ * `listLedgerLines`): acumulado de LA cuenta de cada renglón (débito − crédito)
+ * desde el saldo anterior al periodo, en centavos exactos. Un renglón sin
+ * `balance` se muestra «—», nunca un saldo calculado aquí. Los totales de
+ * débito y crédito suman los renglones a la vista.
  */
 
-import {
-  useCallback,
-  useEffect,
-  useState,
-} from 'react';
-import {
-  AlertCircle,
-  Calendar,
-  Loader2,
-} from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
-import { cn } from '@/lib/utils';
-import { formatPesos } from '@/lib/format/cop';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { Button } from '@/components/ui/Button';
+import { formatPesos, sumCOPStrings } from '@/lib/format/cop';
+import { AccountAutocomplete, type AccountSuggestion } from './AccountAutocomplete';
 import { displayEntryStatus, type EntryStatus } from './entry-status';
+import { activePeriodOf, fetchPeriods, formatDay } from './periods';
+import { controlClass, EntryStatusBadge, Field, LoadingRows, Notice, PeriodOptions, TableScroll } from './ui';
 
 interface LedgerLine {
   id: string;
@@ -45,428 +34,222 @@ interface LedgerLine {
   costCenter: { id: string; code: string; name: string } | null;
   debit: string;
   credit: string;
-  /** Saldo acumulado de la cuenta tras la línea (servidor, centavos exactos). */
+  /** Saldo acumulado de la cuenta tras el renglón (servidor, centavos exactos). */
   balance: string;
 }
 
-interface PeriodOption {
-  id: string;
-  year: number;
-  month: number;
-  status: 'open' | 'closed' | 'locked';
-  label?: string;
+interface Ledger {
+  lines: LedgerLine[];
+  truncated?: boolean;
+  /** Saldo anterior al periodo, por cuenta. Sólo con periodo elegido. */
+  openingBalances?: { accountId: string; balance: string }[];
 }
 
-interface AccountOption {
-  id: string;
-  code: string;
-  name: string;
-  isPostable: boolean;
-}
+const DEBOUNCE_MS = 200;
 
-const STATUS_BADGE: Record<EntryStatus, string> = {
-  draft: 'bg-n-100 text-n-700 border-n-300',
-  posted: 'bg-success/10 text-success border-success/30',
-  reversed: 'bg-warning/10 text-warning border-warning/30',
-  voided: 'bg-danger/10 text-danger border-danger/30',
-};
+const loadPeriods = (signal: AbortSignal) => fetchPeriods(new Date().getFullYear(), signal);
 
-function periodLabel(p: PeriodOption): string {
-  if (p.label) return p.label;
-  const month = String(p.month).padStart(2, '0');
-  return `${p.year}-${month}`;
-}
+/** Movimiento del renglón: el lado sin valor va vacío, como en el libro. */
+const movement = (v: string) => (Number(v) === 0 ? '' : formatPesos(v));
 
 export function LedgerView() {
   const { t, language } = useLanguage();
   const ac = t.accounting;
+  const es = language === 'es';
 
-  const [lines, setLines] = useState<LedgerLine[]>([]);
-  const [truncated, setTruncated] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // `null` = sin elegir: rige el periodo abierto. '' = todos.
+  const [chosenPeriod, setChosenPeriod] = useState<string | null>(null);
+  const [account, setAccount] = useState<AccountSuggestion | null>(null);
+  const [thirdParty, setThirdParty] = useState('');
+  const [costCenter, setCostCenter] = useState('');
 
-  const [periods, setPeriods] = useState<PeriodOption[]>([]);
-  const [accounts, setAccounts] = useState<AccountOption[]>([]);
+  const { data: periods, loading: periodsLoading, error: periodsError } = useAsyncResource(loadPeriods);
+  const periodId = chosenPeriod ?? activePeriodOf(periods ?? [])?.id ?? '';
+  const accountId = account?.id ?? '';
 
-  const [periodId, setPeriodId] = useState<string>('');
-  const [accountId, setAccountId] = useState<string>('');
-  const [thirdPartyQuery, setThirdPartyQuery] = useState<string>('');
-  const [costCenterQuery, setCostCenterQuery] = useState<string>('');
-
-  // ─── Boot: load filter options ──────────────────────────────────────────
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const year = new Date().getFullYear();
-        const [pr, ar] = await Promise.all([
-          fetch(`/api/accounting/periods?year=${year}`),
-          fetch('/api/accounting/accounts?postable=1'),
-        ]);
-        if (cancelled) return;
-        if (pr.ok) {
-          const j = (await pr.json()) as
-            | { ok: true; periods: PeriodOption[] }
-            | PeriodOption[];
-          const list: PeriodOption[] = Array.isArray(j)
-            ? j
-            : 'periods' in j && Array.isArray(j.periods)
-              ? j.periods
-              : [];
-          setPeriods(list);
-          const open = list.find((p) => p.status === 'open');
-          setPeriodId(open?.id ?? list[0]?.id ?? '');
-        }
-        if (ar.ok) {
-          const j = (await ar.json()) as
-            | { ok: true; accounts: AccountOption[] }
-            | AccountOption[];
-          const list: AccountOption[] = Array.isArray(j)
-            ? j
-            : 'accounts' in j && Array.isArray(j.accounts)
-              ? j.accounts
-              : [];
-          setAccounts(list);
-        }
-      } catch {
-        if (!cancelled) setError(ac.errorGeneric);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [ac.errorGeneric]);
-
-  // ─── Fetch ledger ───────────────────────────────────────────────────────
-  const fetchLedger = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const load = useCallback(
+    async (signal: AbortSignal): Promise<Ledger> => {
+      await new Promise((r) => setTimeout(r, DEBOUNCE_MS));
+      signal.throwIfAborted();
       const params = new URLSearchParams();
       if (periodId) params.set('period', periodId);
       if (accountId) params.set('account', accountId);
-      if (thirdPartyQuery) params.set('thirdParty', thirdPartyQuery);
-      if (costCenterQuery) params.set('costCenter', costCenterQuery);
+      if (thirdParty) params.set('thirdParty', thirdParty);
+      if (costCenter) params.set('costCenter', costCenter);
       params.set('view', 'ledger');
-      const res = await fetch(`/api/accounting/journal?${params.toString()}`);
+      const res = await fetch(`/api/accounting/journal?${params.toString()}`, { signal });
       if (!res.ok) throw new Error('ledger_failed');
-      const json = (await res.json()) as
-        | { lines: LedgerLine[]; truncated?: boolean }
-        | LedgerLine[];
-      const list: LedgerLine[] = Array.isArray(json)
-        ? json
-        : 'lines' in json && Array.isArray(json.lines)
-          ? json.lines
-          : [];
-      setLines(list);
-      setTruncated(!Array.isArray(json) && json.truncated === true);
-    } catch {
-      setError(ac.errorGeneric);
-      setLines([]);
-      setTruncated(false);
-    } finally {
-      setLoading(false);
-    }
-  }, [periodId, accountId, thirdPartyQuery, costCenterQuery, ac.errorGeneric]);
+      const json = (await res.json()) as Ledger | LedgerLine[];
+      return Array.isArray(json) ? { lines: json } : { ...json, lines: json.lines ?? [] };
+    },
+    [periodId, accountId, thirdParty, costCenter],
+  );
+  const { data, loading: ledgerLoading, error, reload } = useAsyncResource(periodsLoading ? null : load);
+  const loading = periodsLoading || ledgerLoading;
 
-  useEffect(() => {
-    const id = setTimeout(() => {
-      void fetchLedger();
-    }, 200);
-    return () => clearTimeout(id);
-  }, [fetchLedger]);
+  const lines = useMemo(() => data?.lines ?? [], [data]);
+  const truncated = data?.truncated === true;
+  const opening = accountId
+    ? data?.openingBalances?.find((o) => o.accountId === accountId)?.balance
+    : undefined;
 
-  // ─── Running balance ────────────────────────────────────────────────────
-  // El saldo por cuenta lo calcula el servidor (centavos exactos, con saldo
-  // anterior). Una línea sin `balance` se muestra «—», nunca un saldo local.
-  const linesWithBalance = lines;
+  const totals = useMemo(() => {
+    const debit = sumCOPStrings(lines.map((l) => l.debit));
+    const credit = sumCOPStrings(lines.map((l) => l.credit));
+    return { debit, credit, diff: sumCOPStrings([debit, `-${credit}`]) };
+  }, [lines]);
+  // Sólo el mayor completo de un periodo tiene que cuadrar; un filtro lo parte.
+  const whole = !accountId && !thirdParty && !costCenter && !truncated;
+  const unbalanced = whole && Number(totals.diff) !== 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Filters */}
+    <>
       <section
-        aria-label={language === 'es' ? 'Filtros' : 'Filters'}
-        className={cn(
-          'rounded-xl border border-gold-500/20 bg-n-0',
-          'p-4 grid grid-cols-1 md:grid-cols-4 gap-3',
-        )}
+        aria-label={es ? 'Filtros' : 'Filters'}
+        className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[14rem_minmax(0,1fr)_13rem_9rem]"
       >
-        <div>
-          <label
-            htmlFor="ledger-period"
-            className="block text-xs-mono text-n-700 font-medium mb-1"
-          >
-            {ac.filterPeriod}
-          </label>
+        <Field label={ac.period} htmlFor="ledger-period">
           <select
             id="ledger-period"
+            className={controlClass}
             value={periodId}
-            onChange={(e) => setPeriodId(e.target.value)}
-            className={cn(
-              'w-full h-9 px-3 rounded-md border bg-n-0',
-              'border-gold-500/25 focus:border-gold-500/60 outline-none',
-              'text-sm text-n-1000',
-              'focus-visible:ring-2 focus-visible:ring-gold-500',
-            )}
+            onChange={(e) => setChosenPeriod(e.target.value)}
           >
-            <option value="">
-              {language === 'es' ? 'Todos' : 'All'}
-            </option>
-            {periods.map((p) => (
-              <option key={p.id} value={p.id}>
-                {periodLabel(p)}
-              </option>
-            ))}
+            <option value="">{es ? 'Todos los periodos' : 'All periods'}</option>
+            <PeriodOptions periods={periods ?? []} />
           </select>
-        </div>
-
-        <div>
-          <label
-            htmlFor="ledger-account"
-            className="block text-xs-mono text-n-700 font-medium mb-1"
-          >
-            {ac.filterAccount}
-          </label>
-          <select
+        </Field>
+        <Field label={ac.account} htmlFor="ledger-account">
+          <AccountAutocomplete
             id="ledger-account"
-            value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
-            className={cn(
-              'w-full h-9 px-3 rounded-md border bg-n-0',
-              'border-gold-500/25 focus:border-gold-500/60 outline-none',
-              'text-sm text-n-1000',
-              'focus-visible:ring-2 focus-visible:ring-gold-500',
-            )}
-          >
-            <option value="">
-              {language === 'es' ? 'Todas' : 'All'}
-            </option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.code} — {a.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label
-            htmlFor="ledger-tp"
-            className="block text-xs-mono text-n-700 font-medium mb-1"
-          >
-            {ac.filterThirdParty}
-          </label>
+            value={account}
+            onSelect={setAccount}
+            placeholder={es ? 'Todas. Código o nombre' : 'All. Code or name'}
+          />
+        </Field>
+        <Field label={ac.thirdParty} htmlFor="ledger-tp">
           <input
             id="ledger-tp"
             type="text"
-            value={thirdPartyQuery}
-            onChange={(e) => setThirdPartyQuery(e.target.value)}
-            placeholder={language === 'es' ? 'NIT o nombre' : 'NIT or name'}
-            className={cn(
-              'w-full h-9 px-3 rounded-md border bg-n-0',
-              'border-gold-500/25 focus:border-gold-500/60 outline-none',
-              'text-sm text-n-1000 placeholder:text-n-500',
-              'focus-visible:ring-2 focus-visible:ring-gold-500',
-            )}
+            className={controlClass}
+            value={thirdParty}
+            onChange={(e) => setThirdParty(e.target.value)}
+            placeholder={es ? 'NIT o nombre' : 'Tax ID or name'}
           />
-        </div>
-
-        <div>
-          <label
-            htmlFor="ledger-cc"
-            className="block text-xs-mono text-n-700 font-medium mb-1"
-          >
-            {ac.filterCostCenter}
-          </label>
+        </Field>
+        <Field label={ac.costCenter} htmlFor="ledger-cc">
           <input
             id="ledger-cc"
             type="text"
-            value={costCenterQuery}
-            onChange={(e) => setCostCenterQuery(e.target.value)}
-            placeholder={language === 'es' ? 'Código' : 'Code'}
-            className={cn(
-              'w-full h-9 px-3 rounded-md border bg-n-0',
-              'border-gold-500/25 focus:border-gold-500/60 outline-none',
-              'text-sm text-n-1000 placeholder:text-n-500',
-              'focus-visible:ring-2 focus-visible:ring-gold-500',
-            )}
+            className={controlClass}
+            value={costCenter}
+            onChange={(e) => setCostCenter(e.target.value)}
+            placeholder={es ? 'Código' : 'Code'}
           />
-        </div>
+        </Field>
       </section>
 
-      {/* Body */}
       {loading ? (
-        <div
-          role="status"
-          aria-busy="true"
-          className="flex items-center gap-2 px-4 py-12 text-n-600 justify-center"
-        >
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          <span className="text-sm">{ac.loading}</span>
-        </div>
-      ) : error ? (
-        <div
-          role="alert"
-          className={cn(
-            'rounded-md border border-danger/30 bg-danger/8 px-3 py-2',
-            'text-sm text-danger flex items-center gap-2',
-          )}
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      ) : linesWithBalance.length === 0 ? (
-        <div
-          className={cn(
-            'rounded-xl border border-dashed border-gold-500/30 bg-n-0',
-            'p-10 text-center text-sm text-n-600',
-          )}
-        >
-          <Calendar
-            className="mx-auto h-8 w-8 text-n-500 mb-2"
-            aria-hidden="true"
-          />
-          {ac.noEntries}
-        </div>
+        <LoadingRows label={ac.loading} />
+      ) : error || periodsError ? (
+        <Notice alert action={<Button variant="secondary" onClick={() => void reload()}>{ac.retry}</Button>}>
+          {es
+            ? 'No se pudo cargar el libro mayor. Revise la conexión y vuelva a intentar.'
+            : 'The general ledger could not be loaded. Check your connection and try again.'}
+        </Notice>
+      ) : lines.length === 0 ? (
+        <p className="max-w-2xl text-md leading-body text-n-700">
+          {es
+            ? 'No hay movimientos contabilizados con esos filtros. Los borradores no aparecen en el mayor.'
+            : 'There are no posted movements with those filters. Drafts do not appear in the ledger.'}
+          {opening !== undefined &&
+            (es ? ` Saldo anterior de la cuenta: ${formatPesos(opening)}.` : ` Account opening balance: ${formatPesos(opening)}.`)}
+        </p>
       ) : (
-        <>
-        {truncated && (
-          <p
-            role="status"
-            className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-n-1000"
-          >
-            {language === 'es'
-              ? `Se muestran las primeras ${linesWithBalance.length} líneas; el mayor tiene más movimientos. Filtre por período o cuenta para verlo completo.`
-              : `Showing the first ${linesWithBalance.length} lines; the ledger has more movements. Filter by period or account to see it in full.`}
-          </p>
-        )}
-        <div
-          className={cn(
-            'rounded-xl border border-gold-500/20 bg-n-0 overflow-hidden',
+        <div className="space-y-4">
+          {truncated && (
+            <div role="status">
+              <Notice>
+                {es
+                  ? `Se muestran las primeras ${lines.length} líneas; el mayor tiene más movimientos. Filtre por periodo o cuenta para verlo completo.`
+                  : `Showing the first ${lines.length} lines; the ledger has more movements. Filter by period or account to see it in full.`}
+              </Notice>
+            </div>
           )}
-        >
-          <div className="overflow-x-auto styled-scrollbar">
-            <table className="min-w-full text-sm">
-              <thead className="bg-n-50 sticky top-0 z-10 border-b border-gold-500/15">
+          {unbalanced && (
+            <Notice alert>
+              {es
+                ? `El mayor no cuadra: los débitos y los créditos difieren en ${formatPesos(totals.diff.replace('-', ''))}.`
+                : `The ledger does not balance: debits and credits differ by ${formatPesos(totals.diff.replace('-', ''))}.`}
+            </Notice>
+          )}
+          <TableScroll>
+            <table className="tabla min-w-[58rem]">
+              <thead>
                 <tr>
-                  <th
-                    scope="col"
-                    className="px-3 py-2 text-left text-xs-mono font-medium text-n-600"
-                  >
-                    {ac.date}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-3 py-2 text-right text-xs-mono font-medium text-n-600"
-                  >
-                    {ac.number}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-3 py-2 text-left text-xs-mono font-medium text-n-600"
-                  >
-                    {ac.account}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-3 py-2 text-left text-xs-mono font-medium text-n-600"
-                  >
-                    {ac.thirdParty}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-3 py-2 text-left text-xs-mono font-medium text-n-600"
-                  >
-                    {ac.description}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-3 py-2 text-right text-xs-mono font-medium text-n-600"
-                  >
-                    {ac.debit}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-3 py-2 text-right text-xs-mono font-medium text-n-600"
-                  >
-                    {ac.credit}
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-3 py-2 text-right text-xs-mono font-medium text-n-600"
-                  >
-                    {ac.balance}
-                  </th>
+                  <th scope="col">{ac.date}</th>
+                  <th scope="col">{ac.entry}</th>
+                  <th scope="col">{ac.account}</th>
+                  <th scope="col">{ac.description}</th>
+                  <th scope="col">{ac.thirdParty}</th>
+                  <th scope="col" className="cifra">{ac.debit}</th>
+                  <th scope="col" className="cifra">{ac.credit}</th>
+                  <th scope="col" className="cifra">{ac.balance}</th>
                 </tr>
               </thead>
               <tbody>
-                {linesWithBalance.map((l) => (
-                  <tr
-                    key={l.id}
-                    className={cn(
-                      'border-b last:border-b-0 border-gold-500/10',
-                      'even:bg-n-50 hover:bg-gold-500/8 transition-colors',
-                    )}
-                  >
-                    <td className="px-3 py-2 text-n-1000 tabular-nums whitespace-nowrap">
-                      {new Date(l.entryDate).toLocaleDateString('es-CO', { timeZone: 'UTC' })}
-                    </td>
-                    <td className="px-3 py-2 text-right text-n-700 tabular-nums">
-                      <span className="font-mono">#{l.entryNumber}</span>
-                      <span
-                        className={cn(
-                          'ml-1 inline-block text-[10px] font-mono',
-                          'rounded border px-1 py-0.5 align-middle',
-                          STATUS_BADGE[displayEntryStatus(l)],
-                        )}
-                      >
-                        {ac.status[displayEntryStatus(l)]}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-n-1000">
-                      <span className="font-mono text-xs-mono tabular-nums mr-1">
-                        {l.account.code}
-                      </span>
-                      <span className="text-n-700 text-xs">{l.account.name}</span>
-                    </td>
-                    <td className="px-3 py-2 text-n-700 truncate max-w-[160px]">
-                      {l.thirdParty?.legalName ?? '—'}
-                    </td>
-                    <td className="px-3 py-2 text-n-700 truncate max-w-[260px]">
-                      {l.description ?? '—'}
-                    </td>
-                    <td
-                      className={cn(
-                        'px-3 py-2 text-right tabular-nums font-mono',
-                        Number(l.debit) > 0 ? 'text-n-1000' : 'text-n-600',
-                      )}
-                    >
-                      {formatPesos(l.debit)}
-                    </td>
-                    <td
-                      className={cn(
-                        'px-3 py-2 text-right tabular-nums font-mono',
-                        Number(l.credit) > 0 ? 'text-n-1000' : 'text-n-600',
-                      )}
-                    >
-                      {formatPesos(l.credit)}
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums font-mono font-medium text-n-1000">
-                      {/* Débito − crédito: un saldo crédito (pasivo, patrimonio,
-                          ingresos) es negativo por naturaleza, no una alerta. */}
-                      {formatPesos(l.balance)}
-                    </td>
+                {opening !== undefined && (
+                  <tr>
+                    <td colSpan={7} className="text-n-700">{es ? 'Saldo anterior' : 'Opening balance'}</td>
+                    <td className="cifra font-medium text-n-1000">{formatPesos(opening)}</td>
                   </tr>
-                ))}
+                )}
+                {lines.map((l) => {
+                  const status = displayEntryStatus(l);
+                  return (
+                    <tr key={l.id}>
+                      <td className="whitespace-nowrap">{formatDay(l.entryDate, language)}</td>
+                      <td className="whitespace-nowrap text-n-700">
+                        {l.entryNumber}
+                        {/* En el mayor todo está contabilizado: sólo se marca lo distinto. */}
+                        {status !== 'posted' && (
+                          <span className="ml-2"><EntryStatusBadge status={status} /></span>
+                        )}
+                      </td>
+                      <td className="min-w-52">
+                        <span className="mr-2 text-n-1000">{l.account.code}</span>
+                        <span className="text-n-700">{l.account.name}</span>
+                      </td>
+                      <td className="text-n-700">{l.description ?? ''}</td>
+                      <td className="text-n-700">{l.thirdParty?.legalName ?? ''}</td>
+                      <td className="cifra text-n-1000">{movement(l.debit)}</td>
+                      <td className="cifra text-n-1000">{movement(l.credit)}</td>
+                      {/* Débito − crédito: el saldo crédito (pasivo, patrimonio,
+                          ingresos) es negativo por naturaleza, no una alerta. */}
+                      <td className="cifra font-medium text-n-1000">{formatPesos(l.balance)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
+              <tfoot>
+                <tr className="total">
+                  <th scope="row" colSpan={5}>
+                    {truncated ? (es ? 'Totales de las líneas mostradas' : 'Totals for the lines shown') : ac.totals}
+                  </th>
+                  <td className="cifra">{formatPesos(totals.debit)}</td>
+                  <td className="cifra">{formatPesos(totals.credit)}</td>
+                  <td className="cifra">{accountId && !truncated ? formatPesos(lines[lines.length - 1].balance) : ''}</td>
+                </tr>
+              </tfoot>
             </table>
-          </div>
+          </TableScroll>
+          <p className="text-xs text-n-700">
+            {es
+              ? 'Saldo = débitos menos créditos de la cuenta. En pasivo, patrimonio e ingresos es normal que sea negativo.'
+              : 'Balance = account debits minus credits. It is normally negative for liabilities, equity and revenue.'}
+          </p>
         </div>
-        </>
       )}
-    </div>
+    </>
   );
 }
-
-export default LedgerView;

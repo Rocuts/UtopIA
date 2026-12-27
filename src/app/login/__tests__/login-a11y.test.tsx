@@ -7,10 +7,9 @@
 //     tenian `id`. Resultado: nombre accesible VACIO. Un lector de pantalla
 //     anuncia "cuadro de edicion" sin decir cual, y hacer clic en la etiqueta
 //     no enfoca el campo. Es la pantalla de entrada al producto.
-//  2. "SSO empresarial" y "Llave de acceso" eran <button> sin `onClick`:
-//     enfocables, con hover, y al pulsarlos no pasaba absolutamente nada. Un
-//     control muerto que se ve vivo es peor que uno ausente — el usuario cree
-//     que fallo su cuenta.
+//  2. "SSO empresarial" y "Llave de acceso" eran <button> sin `onClick`: al
+//     pulsarlos no pasaba nada. No hay servidor que los atienda, asi que la
+//     pantalla no los ofrece ni los anuncia, y no deja ningun boton muerto.
 //  3. `rememberMe` tenia estado y checkbox, pero el valor no viajaba a ninguna
 //     parte: la casilla no hacia nada.
 //
@@ -42,6 +41,12 @@ vi.mock('@/lib/auth/client', () => ({
   },
 }));
 
+vi.mock('@/context/LanguageContext', () => ({
+  useLanguage: () => ({ language: 'es', setLanguage: () => {}, t: dict.es }),
+}));
+
+import { dict } from '@/lib/i18n/dictionaries';
+import { describeAuthError } from '../errores';
 import LoginPage, { signInWithCredentials } from '../page';
 
 /** Ids declarados por los `for=` presentes en el markup. */
@@ -94,22 +99,33 @@ describe('nombre accesible de los campos', () => {
 });
 
 describe('controles sin implementacion', () => {
-  it('SSO empresarial y Llave de acceso estan desactivados de forma visible', () => {
+  it.each(['', 'mode=signup'])('no ofrece ni anuncia metodos de ingreso que no existen (%s)', (params) => {
+    searchParamsRef.value = params;
     const html = renderToStaticMarkup(<LoginPage />);
+    expect(html).not.toMatch(/SSO|llave de acceso|pr[oó]ximamente/i);
+    // Los botones que quedan tienen accion: ninguno nace desactivado.
+    const buttons = [...html.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]);
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const btn of buttons) expect(btn).not.toMatch(/\sdisabled(=""|\s|>)/);
+  });
 
-    const buttons = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
-    const sso = buttons.find((b) => b.includes('SSO empresarial'));
-    const passkey = buttons.find((b) => b.includes('Llave de acceso'));
+  it('el registro avisa que solo entran los correos habilitados', () => {
+    searchParamsRef.value = 'mode=signup';
+    expect(renderToStaticMarkup(<LoginPage />)).toContain('los correos que habilita el administrador');
+  });
+});
 
-    expect(sso, 'no se encontro el boton de SSO').toBeTruthy();
-    expect(passkey, 'no se encontro el boton de passkey').toBeTruthy();
-
-    for (const btn of [sso!, passkey!]) {
-      expect(btn).toMatch(/\sdisabled(=""|\s|>)/);
-      expect(attr(btn, 'aria-disabled')).toBe('true');
-      // Explicacion legible, no solo el atributo.
-      expect(attr(btn, 'title')).toMatch(/pr[oó]ximamente/i);
-    }
+describe('errores de ingreso', () => {
+  it.each([
+    [{ status: 401 }, 'login', /no coinciden/],
+    [{ status: 422, code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' }, 'signup', /Ya hay una cuenta/],
+    [{ status: 403, message: 'FORBIDDEN' }, 'signup', /no está habilitado/],
+    [{ status: 400, code: 'INVALID_TOKEN' }, 'reset', /venció o ya se usó/],
+    [{ status: 429 }, 'login', /demasiados intentos/],
+    [{ status: 500, message: 'Internal Server Error' }, 'login', /no responde/],
+    [{ status: 400, message: 'Unknown' }, 'recover', /No se pudo pedir el enlace/],
+  ] as const)('%j se explica en español', (err, action, text) => {
+    expect(describeAuthError(err, action, 'es')).toMatch(text);
   });
 });
 

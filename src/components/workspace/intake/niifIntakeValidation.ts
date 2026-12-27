@@ -72,9 +72,9 @@ export interface MissingRequiredLabels {
 
 /** Etiquetas en español: el contrato anterior de `collectMissingRequired`. */
 export const MISSING_REQUIRED_LABELS_ES: MissingRequiredLabels = {
-  companyName: 'Razón Social',
+  companyName: 'Razón social',
   nit: 'NIT',
-  fiscalPeriod: 'Periodo Fiscal',
+  fiscalPeriod: 'Periodo fiscal',
   niifGroup: 'Grupo NIIF',
   rawData: RAW_DATA_LABEL,
   unitPending: UNIT_PENDING_LABEL,

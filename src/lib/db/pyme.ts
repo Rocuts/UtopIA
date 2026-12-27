@@ -222,12 +222,28 @@ export async function countRecentUploads(
 
 // ─── Entries ────────────────────────────────────────────────────────────────
 
-export async function insertEntries(
-  entries: NewPymeEntry[],
-): Promise<PymeEntry[]> {
-  if (entries.length === 0) return [];
+/**
+ * Inserta una anotación una sola vez por `id`. Si ya existía en el MISMO libro
+ * devuelve la guardada (`created: false`); si el id es de otro libro devuelve
+ * `null`, sin dar datos de esa anotación.
+ */
+export async function insertEntryOnce(
+  entry: NewPymeEntry,
+): Promise<{ entry: PymeEntry; created: boolean } | null> {
   const db = getDb();
-  return db.insert(pymeEntries).values(entries).returning();
+  const [created] = await db
+    .insert(pymeEntries)
+    .values(entry)
+    .onConflictDoNothing({ target: pymeEntries.id })
+    .returning();
+  if (created) return { entry: created, created: true };
+  if (!entry.id) return null;
+  const [existing] = await db
+    .select()
+    .from(pymeEntries)
+    .where(and(eq(pymeEntries.id, entry.id), eq(pymeEntries.bookId, entry.bookId)))
+    .limit(1);
+  return existing ? { entry: existing, created: false } : null;
 }
 
 /**

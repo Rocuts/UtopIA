@@ -114,20 +114,20 @@ describe('ValorArea', () => {
     expect(t).toContain('Valor de salida (patrimonio)');
     expect(t).toMatch(/Valor de salida \(patrimonio\)\s+N\/D/);
     expect(t).toContain('EBIT operacional');
-    // Formato es-CO de @/lib/charts/format (formatBigCop), no el «$100.00M COP»
-    // con punto decimal del formateador heredado de exit-value, ya retirado (I4-escudo 6, I5-niif 6).
-    expect(t).toContain('$100 M'); // A09
+    // Pesos completos en es-CO (formatCop de @/lib/charts/format), no el
+    // «$100.00M COP» con punto decimal del formateador heredado de exit-value, ya retirado (I4-escudo 6, I5-niif 6).
+    expect(t).toContain('$100.000.000'); // A09
     expect(t).toContain('EV/EBIT 6× (heurístico)');
-    expect(t).toContain('$600 M'); // EV de referencia
+    expect(t).toContain('$600.000.000'); // EV de referencia
     expect(t).not.toMatch(/\d\.\d{2}M COP/);
   });
 
-  it('con datos en inglés: formato compacto en/US del mismo helper', () => {
+  it('con datos en inglés: formato en/US del mismo helper', () => {
     withData();
     state.lang = 'en';
     const t = text(<ValorArea />);
-    expect(t).toContain('$100M'); // A09
-    expect(t).toContain('$600M'); // EV de referencia
+    expect(t).toContain('$100,000,000'); // A09
+    expect(t).toContain('$600,000,000'); // EV de referencia
     expect(t).not.toContain('COP');
   });
 
@@ -143,11 +143,11 @@ describe('ValorArea', () => {
 describe('VerdadArea', () => {
   const MOCK = ['Grado A', '+6 pts', 'Limpia', '98/100', '94/100', '79/100', 'SAGRLAFT', 'Hallazgos menores'];
 
-  it('con datos: muestra el score NIIF real rotulado como tal, sin opinión ni dictámenes fijos', () => {
+  it('con datos: muestra el puntaje NIIF real rotulado como tal, sin opinión ni dictámenes fijos', () => {
     withData();
     const t = text(<VerdadArea />);
     for (const m of [...MOCK, ...MOCKUP_STATUS]) expect(t).not.toContain(m);
-    expect(t).toContain('Score de calidad NIIF');
+    expect(t).toContain('Puntaje de controles NIIF');
     expect(t).toMatch(/100\s*\/100/);
   });
 
@@ -180,9 +180,9 @@ describe('EscudoArea', () => {
     withData();
     const t = text(<EscudoArea />);
     for (const m of [...MOCK, ...MOCKUP_STATUS]) expect(t).not.toContain(m);
-    expect(t).toContain('Tasa efectiva contable (gasto 54 / UAI)');
-    expect(t).toContain('5,9%'); // F09 del fixture
-    expect(t).not.toContain('28,6%'); // F10 (cobertura de retenciones)
+    // Cada porcentaje va en su renglón: F09 es la tasa y F10 la cobertura.
+    expect(t).toMatch(/Tasa efectiva contable \(gasto 54 \/ UAI\) Razón contable 5,9%/);
+    expect(t).toMatch(/Cobertura de retenciones Art\. 240 E\.T\. 28,6%/);
     expect(t).not.toMatch(/Riesgo DIAN\s+Medio/);
   });
 

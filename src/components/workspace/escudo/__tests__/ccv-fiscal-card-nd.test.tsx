@@ -1,13 +1,12 @@
-// Tarjeta del Módulo 1 (CCV): una eficiencia fiscal null es N/D (es) / N/A
-// (en) con su motivo, en un distintivo neutro y sin ícono. Sin rama propia,
-// null caía en el else del distintivo y se pintaba como "Baja" en rojo; con el
-// ícono de "media" se leería como media.
+// Cifras fiscales del Análisis fiscal: una eficiencia null es N/D (es) / N/A
+// (en) con su motivo, en tinta neutra y sin ícono. Sin rama propia, null se
+// pintaba como "Baja" en rojo.
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { dict } from '@/lib/i18n/dictionaries';
 import type { CcvModuleResult } from '@/lib/agents/financial/escudo-survival/fiscal-agent';
-import { CcvFiscalCard } from '../cards/CcvFiscalCard';
+import { CcvSection } from '../FiscalReport';
 
 function result(eficienciaFiscal: CcvModuleResult['data']['eficienciaFiscal']): CcvModuleResult {
   return {
@@ -25,14 +24,14 @@ function result(eficienciaFiscal: CcvModuleResult['data']['eficienciaFiscal']): 
 
 function render(language: 'es' | 'en', eficiencia: CcvModuleResult['data']['eficienciaFiscal']): string {
   const t = dict[language].elite.areas.escudo.fiscalAgent.cards.ccv;
-  return renderToStaticMarkup(<CcvFiscalCard data={result(eficiencia)} t={t} language={language} />);
+  return renderToStaticMarkup(<CcvSection data={result(eficiencia)} t={t} language={language} />);
 }
 
-/** El distintivo de eficiencia: el último <span> redondeado de la tarjeta. */
+/** El valor de la eficiencia, con sus clases. */
 function badge(html: string): string {
-  const spans = html.match(/<span class="inline-flex items-center gap-1\.5[^"]*rounded-full[^"]*">[\s\S]*?<\/span>/g) ?? [];
-  expect(spans.length).toBeGreaterThan(0);
-  return spans[spans.length - 1];
+  const spans = html.match(/<span data-testid="eficiencia-fiscal"[^>]*>[\s\S]*?<\/span>/g) ?? [];
+  expect(spans).toHaveLength(1);
+  return spans.join('');
 }
 
 /** Un N/D no se parece a ninguna clase: color neutro y sin ícono. */
@@ -42,7 +41,7 @@ function expectNeutral(b: string) {
   expect(b).not.toContain('<svg');
 }
 
-describe('CcvFiscalCard — eficiencia fiscal N/D', () => {
+describe('CcvSection — eficiencia fiscal N/D', () => {
   it('es: null se muestra N/D, neutro, sin ícono y con su motivo', () => {
     const html = render('es', null);
     const b = badge(html);
@@ -63,15 +62,15 @@ describe('CcvFiscalCard — eficiencia fiscal N/D', () => {
   });
 
   it.each([
-    ['alta', 'Alta', 'text-success', 'lucide-trending-up'],
-    ['media', 'Media', 'text-warning', 'lucide-minus'],
-    ['baja', 'Baja', 'text-danger', 'lucide-trending-down'],
-  ] as const)('una clase determinada (%s) se sigue mostrando igual y sin motivo N/D', (clase, etiqueta, color, icono) => {
+    ['alta', 'Alta', 'text-success'],
+    ['media', 'Media', 'text-warning'],
+    ['baja', 'Baja', 'text-danger'],
+  ] as const)('una clase determinada (%s) dice su nombre, sólo ése, y sin motivo N/D', (clase, etiqueta, color) => {
     const html = render('es', clase);
     const b = badge(html);
-    expect(b).toContain(etiqueta);
+    expect(b.replace(/<[^>]+>/g, '')).toBe(etiqueta);
     expect(b).toContain(color);
-    expect(b).toContain(icono);
+    expect(b).not.toContain('N/D');
     expect(html).not.toContain('No determinable');
   });
 });

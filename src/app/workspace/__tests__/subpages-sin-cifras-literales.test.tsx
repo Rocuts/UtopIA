@@ -56,9 +56,25 @@ const PAGES: Array<[string, () => ReactNode]> = [
   ['verdad/revisoria-fiscal', RevisoriaFiscal],
 ];
 
+// Estas páginas sí abren un proceso real: «en preparación» sería falso. Declaran
+// igual que no traen datos de la empresa.
+const CON_PROCESO = new Set([
+  'valor/due-diligence',
+  'valor/inteligencia-financiera',
+  'valor/valoracion',
+  'verdad/conciliacion-fiscal',
+  'verdad/dictamenes',
+]);
+
+// Las de Impuestos abren formularios y análisis que funcionan: «en preparación»
+// sería falso. Las cifras que muestran salen del informe cargado o de la norma.
+const esImpuestos = (name: string) => name.startsWith('escudo/');
+
 /** Texto visible (sin etiquetas ni atributos). */
 function visibleText(html: string): string {
   return html
+    // La tarifa nominal del Art. 240 E.T. es una norma, no un dato de la empresa.
+    .replace(/\(35 ?%\)/g, ' ')
     .replace(/<style[\s\S]*?<\/style>/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&[a-z#0-9]+;/gi, ' ');
@@ -74,7 +90,11 @@ describe('Subpáginas de área sin cifras literales', () => {
     it(`${name}: rótulo visible y sin montos/porcentajes (es)`, () => {
       langRef.value = 'es';
       const text = visibleText(renderToStaticMarkup(<Page />));
-      expect(text).toContain('Módulo en preparación — sin datos de su empresa');
+      if (esImpuestos(name)) expect(text).not.toMatch(/en preparación/i);
+      else
+        expect(text).toContain(
+          CON_PROCESO.has(name) ? 'Sin datos de su empresa' : 'Módulo en preparación — sin datos de su empresa',
+        );
       expect(text).not.toMatch(MONEY);
       expect(text).not.toMatch(PERCENT);
       expect(text).not.toMatch(/Grupo 2tres/i);
@@ -83,7 +103,11 @@ describe('Subpáginas de área sin cifras literales', () => {
     it(`${name}: rótulo visible (en)`, () => {
       langRef.value = 'en';
       const text = visibleText(renderToStaticMarkup(<Page />));
-      expect(text).toContain('Module in preparation — no data from your company');
+      if (esImpuestos(name)) expect(text).not.toMatch(/in preparation/i);
+      else
+        expect(text).toContain(
+          CON_PROCESO.has(name) ? 'No data from your company' : 'Module in preparation — no data from your company',
+        );
       expect(text).not.toMatch(MONEY);
       expect(text).not.toMatch(PERCENT);
     });

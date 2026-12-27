@@ -2,10 +2,40 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { Button } from '@/components/ui/Button';
+import { useLanguage } from '@/context/LanguageContext';
 import { autorizar, ErrorPrivacidad, versionVigente } from '@/lib/privacy/cliente';
 import type { CanalConsentimiento } from '@/lib/privacy/consentimiento';
 import { CasillaAutorizacion } from './CasillaAutorizacion';
-import { FOCO } from './estilos';
+
+const TEXTOS = {
+  es: {
+    titulo: 'Sus datos personales',
+    reintento: 'Necesitamos dejar constancia de la autorización que acaba de dar.',
+    actualizada: 'Actualizamos la política de tratamiento de datos. Revísela y confirme si la autoriza.',
+    pendiente: 'Aún no tenemos constancia de su autorización para tratar sus datos personales.',
+    creada: 'Su cuenta quedó creada, pero no pudimos guardar su autorización. Inténtelo de nuevo.',
+    cambio: 'La política cambió mientras la leía. Revísela y vuelva a marcar la casilla.',
+    guardado: 'No pudimos guardar su autorización. Revise su conexión e inténtelo de nuevo.',
+    guardando: 'Guardando…',
+    reintentar: 'Reintentar',
+    autorizar: 'Autorizar y continuar',
+    ahoraNo: 'Ahora no',
+  },
+  en: {
+    titulo: 'Your personal data',
+    reintento: 'We need to record the authorisation you have just given.',
+    actualizada: 'We updated the data processing policy. Review it and confirm whether you authorise it.',
+    pendiente: 'We do not yet have a record of your authorisation to process your personal data.',
+    creada: 'Your account was created, but we could not save your authorisation. Try again.',
+    cambio: 'The policy changed while you were reading it. Review it and tick the box again.',
+    guardado: 'We could not save your authorisation. Check your connection and try again.',
+    guardando: 'Saving…',
+    reintentar: 'Try again',
+    autorizar: 'Authorise and continue',
+    ahoraNo: 'Not now',
+  },
+} as const;
 
 /**
  * Paso posterior al ingreso o al registro.
@@ -30,13 +60,13 @@ export function PasoAutorizacion({
   onListo: () => void;
   onOmitir?: () => void;
 }) {
+  const { language } = useLanguage();
+  const t = TEXTOS[language];
   const esReintento = canal === 'registro';
   const [mostrada, setMostrada] = useState(version);
   const [marcada, setMarcada] = useState(esReintento);
   const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(
-    esReintento ? 'Su cuenta quedó creada, pero no pudimos guardar su autorización. Inténtelo de nuevo.' : null,
-  );
+  const [error, setError] = useState<'creada' | 'cambio' | 'guardado' | null>(esReintento ? 'creada' : null);
 
   // El paso reemplaza al formulario: sin mover el foco, quien usa lector de
   // pantalla no sabe que la vista cambió.
@@ -57,9 +87,9 @@ export function PasoAutorizacion({
         // Cambió el texto: lo que marcó ya no corresponde a lo que se guardaría.
         setMostrada(String(err.cuerpo.versionVigente));
         setMarcada(false);
-        setError('La política cambió mientras la leía. Revísela y vuelva a marcar la casilla.');
+        setError('cambio');
       } else {
-        setError('No pudimos guardar su autorización. Revise su conexión e inténtelo de nuevo.');
+        setError('guardado');
       }
       setGuardando(false);
     }
@@ -68,42 +98,25 @@ export function PasoAutorizacion({
   return (
     <form onSubmit={guardar} className="flex flex-col gap-5">
       <div>
-        <h1
-          ref={titulo}
-          tabIndex={-1}
-          style={{ fontFamily: 'var(--font-serif-elite, serif)', fontWeight: 500, letterSpacing: '-0.02em' }}
-          className="text-3xl text-n-1000 focus:outline-none"
-        >
-          Sus datos personales
+        <h1 ref={titulo} tabIndex={-1} className="font-heading text-4xl leading-tight text-n-1000 focus:outline-none">
+          {t.titulo}
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-n-700">
-          {esReintento
-            ? 'Necesitamos dejar constancia de la autorización que acaba de dar.'
-            : actualizada
-              ? 'Actualizamos la política de tratamiento de datos. Revísela y confirme si la autoriza.'
-              : 'Aún no tenemos constancia de su autorización para tratar sus datos personales.'}
+        <p className="mt-3 text-md leading-normal text-n-700">
+          {esReintento ? t.reintento : actualizada ? t.actualizada : t.pendiente}
         </p>
       </div>
-      <CasillaAutorizacion id="paso-autorizacion" marcada={marcada} onCambio={setMarcada} />
-      <div role="alert" className="text-sm text-danger">
-        {error}
+      <CasillaAutorizacion id="paso-autorizacion" marcada={marcada} onCambio={setMarcada} idioma={language} />
+      <div role="alert" className="text-sm font-medium text-danger empty:-mt-5">
+        {error && t[error]}
       </div>
       <div className="flex flex-col gap-2">
-        <button
-          type="submit"
-          disabled={guardando || !marcada}
-          className={`h-12 w-full rounded-xl bg-n-1000 text-sm font-semibold text-n-0 transition-colors hover:bg-n-800 disabled:cursor-not-allowed disabled:bg-n-200 disabled:text-n-700 ${FOCO}`}
-        >
-          {guardando ? 'Guardando…' : esReintento ? 'Reintentar' : 'Autorizar y continuar'}
-        </button>
+        <Button type="submit" size="lg" loading={guardando} disabled={!marcada} className="w-full">
+          {guardando ? t.guardando : esReintento ? t.reintentar : t.autorizar}
+        </Button>
         {onOmitir && (
-          <button
-            type="button"
-            onClick={onOmitir}
-            className={`h-11 w-full rounded-xl text-sm font-medium text-n-700 transition-colors hover:text-n-1000 ${FOCO}`}
-          >
-            Ahora no
-          </button>
+          <Button variant="ghost" size="lg" onClick={onOmitir} className="w-full" type="button">
+            {t.ahoraNo}
+          </Button>
         )}
       </div>
     </form>

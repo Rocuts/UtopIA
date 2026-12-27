@@ -1,22 +1,20 @@
-export const SPRING = { stiffness: 400, damping: 25 };
-
 export const INITIAL_MSG: Record<string, Record<string, string>> = {
   general: {
-    es: 'Bienvenido a 1+1. Soy su asistente especializado en consultoría contable, tributaria y financiera colombiana.\n\nPuede:\n- **Hacer cualquier pregunta** sobre contabilidad, NIIF, impuestos o finanzas\n- **Subir documentos** (PDF, Excel, Word, imágenes) usando el botón 📎 o arrastrando al chat\n- **Analizar extractos bancarios**, facturas, balances de prueba y más\n\n¿En qué puedo ayudarle?',
-    en: 'Welcome to 1+1. I am your assistant specialized in Colombian accounting, tax and financial consulting.\n\nYou can:\n- **Ask any question** about accounting, IFRS, taxes or finance\n- **Upload documents** (PDF, Excel, Word, images) using the 📎 button or dragging to the chat\n- **Analyze bank statements**, invoices, trial balances and more\n\nHow can I help you?',
+    es: 'Escriba su consulta sobre contabilidad, NIIF, impuestos o finanzas en Colombia. También puede adjuntar un balance, un extracto, una factura o un acto de la DIAN en PDF, Excel, Word o imagen, y preguntar por su contenido.',
+    en: 'Write your question about accounting, IFRS, taxes or finance in Colombia. You can also attach a trial balance, a bank statement, an invoice or a DIAN notice in PDF, Excel, Word or image, and ask about its contents.',
   },
   default: {
-    es: 'Bienvenido a 1+1. Soy su asistente especializado en consultoría contable y tributaria colombiana. ¿En qué puedo ayudarle hoy?',
-    en: 'Welcome to 1+1. I am your assistant specialized in Colombian accounting and tax consulting. How can I help you today?',
+    es: 'Escriba su consulta sobre este caso. Puede adjuntar los documentos de soporte y preguntar por su contenido.',
+    en: 'Write your question about this case. You can attach the supporting documents and ask about their contents.',
   },
 };
 
-// Case-aware starter prompts (shown on empty state)
+// Consultas de ejemplo por caso; se muestran sólo antes de la primera.
 export const STARTER_PROMPTS: Record<string, Record<'es' | 'en', string[]>> = {
   'dian-defense': {
     es: [
       'Recibí un requerimiento especial, ¿cómo respondo?',
-      'Calcula la sanción del Art. 641 por 3 meses de extemporaneidad',
+      'Calcule la sanción del Art. 641 por 3 meses de extemporaneidad',
       '¿Cuáles son mis recursos frente a una liquidación oficial?',
       'Plazo para responder un pliego de cargos',
     ],
@@ -43,21 +41,21 @@ export const STARTER_PROMPTS: Record<string, Record<'es' | 'en', string[]>> = {
   },
   'due-diligence': {
     es: [
-      'Indicadores clave para due diligence financiero',
-      '¿Qué contingencias tributarias revisar?',
+      'Indicadores que debo revisar antes de comprar una empresa',
+      '¿Qué contingencias tributarias debo revisar?',
       'Análisis de razones financieras bajo NIIF',
-      'Red flags contables en una PYME',
+      'Señales de alerta en la contabilidad de una pyme',
     ],
     en: [
       'Key indicators for financial due diligence',
       'Which tax contingencies should I review?',
       'Financial ratio analysis under IFRS',
-      'Accounting red flags in a SME',
+      'Accounting warning signs in an SME',
     ],
   },
   'financial-intelligence': {
     es: [
-      'Calcula el WACC para una empresa de retail',
+      'Calcule el costo de capital (WACC) de una empresa de comercio al detal',
       'Estructura de costos de un restaurante',
       'Punto de equilibrio con estos datos',
       'Proyección de flujo de caja a 3 años',
@@ -72,13 +70,13 @@ export const STARTER_PROMPTS: Record<string, Record<'es' | 'en', string[]>> = {
   default: {
     es: [
       '¿Cuándo debo declarar renta este año?',
-      'Diferencia entre IVA común y simplificado',
+      'Diferencia entre responsable y no responsable de IVA',
       '¿Cómo calculo una sanción por extemporaneidad?',
-      'Explícame el principio de devengado bajo NIIF',
+      'Explique el principio de causación bajo NIIF',
     ],
     en: [
       'When must I file income tax this year?',
-      'Difference between common and simplified VAT',
+      'Difference between VAT-liable and non-VAT-liable',
       'How do I calculate a late-filing sanction?',
       'Explain the accrual principle under IFRS',
     ],

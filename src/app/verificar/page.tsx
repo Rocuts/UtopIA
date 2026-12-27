@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { Footer } from '@/components/layout/Footer';
+import { Header } from '@/components/layout/Header';
 import { VerifyReport } from './VerifyReport';
 
 export const metadata: Metadata = {
@@ -9,5 +11,11 @@ export const metadata: Metadata = {
 };
 
 export default function VerificarPage() {
-  return <VerifyReport />;
+  return (
+    <>
+      <Header />
+      <VerifyReport />
+      <Footer />
+    </>
+  );
 }

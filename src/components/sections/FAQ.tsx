@@ -1,100 +1,42 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import type { ReactNode } from 'react';
 import { ENLACE } from '@/components/privacy/estilos';
+import { CaretDownIcon } from '@/components/ui/icons';
+import { useLanguage } from '@/context/LanguageContext';
 
-const FAQS: Array<{ q: string; a: ReactNode }> = [
-  {
-    q: '¿1+1 reemplaza a mi contador?',
-    a: 'No. 1+1 potencia a su contador o firma con herramientas de IA para análisis más rápidos y fundamentados. El criterio profesional sigue siendo indispensable.',
-  },
-  {
-    q: '¿Qué requerimientos de la DIAN analizan?',
-    a: 'Requerimientos ordinarios y especiales, pliegos de cargos, liquidaciones oficiales y emplazamientos en IVA, renta, retenciones y facturación electrónica.',
-  },
-  {
-    q: '¿Cómo manejan la confidencialidad?',
-    a: (
-      <>
-        La información viaja cifrada y se separa por empresa. Para analizarla la procesan nuestros
-        servidores y proveedores de inteligencia artificial y de alojamiento fuera de Colombia. En la{' '}
-        <Link href="/privacidad" className={ENLACE}>
-          política de tratamiento de datos
-        </Link>{' '}
-        están los proveedores, las finalidades y cómo pedir la copia, la corrección o la supresión de
-        sus datos.
-      </>
-    ),
-  },
-  {
-    q: '¿En qué se diferencia de un software contable?',
-    a: 'Un software contable registra. 1+1 analiza, interpreta normativa, identifica riesgos y genera estrategias accionables — la diferencia entre tener datos y tener inteligencia.',
-  },
-];
+function Question({ q, children }: { q: string; children: ReactNode }) {
+  return (
+    <details className="group border-b border-n-200">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-medium text-n-1000 focus-visible:outline-2 focus-visible:outline-gold-500 [&::-webkit-details-marker]:hidden">
+        {q}
+        <CaretDownIcon
+          size={18}
+          aria-hidden="true"
+          className="shrink-0 text-n-700 transition-transform duration-150 group-open:rotate-180"
+        />
+      </summary>
+      <p className="max-w-[68ch] pb-6 text-md leading-relaxed text-n-700">{children}</p>
+    </details>
+  );
+}
 
 export function FAQ() {
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
-
+  const f = useLanguage().t.faq;
   return (
-    <section
-      id="faq"
-      className="border-t border-n-200"
-      style={{ padding: '84px clamp(22px, 5vw, 56px)' }}
-    >
-      <div className="max-w-[1180px] mx-auto">
-        {/* Section header */}
-        <div className="text-center max-w-[60ch] mx-auto mb-12">
-          <span className="text-xs text-n-500 font-medium block mb-3.5">
-            Preguntas frecuentes
-          </span>
-          <h2
-            className="font-serif-elite font-medium text-n-1000"
-            style={{
-              fontSize: 'clamp(1.9rem, 3.4vw, 2.8rem)',
-              letterSpacing: '-0.02em',
-              lineHeight: 1.08,
-            }}
-          >
-            Lo que suelen preguntarnos.
-          </h2>
-        </div>
-
-        {/* Accordion */}
-        <div className="max-w-[760px] mx-auto">
-          {FAQS.map((faq, idx) => {
-            const isOpen = openIndex === idx;
-            return (
-              <div key={idx} className="border-b border-n-200">
-                <button
-                  onClick={() => setOpenIndex(isOpen ? null : idx)}
-                  className="w-full flex items-center justify-between gap-4 py-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2"
-                  aria-expanded={isOpen}
-                >
-                  <span
-                    className="font-medium text-n-1000 flex-1"
-                    style={{ fontSize: '1.0625rem' }}
-                  >
-                    {faq.q}
-                  </span>
-                  <ChevronDown
-                    className={cn(
-                      'w-[18px] h-[18px] text-gold-600 flex-shrink-0 transition-transform duration-200',
-                      isOpen && 'rotate-180',
-                    )}
-                    aria-hidden="true"
-                  />
-                </button>
-                {isOpen && (
-                  <div className="pb-5 text-n-600 leading-[1.65] max-w-[64ch]" style={{ fontSize: '0.9375rem' }}>
-                    {faq.a}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+    <section id="faq" className="mx-auto max-w-[1240px] px-5 py-20 md:px-8 md:py-24">
+      <div className="max-w-3xl">
+        <h2 className="font-heading text-4xl leading-tight text-n-1000">{f.title}</h2>
+        <div className="mt-6 border-t border-n-900">
+          {f.items.map((item) => (
+            <Question key={item.q} q={item.q}>{item.a}</Question>
+          ))}
+          <Question q={f.privacyQ}>
+            {f.privacyBefore}
+            <Link href="/privacidad" className={ENLACE}>{f.privacyLink}</Link>
+            {f.privacyAfter}
+          </Question>
         </div>
       </div>
     </section>

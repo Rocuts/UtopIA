@@ -12,13 +12,14 @@
 // cifras son idénticas a la clasificación por grupo.
 // ---------------------------------------------------------------------------
 
-import { CalendarClock, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 
+import { Button } from '@/components/ui/Button';
 import type { Dictionary } from '@/lib/i18n/dictionaries';
 import { MAX_VENCIMIENTOS_DECLARADOS, type Vencimiento } from '@/lib/upload/ingest-directives';
 
 import { parseMaturityOverrideCode } from './niifIntakeValidation';
+import { FIELD, LABEL, TEXT_BUTTON } from './pieces';
 
 type Copy = Dictionary['niifIntake'];
 
@@ -58,17 +59,16 @@ export function MaturityOverridesEditor({
   };
 
   return (
-    <details className="rounded-lg border border-n-200 bg-n-0 px-4 py-3" open={entries.length > 0}>
-      <summary className="flex items-center gap-2 cursor-pointer text-sm font-semibold text-n-1000">
-        <CalendarClock className="w-4 h-4 text-gold-500" aria-hidden />
+    <details className="border-y border-n-200 py-3" open={entries.length > 0}>
+      <summary className="cursor-pointer text-md font-medium text-n-1000">
         {t.maturityTitle}
       </summary>
-      <div className="mt-3 space-y-3">
-        <p className="text-xs text-n-700">{t.maturityHint}</p>
+      <div className="mt-3 space-y-4">
+        <p className="text-sm leading-body text-n-700">{t.maturityHint}</p>
 
-        <div className="flex flex-wrap items-end gap-2">
-          <div>
-            <label htmlFor="niif-maturity-code" className="block text-xs font-medium text-n-700 mb-1">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-36">
+            <label htmlFor="niif-maturity-code" className={LABEL}>
               {t.maturityCodeLabel}
             </label>
             <input
@@ -89,63 +89,65 @@ export function MaturityOverridesEditor({
               placeholder={t.maturityCodePlaceholder}
               aria-invalid={error !== null}
               aria-describedby={error ? 'niif-maturity-error' : undefined}
-              className="w-32 px-3 py-2 rounded-lg border border-n-200 text-sm text-n-1000 bg-n-0 placeholder:text-n-400 focus:outline-none focus:border-gold-500 focus:ring-1 focus:ring-gold-500"
+              className={FIELD}
             />
           </div>
-          <div>
-            <label htmlFor="niif-maturity-term" className="block text-xs font-medium text-n-700 mb-1">
+          <div className="w-44">
+            <label htmlFor="niif-maturity-term" className={LABEL}>
               {t.maturityTermLabel}
             </label>
             <select
               id="niif-maturity-term"
               value={term}
               onChange={(e) => setTerm(e.target.value as Vencimiento)}
-              className="px-3 py-2 rounded-lg border border-n-200 text-sm text-n-1000 bg-n-0 focus:outline-none focus:border-gold-500 focus:ring-1 focus:ring-gold-500"
+              className={FIELD}
             >
               <option value="corriente">{t.maturityCurrent}</option>
               <option value="no_corriente">{t.maturityNonCurrent}</option>
             </select>
           </div>
-          <button
-            type="button"
-            onClick={add}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-n-300 text-xs font-medium text-n-800 hover:border-gold-500 hover:text-n-1000 focus:outline-none focus:ring-1 focus:ring-gold-500"
-          >
-            <Plus className="w-3.5 h-3.5" aria-hidden />
+          <Button variant="secondary" onClick={add}>
             {t.maturityAdd}
-          </button>
+          </Button>
         </div>
         {error && (
-          <p id="niif-maturity-error" className="text-2xs text-danger">
+          <p id="niif-maturity-error" role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
 
         {entries.length === 0 ? (
-          <p className="text-xs text-n-600">{t.maturityEmpty}</p>
+          <p className="text-sm text-n-700">{t.maturityEmpty}</p>
         ) : (
-          <ul className="space-y-1">
-            {entries.map(([codigo, plazo]) => (
-              <li
-                key={codigo}
-                className="flex items-center justify-between gap-2 rounded-md bg-n-50 px-3 py-1.5 text-xs text-n-800"
-              >
-                <span>
-                  <span className="font-mono font-medium text-n-1000">{codigo}</span>
-                  {' → '}
-                  {plazo === 'corriente' ? t.maturityCurrent : t.maturityNonCurrent}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => remove(codigo)}
-                  aria-label={`${t.maturityRemove} ${codigo}`}
-                  className="text-n-700 hover:text-n-1000 focus:outline-none focus:ring-1 focus:ring-gold-500 rounded"
-                >
-                  <X className="w-3.5 h-3.5" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <table className="tabla">
+            <thead>
+              <tr>
+                <th scope="col">{t.maturityCodeLabel}</th>
+                <th scope="col">{t.maturityTermLabel}</th>
+                <th scope="col">
+                  <span className="sr-only">{t.maturityRemove}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map(([codigo, plazo]) => (
+                <tr key={codigo}>
+                  <th scope="row">{codigo}</th>
+                  <td>{plazo === 'corriente' ? t.maturityCurrent : t.maturityNonCurrent}</td>
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => remove(codigo)}
+                      aria-label={`${t.maturityRemove} ${codigo}`}
+                      className={TEXT_BUTTON}
+                    >
+                      {t.maturityRemove}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
     </details>

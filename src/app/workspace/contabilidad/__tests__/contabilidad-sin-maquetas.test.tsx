@@ -79,14 +79,18 @@ describe('páginas de contabilidad sin cifras de maqueta', () => {
     }
   }
 
-  it('el listado de asientos se declara «en preparación» con rótulo visible', () => {
+  // Antes la página se declaraba «en preparación»; ahora lista los asientos de
+  // la API. Mientras carga no muestra filas ni cifras.
+  it('el listado de asientos monta el libro diario real, sin rótulo de maqueta', () => {
     langRef.value = 'es';
-    expect(visibleText(renderToStaticMarkup(<Asientos />))).toContain(
-      'Módulo en preparación — sin datos de su empresa',
-    );
-    langRef.value = 'en';
-    expect(visibleText(renderToStaticMarkup(<Asientos />))).toContain(
-      'Module in preparation — no data from your company',
+    const text = visibleText(renderToStaticMarkup(<Asientos />));
+    expect(text).toContain('Asientos');
+    expect(text).toContain('Todos los periodos');
+    expect(text).not.toContain('Módulo en preparación');
+    const leer = (f: string) => fs.readFileSync(path.resolve(process.cwd(), f), 'utf8');
+    expect(leer('src/app/workspace/contabilidad/asientos/page.tsx')).toMatch(/<JournalList \/>/);
+    expect(leer('src/components/workspace/accounting/EntriesTable.tsx')).toContain(
+      'fetch(`/api/accounting/journal?',
     );
   });
 

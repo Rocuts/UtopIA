@@ -17,21 +17,26 @@ import { describe, expect, it } from 'vitest';
 import { RUNWAY_ESCENARIOS } from '@/lib/kpis/runway';
 import { runwayProjectionTexts } from '../RunwayProjection';
 
+const rotulos = (language: 'es' | 'en') =>
+  runwayProjectionTexts(language)
+    .scenarios.map((s) => `${s.name}: ${s.label}`)
+    .join('\n');
+
 describe('RunwayProjection — rótulos de los escenarios', () => {
-  it('el subtítulo por defecto usa los rótulos de RUNWAY_ESCENARIOS (es)', () => {
-    const t = runwayProjectionTexts('es');
-    expect(t.subtitle).toContain(RUNWAY_ESCENARIOS.conservador.rotulo);
-    expect(t.subtitle).toContain(RUNWAY_ESCENARIOS.agresivo.rotulo);
-    expect(t.subtitle).toMatch(/no es un pronóstico/);
+  it('los supuestos usan los rótulos de RUNWAY_ESCENARIOS (es)', () => {
+    const t = rotulos('es');
+    expect(t).toContain(RUNWAY_ESCENARIOS.conservador.rotulo);
+    expect(t).toContain(RUNWAY_ESCENARIOS.agresivo.rotulo);
+    expect(t).toMatch(/no es un pronóstico/);
   });
 
   it('en inglés usa los rótulos en inglés y no mezcla español', () => {
     const t = runwayProjectionTexts('en');
-    expect(t.subtitle).toContain(RUNWAY_ESCENARIOS.conservador.rotuloEn);
-    expect(t.subtitle).toContain(RUNWAY_ESCENARIOS.agresivo.rotuloEn);
-    expect(t.subtitle).not.toMatch(/Supuesto|conservador|agresivo/);
+    expect(rotulos('en')).toContain(RUNWAY_ESCENARIOS.conservador.rotuloEn);
+    expect(rotulos('en')).toContain(RUNWAY_ESCENARIOS.agresivo.rotuloEn);
+    expect(rotulos('en')).not.toMatch(/Supuesto|conservador|agresivo/);
     expect(t.series).toEqual({ base: 'Base', conservador: 'Conservative', agresivo: 'Aggressive' });
-    expect(t.title).toMatch(/Cash runway/);
+    expect(t.title).toBe('Projected cash over 36 months');
   });
 
   it('el componente no vuelve a escribir los porcentajes a mano', () => {

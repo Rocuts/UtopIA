@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 // La leyenda ('Base / Conservador / Agresivo') la escribía el componente a
 // mano; ahora los nombres de las series salen de RUNWAY_ESCENARIOS /
-// RUNWAY_SERIE_BASE (src/lib/kpis/runway.ts) en es/en, como el subtítulo.
+// RUNWAY_SERIE_BASE (src/lib/kpis/runway.ts) en es/en, como los supuestos.
 // El idioma lo decide el llamador con `language` (patrón de los gráficos).
 // ---------------------------------------------------------------------------
 
@@ -51,15 +51,17 @@ describe('RunwayProjection — leyenda desde RUNWAY_ESCENARIOS', () => {
     expect(RUNWAY_ESCENARIOS.agresivo.nombreEn).toBe('Aggressive');
   });
 
-  it('el subtítulo por defecto no cambia de contenido y sale del mismo catálogo', () => {
-    expect(runwayProjectionTexts('es').subtitle).toBe(
-      `Base: tendencia del periodo · Conservador: ${RUNWAY_ESCENARIOS.conservador.rotulo} · ` +
-        `Agresivo: ${RUNWAY_ESCENARIOS.agresivo.rotulo}`,
-    );
-    expect(runwayProjectionTexts('en').subtitle).toBe(
-      `Base: period trend · Conservative: ${RUNWAY_ESCENARIOS.conservador.rotuloEn} · ` +
-        `Aggressive: ${RUNWAY_ESCENARIOS.agresivo.rotuloEn}`,
-    );
+  it('cada escenario lleva su supuesto, tomado del mismo catálogo', () => {
+    expect(runwayProjectionTexts('es').scenarios).toEqual([
+      { name: 'Base', label: RUNWAY_SERIE_BASE.rotulo },
+      { name: 'Conservador', label: RUNWAY_ESCENARIOS.conservador.rotulo },
+      { name: 'Agresivo', label: RUNWAY_ESCENARIOS.agresivo.rotulo },
+    ]);
+    expect(runwayProjectionTexts('en').scenarios).toEqual([
+      { name: 'Base', label: RUNWAY_SERIE_BASE.rotuloEn },
+      { name: 'Conservative', label: RUNWAY_ESCENARIOS.conservador.rotuloEn },
+      { name: 'Aggressive', label: RUNWAY_ESCENARIOS.agresivo.rotuloEn },
+    ]);
   });
 
   it('con language="en" la leyenda y las series del gráfico salen en inglés', () => {

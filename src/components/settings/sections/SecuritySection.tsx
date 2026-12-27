@@ -1,85 +1,116 @@
 'use client';
 
-/**
- * SecuritySection — Amber advisory card explaining today's localStorage-based
- * persistence and the Sprint 3 encrypted vault plan. Read-only; no actions.
- */
-
-import { Shield, KeyRound } from 'lucide-react';
-import { EliteCard } from '@/components/ui/EliteCard';
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { controlClass, Field, LinkButton, Notice } from '@/components/workspace/accounting/ui';
 import { useLanguage } from '@/context/LanguageContext';
-import { cn } from '@/lib/utils';
-
-const STORAGE_KEYS = [
-  { id: 'theme', key: 'utopia-theme' },
-  { id: 'density', key: 'utopia-density' },
-  { id: 'language', key: 'language' },
-  { id: 'erp', key: 'utopia_erp_connections' },
-  { id: 'conversations', key: 'utopia_conversations' },
-] as const;
-
-type KeyId = (typeof STORAGE_KEYS)[number]['id'];
+import { authClient } from '@/lib/auth/client';
+import { DataRows, Section } from '../Section';
 
 export function SecuritySection() {
-  const { t } = useLanguage();
-  return (
-    <EliteCard variant="glass" padding="lg">
-      <EliteCard.Header>
-        <div className="flex items-center gap-2.5">
-          <Shield className="w-5 h-5 text-gold-500" aria-hidden="true" />
-          <h2 className="font-serif-elite text-xl leading-tight font-medium tracking-tight text-n-1000">
-            {t.settings.sections.security}
-          </h2>
-        </div>
-      </EliteCard.Header>
-      <EliteCard.Body>
-        <div className="flex flex-col gap-5">
-          <div
-            role="note"
-            className={cn(
-              'flex gap-3 p-4 rounded-lg',
-              'bg-gold-500/8 border border-gold-500/30',
-            )}
-          >
-            <KeyRound
-              className="w-5 h-5 shrink-0 text-gold-500 mt-0.5"
-              aria-hidden="true"
-            />
-            <div className="flex flex-col gap-1.5">
-              <h3 className="text-sm font-semibold text-n-1000">
-                {t.settings.security.title}
-              </h3>
-              <p className="text-sm text-n-700 leading-relaxed">
-                {t.settings.security.advisory}
-              </p>
-            </div>
-          </div>
+  const { t, language } = useLanguage();
+  const s = t.workspace.settings;
+  const { data: session, isPending } = authClient.useSession();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
-          <div>
-            <p className="text-xs text-n-600 font-medium mb-3">
-              {t.settings.security.keysLabel}
-            </p>
-            <ul className="flex flex-col gap-1.5">
-              {STORAGE_KEYS.map(({ id, key }) => (
-                <li
-                  key={id}
-                  className={cn(
-                    'flex items-center justify-between gap-3 px-3 py-2 rounded-md',
-                    'bg-n-100/50 border border-gold-500/10',
-                  )}
-                >
-                  <span className="text-sm text-n-900">
-                    {t.settings.security.keys[id as KeyId]}
-                  </span>
-                  <code className="font-mono text-xs-mono text-n-600 truncate">
-                    {key}
-                  </code>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </EliteCard.Body>
-    </EliteCard>
+  if (!session) {
+    return (
+      <Section title={s.navSecurity} desc={isPending ? undefined : s.securityAnonymous}>
+        {isPending ? (
+          <p role="status" className="text-sm text-n-700">{s.securityLoading}</p>
+        ) : (
+          <LinkButton href="/login" variant="primary">{s.signIn}</LinkButton>
+        )}
+      </Section>
+    );
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setMessage(null);
+    const { error } = await authClient.changePassword({
+      currentPassword,
+      newPassword,
+      revokeOtherSessions: true,
+    });
+    setSaving(false);
+    if (error) {
+      setMessage({ ok: false, text: error.message ?? s.passwordError });
+      return;
+    }
+    setCurrentPassword('');
+    setNewPassword('');
+    setMessage({ ok: true, text: s.passwordOk });
+  }
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    await authClient.signOut();
+    // Recarga completa a propósito: descarta el estado de la sesión cerrada.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = '/login';
+  }
+
+  return (
+    <>
+      <Section title={s.sessionTitle}>
+        <DataRows
+          rows={[
+            { key: 'cuenta', label: s.sessionAccount, value: session.user.email },
+            {
+              key: 'expira',
+              label: s.sessionExpires,
+              value: new Date(session.session.expiresAt).toLocaleDateString(language === 'es' ? 'es-CO' : 'en-US', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              }),
+            },
+          ]}
+        />
+        <Button className="mt-4" variant="secondary" loading={signingOut} onClick={() => void handleSignOut()}>
+          {s.signOut}
+        </Button>
+      </Section>
+      <Section title={s.passwordTitle} desc={s.passwordDesc}>
+        <form onSubmit={handleChangePassword} className="max-w-sm space-y-4">
+          <Field label={s.passwordCurrent} htmlFor="password-current">
+            <input
+              id="password-current"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className={controlClass}
+            />
+          </Field>
+          <Field label={s.passwordNew} htmlFor="password-new" hint={s.passwordHint}>
+            <input
+              id="password-new"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className={controlClass}
+            />
+          </Field>
+          {message &&
+            (message.ok ? (
+              <p role="status" className="text-sm text-n-1000">{message.text}</p>
+            ) : (
+              <Notice alert>{message.text}</Notice>
+            ))}
+          <Button type="submit" loading={saving}>{s.passwordUpdate}</Button>
+        </form>
+      </Section>
+    </>
   );
 }

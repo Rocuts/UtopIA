@@ -1,29 +1,14 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { usePathname, useRouter } from 'next/navigation';
+import { MagnifyingGlassIcon } from '@/components/ui/icons';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import { trapTabKey } from '@/hooks/useFocusTrap';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
-import {
-  Search,
-  MessageSquarePlus,
-  FileDown,
-  FolderPlus,
-  LayoutDashboard,
-  Trash2,
-  Mic,
-  Shield,
-  Receipt,
-  Scale,
-  Brain,
-  Clock,
-  Command,
-  CornerDownLeft,
-  ArrowUp,
-  ArrowDown,
-} from 'lucide-react';
+import { listConversations } from '@/lib/storage/conversation-history';
 import { cn } from '@/lib/utils';
-import { listConversations, type Conversation } from '@/lib/storage/conversation-history';
+import { caseName } from './chat/CaseHeader';
+import { NAV } from './shell/nav-map';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -38,101 +23,85 @@ interface CommandPaletteProps {
 
 interface CommandItem {
   id: string;
-  icon: typeof Search;
   title: string;
-  subtitle?: string;
-  shortcut?: string;
-  section: 'actions' | 'usecases' | 'recent';
+  /** Dónde queda la pantalla o de qué tipo es la consulta. */
+  detail?: string;
+  /** Pantalla que abre. Sin `href`, la acción la resuelve el shell. */
+  href?: string;
+  useCase?: string;
+  section: 'actions' | 'screens' | 'usecases' | 'recent';
 }
-
-// ---------------------------------------------------------------------------
-// i18n labels
-// ---------------------------------------------------------------------------
 
 const LABELS = {
   es: {
-    placeholder: 'Buscar comandos, casos de uso...',
-    actions: 'Acciones rápidas',
-    usecases: 'Casos de uso',
-    recent: 'Casos recientes',
-    noResults: 'Sin resultados',
+    name: 'Buscar en 1+1',
+    placeholder: 'Buscar una pantalla o una acción',
+    actions: 'Acciones',
+    screens: 'Pantallas',
+    usecases: 'Consultas',
+    recent: 'Consultas recientes',
+    noResults: 'Nada coincide con esa búsqueda. Pruebe con el nombre de la pantalla.',
     newConsultation: 'Nueva consulta',
-    newConsultationSub: 'Iniciar una conversación nueva',
-    openIntake: 'Abrir nuevo caso',
-    openIntakeSub: 'Intake — todos los tipos de caso',
-    openComando: 'Centro de Comando (pilares)',
-    openComandoSub: 'Tablero ejecutivo de los 4 pilares',
-    exportPdf: 'Exportar PDF',
-    exportPdfSub: 'Descargar el análisis actual',
-    clearChat: 'Limpiar chat',
-    clearChatSub: 'Borrar la conversación actual',
-    toggleVoice: 'Activar voz',
-    toggleVoiceSub: 'Entrada por micrófono',
-    dianDefense: 'Defensa DIAN',
-    dianDefenseSub: 'Requerimientos y recursos tributarios',
-    taxRefund: 'Devolución de impuestos',
-    taxRefundSub: 'Solicitudes de saldo a favor',
-    dueDiligence: 'Due Diligence',
-    dueDiligenceSub: 'Revisión de cumplimiento fiscal',
-    financialIntel: 'Inteligencia financiera',
-    financialIntelSub: 'Análisis de riesgos SAGRILAFT',
+    openIntake: 'Caso nuevo',
+    exportPdf: 'Descargar la consulta abierta en PDF',
+    clearChat: 'Cerrar la consulta abierta',
+    settings: 'Configuración',
+    consult: 'Consultar',
+    close: 'Cerrar',
+    untitled: 'Sin título',
+    hint: 'Flechas para moverse, Enter para abrir, Esc para cerrar',
   },
   en: {
-    placeholder: 'Search commands, use cases...',
-    actions: 'Quick actions',
-    usecases: 'Use cases',
-    recent: 'Recent cases',
-    noResults: 'No results',
+    name: 'Search 1+1',
+    placeholder: 'Search for a screen or an action',
+    actions: 'Actions',
+    screens: 'Screens',
+    usecases: 'Consultations',
+    recent: 'Recent consultations',
+    noResults: 'Nothing matches that search. Try the name of the screen.',
     newConsultation: 'New consultation',
-    newConsultationSub: 'Start a new conversation',
-    openIntake: 'Open new case',
-    openIntakeSub: 'Intake — every case type',
-    openComando: 'Command Center (pillars)',
-    openComandoSub: 'Executive board of the 4 pillars',
-    exportPdf: 'Export PDF',
-    exportPdfSub: 'Download the current analysis',
-    clearChat: 'Clear chat',
-    clearChatSub: 'Clear the current conversation',
-    toggleVoice: 'Toggle voice',
-    toggleVoiceSub: 'Microphone input',
-    dianDefense: 'DIAN Defense',
-    dianDefenseSub: 'Tax requirements and appeals',
-    taxRefund: 'Tax refund',
-    taxRefundSub: 'Credit balance requests',
-    dueDiligence: 'Due Diligence',
-    dueDiligenceSub: 'Tax compliance review',
-    financialIntel: 'Financial Intelligence',
-    financialIntelSub: 'SAGRILAFT risk analysis',
+    openIntake: 'New case',
+    exportPdf: 'Download the open consultation as PDF',
+    clearChat: 'Close the open consultation',
+    settings: 'Settings',
+    consult: 'Ask about',
+    close: 'Close',
+    untitled: 'Untitled',
+    hint: 'Arrow keys to move, Enter to open, Esc to close',
   },
 } as const;
 
-// ---------------------------------------------------------------------------
-// Fuzzy match helper
-// ---------------------------------------------------------------------------
+/** Consultas que el shell sabe abrir, con el tipo de caso que les da nombre. */
+const CONSULTATIONS = [
+  ['dian-defense', 'dian-defense'],
+  ['tax-refund', 'tax-refund'],
+  ['due-diligence', 'due-diligence'],
+  ['financial-intel', 'financial-intelligence'],
+] as const;
 
-function fuzzyMatch(query: string, text: string): boolean {
-  const q = query.toLowerCase();
-  const t = text.toLowerCase();
-  let qi = 0;
-  for (let ti = 0; ti < t.length && qi < q.length; ti++) {
-    if (t[ti] === q[qi]) qi++;
-  }
-  return qi === q.length;
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+/** Todas las palabras de la búsqueda, sin importar tildes ni orden. */
+function matches(query: string, item: CommandItem): boolean {
+  const text = plain(`${item.title} ${item.detail ?? ''}`);
+  return plain(query)
+    .split(/\s+/)
+    .every((word) => text.includes(word));
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
-function readRecentItems(): CommandItem[] {
+function readRecentItems(language: 'es' | 'en'): CommandItem[] {
   return listConversations()
     .slice(0, 5)
-    .map((c: Conversation) => ({
+    .map((c) => ({
       id: `recent-${c.id}`,
-      icon: Clock,
-      title: c.title,
-      subtitle: c.useCase,
-      section: 'recent' as const,
+      title: c.title || LABELS[language].untitled,
+      detail: caseName(c.useCase, language),
+      useCase: c.useCase,
+      section: 'recent',
     }));
 }
 
@@ -143,25 +112,39 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
   const listRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
-  const prefersReduced = useReducedMotion();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { setActiveCase, setActiveCaseType, setActiveMode, setActiveUseCase } = useWorkspace();
   const t = LABELS[language];
 
   // Build static items -------------------------------------------------------
 
-  const staticItems = useMemo<CommandItem[]>(() => [
-    // Quick Actions
-    { id: 'open-intake',      icon: FolderPlus,        title: t.openIntake,      subtitle: t.openIntakeSub,      shortcut: 'I', section: 'actions' },
-    { id: 'open-comando',     icon: LayoutDashboard,   title: t.openComando,     subtitle: t.openComandoSub,     section: 'actions' },
-    { id: 'new-consultation', icon: MessageSquarePlus, title: t.newConsultation, subtitle: t.newConsultationSub, shortcut: 'N', section: 'actions' },
-    { id: 'export-pdf',       icon: FileDown,          title: t.exportPdf,       subtitle: t.exportPdfSub,       shortcut: 'E', section: 'actions' },
-    { id: 'clear-chat',       icon: Trash2,            title: t.clearChat,       subtitle: t.clearChatSub,       shortcut: 'D', section: 'actions' },
-    { id: 'toggle-voice',     icon: Mic,               title: t.toggleVoice,     subtitle: t.toggleVoiceSub,     shortcut: 'V', section: 'actions' },
-    // Use Cases
-    { id: 'dian-defense',     icon: Shield,  title: t.dianDefense,   subtitle: t.dianDefenseSub,   section: 'usecases' },
-    { id: 'tax-refund',       icon: Receipt, title: t.taxRefund,     subtitle: t.taxRefundSub,     section: 'usecases' },
-    { id: 'due-diligence',    icon: Scale,   title: t.dueDiligence,  subtitle: t.dueDiligenceSub,  section: 'usecases' },
-    { id: 'financial-intel',  icon: Brain,   title: t.financialIntel, subtitle: t.financialIntelSub, section: 'usecases' },
-  ], [t]);
+  const staticItems = useMemo<CommandItem[]>(() => {
+    const screens = NAV.flatMap((section) => [
+      section,
+      ...(section.children ?? []).map((child) => ({ ...child, parent: section[language] })),
+    ]);
+    return [
+      { id: 'open-intake', title: t.openIntake, section: 'actions' },
+      { id: 'new-consultation', title: t.newConsultation, useCase: 'general', section: 'actions' },
+      { id: 'export-pdf', title: t.exportPdf, section: 'actions' },
+      { id: 'clear-chat', title: t.clearChat, section: 'actions' },
+      ...screens.map((screen): CommandItem => ({
+        id: screen.href.slice(1).replaceAll('/', '-'),
+        title: screen[language],
+        detail: 'parent' in screen ? (screen.parent as string) : undefined,
+        href: screen.href,
+        section: 'screens',
+      })),
+      { id: 'workspace-settings', title: t.settings, href: '/workspace/settings', section: 'screens' },
+      ...CONSULTATIONS.map(([id, useCase]): CommandItem => ({
+        id,
+        title: `${t.consult} ${caseName(useCase, language).toLowerCase().replace('dian', 'DIAN')}`,
+        useCase,
+        section: 'usecases',
+      })),
+    ];
+  }, [t, language]);
 
   // Load recent conversations ------------------------------------------------
 
@@ -176,7 +159,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
     if (isOpen) {
       setQuery('');
       setSelectedIndex(0);
-      setRecentItems(readRecentItems());
+      setRecentItems(readRecentItems(language));
     }
   }
 
@@ -185,12 +168,8 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
   const allItems = useMemo(() => [...staticItems, ...recentItems], [staticItems, recentItems]);
 
   const filteredItems = useMemo(() => {
-    if (!query.trim()) return allItems;
-    return allItems.filter(
-      (item) =>
-        fuzzyMatch(query, item.title) ||
-        (item.subtitle && fuzzyMatch(query, item.subtitle))
-    );
+    const trimmed = query.trim();
+    return trimmed ? allItems.filter((item) => matches(trimmed, item)) : allItems;
   }, [query, allItems]);
 
   // Group by section ----------------------------------------------------------
@@ -198,9 +177,10 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
   const grouped = useMemo(() => {
     const sections: { key: string; label: string; items: CommandItem[] }[] = [];
     const sectionOrder: { key: CommandItem['section']; label: string }[] = [
-      { key: 'actions',  label: t.actions },
+      { key: 'actions', label: t.actions },
+      { key: 'recent', label: t.recent },
+      { key: 'screens', label: t.screens },
       { key: 'usecases', label: t.usecases },
-      { key: 'recent',   label: t.recent },
     ];
     for (const s of sectionOrder) {
       const items = filteredItems.filter((i) => i.section === s.key);
@@ -223,7 +203,6 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
         typeof document !== 'undefined'
           ? (document.activeElement as HTMLElement | null)
           : null;
-      // Auto-focus with a small delay to let the animation begin
       requestAnimationFrame(() => {
         inputRef.current?.focus();
       });
@@ -234,8 +213,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
     }
   }, [isOpen]);
 
-  // Close on Escape — document-level so focus loss during the spring
-  // animation doesn't swallow the event. ------------------------------------
+  // Escape se escucha en el documento: funciona aunque el foco se haya perdido.
 
   useEffect(() => {
     if (!isOpen) return;
@@ -264,10 +242,24 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
 
   const handleSelect = useCallback(
     (item: CommandItem) => {
-      onAction?.(item.id);
+      if (item.useCase) {
+        // La consulta se abre con su tipo de caso, y en la pantalla que la muestra.
+        setActiveUseCase(item.useCase);
+        setActiveCaseType('general_chat');
+        setActiveMode('chat');
+      }
+      if (item.href === '/workspace') {
+        // «Inicio» es el tablero: suelta la consulta o el informe abierto.
+        setActiveCase(null);
+        setActiveCaseType(null);
+        setActiveMode('chat');
+      }
+      if (item.href) router.push(item.href);
+      else onAction?.(item.id);
+      if (item.useCase && pathname !== '/workspace') router.push('/workspace');
       onClose();
     },
-    [onAction, onClose]
+    [onAction, onClose, pathname, router, setActiveCase, setActiveCaseType, setActiveMode, setActiveUseCase]
   );
 
   // Keyboard handler ----------------------------------------------------------
@@ -284,7 +276,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
           setSelectedIndex((activeIndex - 1 + flatItems.length) % Math.max(1, flatItems.length));
           break;
         case 'Enter':
-          // Sólo desde la búsqueda: sobre el botón «esc», Enter debe cerrar.
+          // Sólo desde la búsqueda: sobre «Cerrar», Enter debe cerrar.
           if (e.target !== inputRef.current) return;
           e.preventDefault();
           if (flatItems[activeIndex]) handleSelect(flatItems[activeIndex]);
@@ -299,188 +291,108 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
     [flatItems, activeIndex, handleSelect]
   );
 
-  // Global Cmd+K / Ctrl+K toggle lives in the parent shell. Escape is
-  // handled by a document-level listener (above) so focus loss during the
-  // open animation doesn't swallow it.
-
-  // Track flat index across sections ------------------------------------------
+  if (!isOpen) return null;
 
   let flatIndex = -1;
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          {/* Backdrop — z-[80] sits above the EliteHeader (z-50) and its
-              user-menu dropdown (z-[60]) so an open dropdown doesn't bleed
-              through the palette overlay. Stays below GlassModal/IntakeModal
-              (z-[100]) which can co-exist (e.g. palette opens an intake). */}
-          <motion.div
-            className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-[2px]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            onClick={onClose}
-            aria-hidden="true"
-          />
+    <>
+      {/* z-[80]: sobre la cabecera y sus menús, bajo los modales (z-[100]). */}
+      <div className="fixed inset-0 z-[80] bg-black/50" onClick={onClose} aria-hidden="true" />
 
-          {/* Palette */}
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={language === 'es' ? 'Paleta de comandos' : 'Command palette'}
-            className="fixed inset-0 z-[80] flex items-start justify-center pt-[min(20vh,160px)]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-          >
-            <motion.div
-              ref={panelRef}
-              className="w-full max-w-[560px] mx-4 glass-elite-elevated rounded-xl overflow-hidden"
-              initial={prefersReduced ? false : { scale: 0.96, y: -8 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={prefersReduced ? undefined : { scale: 0.96, y: -8 }}
-              transition={
-                prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 32 }
-              }
-              onKeyDown={handleKeyDown}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.name}
+        className="pointer-events-none fixed inset-0 z-[80] flex items-start justify-center px-4 pt-[min(12vh,120px)]"
+      >
+        <div
+          ref={panelRef}
+          onKeyDown={handleKeyDown}
+          className="pointer-events-auto w-full max-w-[600px] overflow-hidden rounded-md border border-n-200 bg-n-0 shadow-e3"
+        >
+          <div className="flex items-center gap-3 border-b border-n-200 pl-4 pr-2">
+            <MagnifyingGlassIcon size={18} className="shrink-0 text-n-700" aria-hidden="true" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setSelectedIndex(0);
+              }}
+              placeholder={t.placeholder}
+              className="h-12 min-w-0 flex-1 bg-transparent text-md text-n-1000 outline-none placeholder:text-n-600"
+              aria-label={t.placeholder}
+              aria-activedescendant={flatItems[activeIndex] ? `cmd-item-${flatItems[activeIndex].id}` : undefined}
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="command-palette-list"
+              aria-autocomplete="list"
+            />
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-10 rounded-md px-3 text-sm text-n-700 hover:bg-n-100 hover:text-n-1000 focus-visible:outline-2 focus-visible:outline-gold-500"
             >
-              {/* Search input */}
-              <div className="flex items-center gap-3 px-4 border-b border-n-200">
-                <Search className="w-4 h-4 text-n-600 shrink-0" aria-hidden="true" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setSelectedIndex(0);
-                  }}
-                  placeholder={t.placeholder}
-                  className="flex-1 h-12 bg-transparent text-sm font-mono text-n-1000 placeholder:text-n-500 outline-none"
-                  aria-label={t.placeholder}
-                  aria-activedescendant={flatItems[activeIndex] ? `cmd-item-${flatItems[activeIndex].id}` : undefined}
-                  role="combobox"
-                  aria-expanded="true"
-                  aria-controls="command-palette-list"
-                  aria-autocomplete="list"
-                />
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label={language === 'es' ? 'esc — Cerrar paleta' : 'esc — Close palette'}
-                  className="inline-flex min-h-6 items-center gap-0.5 text-2xs text-n-700 font-mono outline-none rounded-xs hover:text-n-900 focus-visible:ring-1 focus-visible:ring-gold-500 transition-colors cursor-pointer"
-                >
-                  <kbd className="bg-n-100 border border-n-300 text-n-800 px-1.5 py-0.5 rounded-xs">esc</kbd>
-                </button>
-              </div>
+              {t.close}
+            </button>
+          </div>
 
-              {/* Results list */}
-              <div
-                ref={listRef}
-                id="command-palette-list"
-                role="listbox"
-                aria-label={language === 'es' ? 'Comandos' : 'Commands'}
-                data-lenis-prevent
-                className="max-h-[min(50vh,400px)] overflow-y-auto analysis-scroll"
-              >
-                {flatItems.length === 0 ? (
-                  <div className="px-4 py-8 text-center text-sm text-n-700">
-                    {t.noResults}
+          <div
+            ref={listRef}
+            id="command-palette-list"
+            role="listbox"
+            aria-label={t.name}
+            data-lenis-prevent
+            className="styled-scrollbar max-h-[min(60vh,480px)] overflow-y-auto pb-2"
+          >
+            {flatItems.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-n-700">{t.noResults}</p>
+            ) : (
+              grouped.map((section) => (
+                <div key={section.key} role="group" aria-labelledby={`cmd-section-${section.key}`}>
+                  <div
+                    id={`cmd-section-${section.key}`}
+                    role="presentation"
+                    className="px-4 pb-1 pt-4 text-xs text-n-600"
+                  >
+                    {section.label}
                   </div>
-                ) : (
-                  grouped.map((section) => (
-                    <div
-                      key={section.key}
-                      role="group"
-                      aria-labelledby={`cmd-section-${section.key}`}
-                      className="py-2"
-                    >
-                      {/* Section header */}
-                      <div id={`cmd-section-${section.key}`} role="presentation" className="px-4 pb-1.5 pt-1 text-2xs text-n-700 font-mono font-medium select-none">
-                        {section.label}
-                      </div>
+                  {section.items.map((item) => {
+                    flatIndex++;
+                    const isSelected = flatIndex === activeIndex;
+                    const currentIndex = flatIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        id={`cmd-item-${item.id}`}
+                        type="button"
+                        role="option"
+                        // El foco se queda en la búsqueda (aria-activedescendant).
+                        tabIndex={-1}
+                        aria-selected={isSelected}
+                        data-selected={isSelected}
+                        onClick={() => handleSelect(item)}
+                        onMouseMove={() => setSelectedIndex(currentIndex)}
+                        className={cn(
+                          'flex min-h-10 w-full items-center justify-between gap-4 px-4 py-1.5 text-left text-sm outline-none md:min-h-9',
+                          isSelected && 'bg-selected',
+                        )}
+                      >
+                        <span className="truncate text-n-1000">{item.title}</span>
+                        {item.detail && <span className="shrink-0 text-n-700">{item.detail}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
 
-                      {/* Items */}
-                      {section.items.map((item) => {
-                        flatIndex++;
-                        const isSelected = flatIndex === activeIndex;
-                        const Icon = item.icon;
-                        const currentIndex = flatIndex; // capture for click handler
-
-                        return (
-                          <button
-                            key={item.id}
-                            id={`cmd-item-${item.id}`}
-                            type="button"
-                            role="option"
-                            // El foco se queda en la búsqueda (aria-activedescendant).
-                            tabIndex={-1}
-                            aria-selected={isSelected}
-                            data-selected={isSelected}
-                            onClick={() => handleSelect(item)}
-                            onMouseEnter={() => setSelectedIndex(currentIndex)}
-                            className={cn(
-                              'w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors duration-75 outline-none',
-                              isSelected
-                                ? 'bg-gold-300/10 border-l-2 border-l-gold-500'
-                                : 'bg-transparent border-l-2 border-l-transparent hover:bg-n-100'
-                            )}
-                          >
-                            <div className={cn(
-                              'w-8 h-8 rounded-xs flex items-center justify-center shrink-0',
-                              isSelected ? 'bg-n-100 border border-gold-500/30' : 'bg-n-100'
-                            )}>
-                              <Icon className="w-4 h-4 text-n-700" aria-hidden="true" />
-                            </div>
-
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-n-1000 truncate">
-                                {item.title}
-                              </p>
-                              {item.subtitle && (
-                                <p className="text-xs text-n-600 truncate">
-                                  {item.subtitle}
-                                </p>
-                              )}
-                            </div>
-
-                            {item.shortcut && (
-                              <kbd className="hidden sm:inline-flex items-center shrink-0 bg-n-100 border border-n-300 text-2xs text-n-800 px-1.5 py-0.5 rounded-xs font-mono">
-                                {item.shortcut}
-                              </kbd>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* Footer hints */}
-              <div className="flex items-center gap-4 px-4 py-2 border-t border-n-200 text-2xs text-n-700 font-mono">
-                <span className="inline-flex items-center gap-1">
-                  <ArrowUp className="w-3 h-3" aria-hidden="true" />
-                  <ArrowDown className="w-3 h-3" aria-hidden="true" />
-                  <span>{language === 'es' ? 'navegar' : 'navigate'}</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <CornerDownLeft className="w-3 h-3" aria-hidden="true" />
-                  <span>{language === 'es' ? 'seleccionar' : 'select'}</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Command className="w-3 h-3" aria-hidden="true" />
-                  <span>K</span>
-                  <span>{language === 'es' ? 'cerrar' : 'close'}</span>
-                </span>
-              </div>
-            </motion.div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+          <p className="hidden border-t border-n-200 px-4 py-2 text-xs text-n-700 md:block">{t.hint}</p>
+        </div>
+      </div>
+    </>
   );
 }

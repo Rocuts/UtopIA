@@ -1,120 +1,63 @@
 'use client';
 
 /**
- * PeriodsManagementView — Gestor de Periodos Fiscales (1+1).
+ * PeriodsManagementView — periodos contables del año con sus acciones.
  *
- * Tabla de todos los periodos contables del workspace con acciones de
- * apertura, cierre, bloqueo y reapertura. La API ya valida overlap,
- * concurrencia (SELECT FOR UPDATE) y transiciones de estado en el server,
- * así que aquí mantenemos UI optimista mínima y hacemos refetch tras cada
- * mutación.
- *
- * Diseño:
- *   - Hero con título + sub
- *   - Toolbar: filtro por año + botón "Abrir nuevo periodo"
- *   - Tabla densa (compatible con `[data-density='compact']`)
- *   - Empty state contextual (con QuickStart si no hay ningún periodo)
+ * La API valida solapes, concurrencia y transiciones de estado; aquí sólo se
+ * pide la acción y se vuelve a cargar la lista.
  */
 
 import { useCallback, useMemo, useState } from 'react';
-import {
-  AlertCircle,
-  CalendarPlus,
-  Loader2,
-  Lock,
-  RotateCcw,
-  XCircle,
-} from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/context/LanguageContext';
-import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useToast } from '@/design-system/components/Toast';
-import { Badge } from '@/components/ui/Badge';
-import { Card } from '@/components/ui/Card';
-import { cn } from '@/lib/utils';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
 
-import { OpenPeriodModal } from './OpenPeriodModal';
 import { ClosePeriodConfirmDialog } from './ClosePeriodConfirmDialog';
-import { QuickStartPeriodButton } from './QuickStartPeriodButton';
+import { OpenPeriodModal } from './OpenPeriodModal';
 import { isAnnualClosePeriod, periodMonthLabel } from './period-close';
-
-export interface AccountingPeriod {
-  id: string;
-  year: number;
-  month: number;
-  status: 'open' | 'closed' | 'locked';
-  startsAt: string;
-  endsAt: string;
-  closedAt: string | null;
-  closedBy: string | null;
-  lockedAt: string | null;
-}
-
-function getMonthLabel(month: number, lang: 'es' | 'en'): string {
-  return periodMonthLabel(month, lang);
-}
-
-function statusBadgeStatus(s: AccountingPeriod['status']): 'success' | 'info' | 'warning' {
-  if (s === 'open') return 'success';
-  if (s === 'closed') return 'info';
-  return 'warning';
-}
+import { fetchPeriods, formatDay, periodName, type AccountingPeriod } from './periods';
+import { QuickStartPeriodButton } from './QuickStartPeriodButton';
+import { controlClass, Field, LoadingRows, Notice, Page, PeriodStatusBadge, TableScroll } from './ui';
 
 const NO_PERIODS: AccountingPeriod[] = [];
 
 interface PeriodsPayload {
   /** Periodos del año filtrado. */
   periods: AccountingPeriod[];
-  /** Total sin filtro (distingue "nada creado" de "nada en este año"); `null` = N/D. */
+  /** Total sin filtro (distingue «nada creado» de «nada en este año»); `null` = N/D. */
   total: number | null;
 }
 
-async function fetchPeriods(year: number, signal: AbortSignal): Promise<PeriodsPayload> {
-  type Wire = { ok: true; periods: AccountingPeriod[] } | AccountingPeriod[];
-  const toList = (json: Wire) => (Array.isArray(json) ? json : (json.periods ?? []));
-  const [resYear, resAll] = await Promise.all([
-    fetch(`/api/accounting/periods?year=${year}`, { cache: 'no-store', signal }),
-    fetch(`/api/accounting/periods`, { cache: 'no-store', signal }),
+async function loadYear(year: number, signal: AbortSignal): Promise<PeriodsPayload> {
+  const [periods, all] = await Promise.all([
+    fetchPeriods(year, signal),
+    fetchPeriods(undefined, signal).catch(() => null),
   ]);
-  if (!resYear.ok) throw new Error('periods_fetch_failed');
-  return {
-    periods: toList((await resYear.json()) as Wire),
-    total: resAll.ok ? toList((await resAll.json()) as Wire).length : null,
-  };
+  return { periods, total: all?.length ?? null };
 }
 
 export function PeriodsManagementView() {
   const { t, language } = useLanguage();
   const { toast } = useToast();
-  const isEs = language === 'es';
-  const pt = t.accounting.periods;
-  const locale = isEs ? 'es-CO' : 'en-US';
+  const es = language === 'es';
+  const ac = t.accounting;
+  const pt = ac.periods;
   const now = useMemo(() => new Date(), []);
   const currentYear = now.getFullYear();
 
   const [year, setYear] = useState<number>(currentYear);
-
-  // Modales
   const [openModal, setOpenModal] = useState(false);
   const [closeTarget, setCloseTarget] = useState<AccountingPeriod | null>(null);
   const [actionInFlightId, setActionInFlightId] = useState<string | null>(null);
 
-  const load = useCallback((signal: AbortSignal) => fetchPeriods(year, signal), [year]);
-  const { data, loading, error: loadError, reload } = useAsyncResource(load);
+  const load = useCallback((signal: AbortSignal) => loadYear(year, signal), [year]);
+  const { data, loading, error, reload } = useAsyncResource(load);
   const periods = data?.periods ?? NO_PERIODS;
-  const allPeriodsCount = data?.total ?? null;
-  const error = loadError
-    ? isEs
-      ? 'No se pudieron cargar los periodos.'
-      : 'Could not load periods.'
-    : null;
-
-  // ─── Mutaciones ────────────────────────────────────────────────────────
+  const noneCreated = data?.total === 0;
 
   const performAction = useCallback(
-    async (
-      period: AccountingPeriod,
-      action: 'lock' | 'reopen',
-    ) => {
+    async (period: AccountingPeriod, action: 'lock' | 'reopen') => {
       setActionInFlightId(period.id);
       try {
         const res = await fetch(`/api/accounting/periods/${action}`, {
@@ -127,230 +70,154 @@ export function PeriodsManagementView() {
           const code = json.error ?? 'action_failed';
           toast(
             'error',
-            isEs
-              ? `Error: ${code.replace(/_/g, ' ')}`
+            code === 'period_must_be_closed_first'
+              ? es ? 'Primero cierre el periodo; después se puede bloquear.' : 'Close the period first; then it can be locked.'
               : `Error: ${code.replace(/_/g, ' ')}`,
             6000,
           );
           return;
         }
-        const okMsg =
+        const name = periodName(period, language);
+        toast(
+          'success',
           action === 'lock'
-            ? isEs
-              ? `Periodo ${getMonthLabel(period.month, 'es')} ${period.year} bloqueado`
-              : `Period ${getMonthLabel(period.month, 'en')} ${period.year} locked`
-            : isEs
-              ? `Periodo reabierto`
-              : `Period reopened`;
-        toast('success', okMsg);
+            ? es ? `${name} quedó bloqueado` : `${name} is locked`
+            : es ? `${name} quedó abierto de nuevo` : `${name} is open again`,
+        );
         await reload();
       } catch {
-        toast('error', isEs ? 'Falla de red.' : 'Network failure.');
+        toast('error', pt.networkError);
       } finally {
         setActionInFlightId(null);
       }
     },
-    [reload, isEs, toast],
+    [reload, es, language, pt.networkError, toast],
   );
 
-  // ─── Render ────────────────────────────────────────────────────────────
-
-  const yearOptions = useMemo(() => {
-    const out: number[] = [];
-    for (let y = currentYear - 2; y <= currentYear + 1; y += 1) out.push(y);
-    return out;
-  }, [currentYear]);
-
-  const isGlobalEmpty = allPeriodsCount === 0;
+  const yearOptions = [currentYear - 2, currentYear - 1, currentYear, currentYear + 1];
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-8 md:py-10">
-      {/* Hero */}
-      <header className="mb-8">
-        <p className="font-mono text-xs-mono text-area-escudo font-medium">
-          {isEs ? 'Contabilidad' : 'Accounting'} · 1+1
-        </p>
-        <h1 className="mt-2 font-serif-elite text-3xl md:text-4xl text-n-1000 tracking-tight">
-          {isEs ? 'Periodos Fiscales' : 'Fiscal Periods'}
-        </h1>
-        <p className="mt-1.5 text-sm text-n-700 max-w-2xl">
-          {isEs
-            ? 'Gestiona los ciclos contables de tu empresa: apertura, cierre durable con hash de integridad, y bloqueo terminal post-DIAN.'
-            : 'Manage your accounting cycles: opening, durable close with integrity hash, and terminal lock post-DIAN.'}
-        </p>
-        <p className="mt-2 text-sm text-n-700 max-w-2xl">{pt.annualCloseHint}</p>
-      </header>
-
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 mb-6">
-        <label className="flex items-center gap-2 text-sm text-n-700">
-          <span className="font-mono text-xs-mono text-n-600">
-            {isEs ? 'Año' : 'Year'}
-          </span>
+    <Page
+      title={pt.title}
+      subtitle={
+        es
+          ? 'Un periodo abierto admite asientos. Al cerrarlo deja de admitirlos y se puede reabrir; al bloquearlo, el cierre es definitivo.'
+          : 'An open period takes entries. Closing it stops them and can be undone; locking it is final.'
+      }
+      actions={
+        <Button onClick={() => setOpenModal(true)}>{es ? 'Abrir nuevo periodo' : 'Open new period'}</Button>
+      }
+    >
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <Field label={es ? 'Año' : 'Year'} htmlFor="periodos-anio" className="w-32">
           <select
+            id="periodos-anio"
+            className={controlClass}
             value={year}
             onChange={(e) => setYear(Number(e.target.value))}
-            className={cn(
-              'rounded-md border border-gold-500/25 bg-n-0 px-3 py-1.5',
-              'text-sm text-n-1000 font-mono',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-            )}
-            aria-label={isEs ? 'Filtrar por año' : 'Filter by year'}
           >
             {yearOptions.map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
           </select>
-        </label>
-
-        <button
-          type="button"
-          onClick={() => setOpenModal(true)}
-          className={cn(
-            'inline-flex items-center gap-2 rounded-md px-4 py-2',
-            'bg-gold-500 text-black hover:bg-gold-600 transition-colors',
-            'text-sm font-semibold',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-            'focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
-            'ml-auto',
-          )}
-        >
-          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-          {isEs ? 'Abrir nuevo periodo' : 'Open new period'}
-        </button>
+        </Field>
       </div>
 
-      {/* Body */}
       {loading ? (
-        <div role="status" aria-busy="true" className="flex items-center justify-center gap-2 py-16 text-n-600">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          <span className="text-sm">{isEs ? 'Cargando…' : 'Loading…'}</span>
-        </div>
+        <LoadingRows label={ac.loading} />
       ) : error ? (
-        <div role="alert" className="rounded-md border border-danger/30 bg-danger/8 px-3 py-2 text-sm text-danger flex items-center gap-2">
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
+        <Notice alert action={<Button variant="secondary" onClick={() => void reload()}>{ac.retry}</Button>}>
+          {es
+            ? 'No se pudieron cargar los periodos. Revise la conexión y vuelva a intentar.'
+            : 'The periods could not be loaded. Check your connection and try again.'}
+        </Notice>
       ) : periods.length === 0 ? (
-        isGlobalEmpty ? (
-          <div className="flex justify-center">
-            <QuickStartPeriodButton
-              year={now.getFullYear()}
-              month={now.getMonth() + 1}
-              variant="card"
-              onPeriodOpened={() => void reload()}
-            />
-          </div>
+        noneCreated ? (
+          <QuickStartPeriodButton
+            year={currentYear}
+            month={now.getMonth() + 1}
+            onPeriodOpened={() => void reload()}
+          />
         ) : (
-          <div className="rounded-xl border border-dashed border-gold-500/30 bg-n-0 p-10 text-center text-sm text-n-700">
-            {isEs ? `Sin periodos en ${year}.` : `No periods in ${year}.`}
-          </div>
+          <p className="text-md text-n-700">
+            {es ? `No hay periodos creados en ${year}.` : `No periods created in ${year}.`}
+          </p>
         )
       ) : (
-        <Card variant="default" padding="none" className="overflow-hidden p-0!">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-n-50 border-b border-n-200">
-                <tr className="text-left">
-                  <Th>{isEs ? 'Año' : 'Year'}</Th>
-                  <Th>{isEs ? 'Mes' : 'Month'}</Th>
-                  <Th>{isEs ? 'Estado' : 'Status'}</Th>
-                  <Th>{isEs ? 'Inicio' : 'Starts'}</Th>
-                  <Th>{isEs ? 'Fin' : 'Ends'}</Th>
-                  <Th>{isEs ? 'Cerrado el' : 'Closed at'}</Th>
-                  <Th align="right">{isEs ? 'Acciones' : 'Actions'}</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-n-200">
-                {periods.map((p) => {
-                  const monthLabel = getMonthLabel(p.month, language);
-                  const inFlight = actionInFlightId === p.id;
-                  return (
-                    <tr key={p.id} className="hover:bg-gold-500/4 transition-colors">
-                      <Td mono>{p.year}</Td>
-                      <Td>
-                        <span className="text-n-1000">{monthLabel}</span>{' '}
-                        <span className="text-n-600 font-mono text-xs-mono">({p.month})</span>
-                      </Td>
-                      <Td>
-                        <Badge variant="status" status={statusBadgeStatus(p.status)}>
-                          {p.status === 'open' ? (isEs ? 'Abierto' : 'Open') :
-                           p.status === 'closed' ? (isEs ? 'Cerrado' : 'Closed') :
-                           (isEs ? 'Bloqueado' : 'Locked')}
-                        </Badge>
-                      </Td>
-                      <Td mono>{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(p.startsAt))}</Td>
-                      <Td mono>{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(p.endsAt))}</Td>
-                      <Td mono className="text-n-600">
-                        {p.closedAt
-                          ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(p.closedAt))
-                          : '—'}
-                      </Td>
-                      <Td align="right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {p.status === 'open' && (
-                            <>
-                              <ActionBtn
-                                onClick={() => setCloseTarget(p)}
-                                disabled={inFlight}
-                                tone="warning"
-                                icon={XCircle}
-                                label={
-                                  isAnnualClosePeriod(p)
-                                    ? pt.annualCloseAction
-                                    : isEs ? 'Cerrar' : 'Close'
-                                }
-                              />
-                              {/* El período 13 lo bloquea el workflow tras el asiento
-                                  de cierre; bloquearlo antes impediría contabilizarlo. */}
-                              {!isAnnualClosePeriod(p) && (
-                                <ActionBtn
-                                  onClick={() => performAction(p, 'lock')}
-                                  disabled={inFlight}
-                                  tone="danger"
-                                  icon={Lock}
-                                  label={isEs ? 'Bloquear' : 'Lock'}
-                                  title={isEs ? 'Requiere cierre previo' : 'Must close first'}
-                                />
-                              )}
-                            </>
-                          )}
-                          {p.status === 'closed' && (
-                            <>
-                              <ActionBtn
-                                onClick={() => performAction(p, 'lock')}
-                                disabled={inFlight}
-                                tone="danger"
-                                icon={Lock}
-                                label={isEs ? 'Bloquear' : 'Lock'}
-                              />
-                              <ActionBtn
-                                onClick={() => performAction(p, 'reopen')}
-                                disabled={inFlight}
-                                tone="neutral"
-                                icon={RotateCcw}
-                                label={isEs ? 'Reabrir' : 'Reopen'}
-                              />
-                            </>
-                          )}
-                          {p.status === 'locked' && (
-                            <span className="inline-flex items-center gap-1 text-xs-mono text-n-600">
-                              <Lock className="h-3 w-3" aria-hidden="true" />
-                              {isEs ? 'Terminal' : 'Terminal'}
-                            </span>
-                          )}
-                        </div>
-                      </Td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <TableScroll>
+          <table className="tabla min-w-[48rem] [&_tbody_td]:align-middle [&_tbody_th]:align-middle">
+            <thead>
+              <tr>
+                <th scope="col">{ac.period}</th>
+                <th scope="col">{ac.statusLabel}</th>
+                <th scope="col">{es ? 'Desde' : 'From'}</th>
+                <th scope="col">{es ? 'Hasta' : 'To'}</th>
+                <th scope="col">{es ? 'Cerrado el' : 'Closed on'}</th>
+                <th scope="col" className="cifra">{es ? 'Acciones' : 'Actions'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {periods.map((p) => {
+                const inFlight = actionInFlightId === p.id;
+                const annual = isAnnualClosePeriod(p);
+                return (
+                  <tr key={p.id}>
+                    <th scope="row" className="font-medium!">
+                      {periodMonthLabel(p.month, language)}
+                      {annual && ' (13)'}
+                    </th>
+                    <td><PeriodStatusBadge status={p.status} /></td>
+                    <td className="text-n-700">{formatDay(p.startsAt, language)}</td>
+                    <td className="text-n-700">{formatDay(p.endsAt, language)}</td>
+                    <td className="text-n-700">
+                      {p.closedAt
+                        ? new Date(p.closedAt).toLocaleDateString(es ? 'es-CO' : 'en-US', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                          })
+                        : ''}
+                    </td>
+                    <td className="cifra">
+                      <span className="inline-flex gap-2">
+                        {p.status === 'open' && (
+                          <Button size="sm" variant="secondary" disabled={inFlight} onClick={() => setCloseTarget(p)}>
+                            {annual ? pt.annualCloseAction : es ? 'Cerrar' : 'Close'}
+                          </Button>
+                        )}
+                        {p.status === 'closed' && (
+                          <Button size="sm" variant="secondary" disabled={inFlight} onClick={() => performAction(p, 'reopen')}>
+                            {es ? 'Reabrir' : 'Reopen'}
+                          </Button>
+                        )}
+                        {/* El período 13 lo bloquea el proceso de cierre tras su
+                            asiento; bloquearlo antes impediría contabilizarlo. */}
+                        {(p.status === 'closed' || (p.status === 'open' && !annual)) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={inFlight}
+                            title={p.status === 'open' ? (es ? 'Requiere cierre previo' : 'Must close first') : undefined}
+                            onClick={() => performAction(p, 'lock')}
+                          >
+                            {es ? 'Bloquear' : 'Lock'}
+                          </Button>
+                        )}
+                        {p.status === 'locked' && (
+                          <span className="leading-8 text-n-700">{es ? 'Definitivo' : 'Final'}</span>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </TableScroll>
       )}
 
-      {/* Modales */}
+      <p className="mt-6 max-w-3xl text-sm leading-body text-n-700">{pt.annualCloseHint}</p>
+
       <OpenPeriodModal
         open={openModal}
         onClose={() => setOpenModal(false)}
@@ -369,84 +236,6 @@ export function PeriodsManagementView() {
           void reload();
         }}
       />
-    </div>
+    </Page>
   );
 }
-
-// ─── helpers de tabla ───────────────────────────────────────────────────────
-
-function Th({ children, align = 'left' }: { children: React.ReactNode; align?: 'left' | 'right' }) {
-  return (
-    <th
-      scope="col"
-      className={cn(
-        'px-4 py-2.5 font-mono text-xs-mono text-n-600 font-medium',
-        align === 'right' ? 'text-right' : 'text-left',
-      )}
-    >
-      {children}
-    </th>
-  );
-}
-
-function Td({
-  children,
-  align = 'left',
-  mono = false,
-  className,
-}: {
-  children: React.ReactNode;
-  align?: 'left' | 'right';
-  mono?: boolean;
-  className?: string;
-}) {
-  return (
-    <td
-      className={cn(
-        'px-4 py-2.5',
-        align === 'right' ? 'text-right' : 'text-left',
-        mono && 'font-mono text-xs-mono tabular-nums text-n-1000',
-        className,
-      )}
-    >
-      {children}
-    </td>
-  );
-}
-
-interface ActionBtnProps {
-  onClick: () => void;
-  disabled?: boolean;
-  tone: 'warning' | 'danger' | 'neutral';
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  title?: string;
-}
-
-function ActionBtn({ onClick, disabled, tone, icon: Icon, label, title }: ActionBtnProps) {
-  const toneClasses = {
-    warning: 'text-n-800 hover:bg-warning/10 border-warning/50',
-    danger: 'text-danger hover:bg-danger/10 border-danger/30',
-    neutral: 'text-n-700 hover:bg-n-100 border-n-300',
-  }[tone];
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className={cn(
-        'inline-flex items-center gap-1 rounded-md border px-2.5 py-1',
-        'text-xs font-medium transition-colors',
-        toneClasses,
-        'disabled:opacity-50 disabled:cursor-not-allowed',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-      )}
-    >
-      <Icon className="h-3 w-3" />
-      {label}
-    </button>
-  );
-}
-
-export default PeriodsManagementView;

@@ -1,11 +1,18 @@
 'use client';
 
 import { useState, useCallback, useMemo } from 'react';
-import { Copy, Check, RefreshCw, ThumbsUp, ThumbsDown, Download } from 'lucide-react';
+import {
+  ArrowsClockwiseIcon,
+  CheckIcon,
+  CopyIcon,
+  FilePdfIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
+} from '@/components/ui/icons';
 import { useToast } from '@/design-system/components/Toast';
 import { exportConversationPDF } from '@/lib/export/pdf-export';
 import { inferTitle } from '@/lib/storage/conversation-history';
-import { cn } from '@/lib/utils';
+import { IconButton } from './Conversation';
 import { loadFeedback, saveFeedback, type FeedbackValue } from './utils';
 import type { ChatMessage } from '../types';
 
@@ -30,16 +37,16 @@ export function MessageActions({
 
   const labels = useMemo(() => ({
     copy: language === 'es' ? 'Copiar' : 'Copy',
-    regen: language === 'es' ? 'Regenerar' : 'Regenerate',
-    up: language === 'es' ? 'Buena respuesta' : 'Good response',
-    down: language === 'es' ? 'Mala respuesta' : 'Bad response',
-    exp: language === 'es' ? 'Exportar PDF' : 'Export PDF',
+    regen: language === 'es' ? 'Volver a responder' : 'Answer again',
+    up: language === 'es' ? 'La respuesta sirve' : 'The answer helps',
+    down: language === 'es' ? 'La respuesta no sirve' : 'The answer does not help',
+    exp: language === 'es' ? 'Descargar PDF' : 'Download PDF',
     copied: language === 'es' ? 'Copiado' : 'Copied',
-    thanksUp: language === 'es' ? '¡Gracias por el feedback!' : 'Thanks for the feedback!',
-    thanksDown: language === 'es' ? 'Feedback registrado' : 'Feedback recorded',
-    exported: language === 'es' ? 'PDF exportado' : 'PDF exported',
+    thanksUp: language === 'es' ? 'Calificación guardada' : 'Rating saved',
+    thanksDown: language === 'es' ? 'Calificación guardada' : 'Rating saved',
+    exported: language === 'es' ? 'PDF descargado' : 'PDF downloaded',
     copyFailed: language === 'es' ? 'No se pudo copiar' : 'Could not copy',
-    exportFailed: language === 'es' ? 'No se pudo exportar' : 'Could not export',
+    exportFailed: language === 'es' ? 'No se pudo crear el PDF' : 'Could not create the PDF',
   }), [language]);
 
   const handleCopy = useCallback(async () => {
@@ -76,72 +83,35 @@ export function MessageActions({
 
   return (
     <div
-      className="mt-3 flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 opacity-100 transition-opacity"
+      className="-ml-2.5 mt-2 flex items-center"
       role="toolbar"
       aria-label={language === 'es' ? 'Acciones del mensaje' : 'Message actions'}
     >
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="flex items-center gap-1 px-2 py-1 rounded text-xs-mono text-n-600 hover:text-n-900 hover:bg-n-100 transition-colors"
-        title={labels.copy}
-        aria-label={labels.copy}
-      >
-        {copied ? <Check className="w-3 h-3 text-gold-500" /> : <Copy className="w-3 h-3" />}
-        <span className="hidden sm:inline">{copied ? labels.copied : labels.copy}</span>
-      </button>
+      <IconButton label={copied ? labels.copied : labels.copy} onClick={handleCopy}>
+        {copied ? <CheckIcon size={18} /> : <CopyIcon size={18} />}
+      </IconButton>
+      <IconButton label={labels.exp} onClick={handleExport}>
+        <FilePdfIcon size={18} />
+      </IconButton>
       {canRegenerate && (
-        <button
-          type="button"
-          onClick={onRegenerate}
-          className="flex items-center gap-1 px-2 py-1 rounded text-xs-mono text-n-600 hover:text-n-900 hover:bg-n-100 transition-colors"
-          title={labels.regen}
-          aria-label={labels.regen}
-        >
-          <RefreshCw className="w-3 h-3" />
-          <span className="hidden sm:inline">{labels.regen}</span>
-        </button>
+        <IconButton label={labels.regen} onClick={onRegenerate}>
+          <ArrowsClockwiseIcon size={18} />
+        </IconButton>
       )}
-      <button
-        type="button"
-        onClick={() => handleFeedback('up')}
-        className={cn(
-          'flex items-center gap-1 px-2 py-1 rounded text-xs-mono transition-colors',
-          feedback === 'up'
-            ? 'text-gold-700 bg-gold-300/10'
-            : 'text-n-600 hover:text-n-900 hover:bg-n-100',
-        )}
-        title={labels.up}
-        aria-label={labels.up}
+      <IconButton
+        label={labels.up}
         aria-pressed={feedback === 'up'}
+        onClick={() => handleFeedback('up')}
       >
-        <ThumbsUp className="w-3 h-3" />
-      </button>
-      <button
-        type="button"
-        onClick={() => handleFeedback('down')}
-        className={cn(
-          'flex items-center gap-1 px-2 py-1 rounded text-xs-mono transition-colors',
-          feedback === 'down'
-            ? 'text-danger bg-danger/10'
-            : 'text-n-600 hover:text-n-900 hover:bg-n-100',
-        )}
-        title={labels.down}
-        aria-label={labels.down}
+        <ThumbsUpIcon size={18} weight={feedback === 'up' ? 'fill' : 'regular'} />
+      </IconButton>
+      <IconButton
+        label={labels.down}
         aria-pressed={feedback === 'down'}
+        onClick={() => handleFeedback('down')}
       >
-        <ThumbsDown className="w-3 h-3" />
-      </button>
-      <button
-        type="button"
-        onClick={handleExport}
-        className="flex items-center gap-1 px-2 py-1 rounded text-xs-mono text-n-600 hover:text-n-900 hover:bg-n-100 transition-colors ml-auto"
-        title={labels.exp}
-        aria-label={labels.exp}
-      >
-        <Download className="w-3 h-3" />
-        <span className="hidden sm:inline">{labels.exp}</span>
-      </button>
+        <ThumbsDownIcon size={18} weight={feedback === 'down' ? 'fill' : 'regular'} />
+      </IconButton>
     </div>
   );
 }

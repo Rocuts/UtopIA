@@ -1,9 +1,8 @@
 'use client';
 
-import { motion } from 'motion/react';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { SPRING, STARTER_PROMPTS } from './constants';
+import { STARTER_PROMPTS } from './constants';
 
+/** Consultas de ejemplo: al elegir una, queda escrita para poder ajustarla. */
 export function StarterChips({
   useCase,
   language,
@@ -13,33 +12,25 @@ export function StarterChips({
   language: 'es' | 'en';
   onPick: (prompt: string) => void;
 }) {
-  const prefersReduced = useReducedMotion();
-  const prompts = STARTER_PROMPTS[useCase] ?? STARTER_PROMPTS.default;
-  const list = prompts[language];
-
+  const list = (STARTER_PROMPTS[useCase] ?? STARTER_PROMPTS.default)[language];
   return (
-    <div className="px-6 pb-6">
-      <div className="max-w-[var(--chat-reading-width)] mx-auto w-full">
-        <p className="text-xs-mono text-n-600 mb-3 font-mono font-medium">
-          {language === 'es' ? 'Sugerencias para empezar' : 'Suggestions to get started'}
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          {list.map((p, i) => (
-            <motion.button
-              key={p}
+    <section className="py-5">
+      <h2 className="text-sm font-medium text-n-1000">
+        {language === 'es' ? 'Consultas de ejemplo' : 'Example questions'}
+      </h2>
+      <ul className="mt-2 border-t border-n-200">
+        {list.map((prompt) => (
+          <li key={prompt} className="border-b border-n-200">
+            <button
               type="button"
-              onClick={() => onPick(p)}
-              initial={prefersReduced ? undefined : { opacity: 0, y: 6 }}
-              animate={prefersReduced ? undefined : { opacity: 1, y: 0 }}
-              transition={{ type: 'spring', ...SPRING, delay: prefersReduced ? 0 : i * 0.03 }}
-              whileHover={prefersReduced ? undefined : { y: -1 }}
-              className="text-left text-sm text-n-900 bg-n-50 border border-n-200 rounded-lg px-3 py-2.5 hover:border-gold-500 hover:bg-gold-300/10 transition-colors"
+              onClick={() => onPick(prompt)}
+              className="min-h-10 w-full py-2.5 text-left text-md text-n-800 hover:bg-n-50 hover:text-n-1000 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500"
             >
-              {p}
-            </motion.button>
-          ))}
-        </div>
-      </div>
-    </div>
+              {prompt}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

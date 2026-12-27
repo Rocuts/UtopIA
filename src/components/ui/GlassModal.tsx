@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useLanguage } from '@/context/LanguageContext';
 import { focusableElements, trapTabKey } from '@/hooks/useFocusTrap';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { X } from 'lucide-react';
+import { XIcon } from '@/components/ui/icons';
 import {
   useCallback,
   useEffect,
@@ -16,10 +16,8 @@ import {
 } from 'react';
 
 /**
- * GlassModal — Premium modal with backdrop blur, fade+scale entrance, and
- * gold glow. Scoped to the elite theme aesthetic (dark glass), but renders
- * at the document top-level via a fixed positioned layer so it works inside
- * any subtree.
+ * GlassModal — diálogo modal: una hoja sobre un velo. El nombre es histórico;
+ * ya no usa vidrio.
  *
  * Behaviors:
  *  - ESC to close
@@ -138,23 +136,13 @@ export function GlassModal({
   const labelledBy = title ? titleId : undefined;
   const describedBy = description ? descId : undefined;
 
-  const backdropMotion = shouldReduce
-    ? { initial: { opacity: 1 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
-    : {
-        initial: { opacity: 0 },
-        animate: { opacity: 1 },
-        exit: { opacity: 0 },
-        transition: { duration: 0.2, ease: 'easeOut' as const },
-      };
-
-  const panelMotion = shouldReduce
-    ? { initial: { opacity: 1, scale: 1 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0 } }
-    : {
-        initial: { opacity: 0, scale: 0.97, y: 8 },
-        animate: { opacity: 1, scale: 1, y: 0 },
-        exit: { opacity: 0, scale: 0.97, y: 4 },
-        transition: { duration: 0.24, ease: [0.16, 1, 0.3, 1] as const },
-      };
+  // Sólo opacidad: el movimiento explica que algo se superpuso, nada más.
+  const fade = {
+    initial: { opacity: shouldReduce ? 1 : 0 },
+    animate: { opacity: 1 },
+    exit: { opacity: 0 },
+    transition: { duration: shouldReduce ? 0 : 0.15 },
+  };
 
   return (
     <AnimatePresence>
@@ -163,15 +151,15 @@ export function GlassModal({
           key="glass-modal-backdrop"
           className={cn(
             'fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6',
-            'bg-n-1000/60 backdrop-blur-[20px]',
+            'bg-black/50',
             className,
           )}
           onMouseDown={handleBackdropClick}
           onKeyDown={handleKeyDown}
           role="presentation"
-          {...backdropMotion}
+          {...fade}
         >
-          <motion.div
+          <div
             ref={panelRef}
             role="dialog"
             aria-modal="true"
@@ -181,13 +169,11 @@ export function GlassModal({
             tabIndex={-1}
             className={cn(
               'relative w-full outline-none',
-              'glass-elite-elevated',
-              'text-n-1000',
+              'rounded-lg border border-n-200 bg-n-0 text-n-1000 shadow-e3',
               SIZE_CLASSES[size],
               'max-h-[90vh] flex flex-col',
               panelClassName,
             )}
-            {...panelMotion}
           >
             {(title || showCloseButton) && (
               <div className="shrink-0 flex items-start justify-between gap-4 px-6 pt-6 pb-4">
@@ -195,9 +181,7 @@ export function GlassModal({
                   {title && (
                     <h2
                       id={titleId}
-                      className={cn(
-                        'font-serif-elite text-2xl leading-tight font-normal text-n-1000',
-                      )}
+                      className="font-heading text-xl leading-snug text-n-1000"
                     >
                       {title}
                     </h2>
@@ -205,7 +189,7 @@ export function GlassModal({
                   {description && (
                     <p
                       id={descId}
-                      className="mt-1.5 text-sm text-n-700 leading-relaxed"
+                      className="mt-1.5 text-sm text-n-700 leading-body"
                     >
                       {description}
                     </p>
@@ -216,15 +200,9 @@ export function GlassModal({
                     type="button"
                     onClick={onClose}
                     aria-label={language === 'es' ? 'Cerrar' : 'Close'}
-                    className={cn(
-                      'shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-md',
-                      'text-n-700 hover:text-n-1000',
-                      'bg-transparent hover:bg-n-200/50',
-                      'transition-colors duration-150',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-n-0',
-                    )}
+                    className="-mr-2 -mt-1.5 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-n-700 transition-colors duration-150 hover:bg-n-100 hover:text-n-1000 focus-visible:outline-2 focus-visible:outline-gold-500"
                   >
-                    <X className="h-4 w-4" aria-hidden="true" />
+                    <XIcon size={18} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -246,14 +224,14 @@ export function GlassModal({
             {footer && (
               <div
                 className={cn(
-                  'shrink-0 px-6 py-4 border-t border-gold-500/20',
+                  'shrink-0 px-6 py-4 border-t border-n-200',
                   'flex items-center justify-end gap-2',
                 )}
               >
                 {footer}
               </div>
             )}
-          </motion.div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

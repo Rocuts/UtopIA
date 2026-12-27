@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { dict } from '@/lib/i18n/dictionaries';
-import { hallazgoLegible } from '../InsightInbox';
+import { hallazgoLegible } from '../alerts';
 
 const ALERTA_A5 = {
   hallazgo: 'escudo.fiscal.alert.a5_sin_provision',

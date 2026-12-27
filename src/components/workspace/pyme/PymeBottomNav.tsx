@@ -1,57 +1,45 @@
 'use client';
 
 /**
- * PymeBottomNav — barra de navegación inferior del área Pyme.
- *
- * Port del `.pnav` del handoff (Pyme - Mi Libro / Mis Fechas / Mis Pagos /
- * Mis Empleados): barra verde oscura #1a2e0d con 4 tabs (Inicio, Fechas,
- * Mi Libro, Pagos). El tab activo se resalta en #7BC95B.
- *
- * Se monta `sticky bottom-0` dentro del <main> scrolleable del workspace
- * shell, equivalente al `position:absolute; bottom:0` del prototipo.
+ * Barra inferior de «Mi negocio», sólo donde el menú lateral está oculto
+ * (menos de 1024px): ahorra abrir el menú para lo que se usa a diario. En
+ * escritorio repetiría el menú, así que no se muestra.
  */
-
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, CalendarClock, Home, Scale } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
 
 const TABS = [
-  { label: 'Inicio', href: '/workspace/pyme', icon: Home },
-  { label: 'Fechas', href: '/workspace/pyme/fechas', icon: CalendarClock },
-  { label: 'Mi Libro', href: '/workspace/pyme/libro', icon: BookOpen },
-  { label: 'Pagos', href: '/workspace/pyme/pagos', icon: Scale },
+  { href: '/workspace/pyme', es: 'Resumen', en: 'Summary' },
+  { href: '/workspace/pyme/libro', es: 'Ventas y gastos', en: 'Sales and expenses' },
+  { href: '/workspace/pyme/fechas', es: 'Fechas de pago', en: 'Due dates' },
+  { href: '/workspace/pyme/pagos', es: 'Lo que debo', en: 'What I owe' },
 ] as const;
 
 export function PymeBottomNav() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
+  const { language } = useLanguage();
 
   return (
     <nav
-      aria-label="Navegación Pyme"
-      className="sticky bottom-0 z-30 grid w-full grid-cols-4 bg-[#1a2e0d] pt-2.5 pb-3.5 shadow-[0_-8px_24px_-16px_rgb(0_0_0_/_0.5)]"
+      aria-label={language === 'es' ? 'Mi negocio' : 'My business'}
+      className="sticky bottom-0 z-30 grid w-full grid-cols-4 border-t border-n-300 bg-n-0 pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {TABS.map((tab) => {
-        const Icon = tab.icon;
-        // "Inicio" solo activo en el hub exacto; el resto por prefijo.
-        const active =
-          tab.href === '/workspace/pyme'
-            ? pathname === tab.href
-            : pathname.startsWith(tab.href);
+        const active = pathname === tab.href;
         return (
           <Link
             key={tab.href}
             href={tab.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex flex-col items-center gap-1 text-[10px] font-semibold transition-colors',
-              active
-                ? 'text-[#7BC95B]'
-                : 'text-white/60 hover:text-white/90',
+              'flex min-h-14 items-center justify-center px-1 text-center text-xs leading-tight',
+              'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500',
+              active ? 'bg-selected font-semibold text-n-1000' : 'text-n-700',
             )}
           >
-            <Icon className="h-[22px] w-[22px]" strokeWidth={1.75} aria-hidden="true" />
-            {tab.label}
+            {tab[language]}
           </Link>
         );
       })}

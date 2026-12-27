@@ -45,7 +45,7 @@ export function SkeletonCard({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 rounded-md border border-n-200/60 bg-n-0/40 p-5',
+        'flex flex-col gap-3 rounded-md border border-n-200 bg-n-0 p-5',
         minH,
         className,
       )}
@@ -57,7 +57,7 @@ export function SkeletonCard({
       {showFooter && (
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-6 w-20 rounded-full" />
+          <Skeleton className="h-6 w-20" />
         </div>
       )}
     </div>

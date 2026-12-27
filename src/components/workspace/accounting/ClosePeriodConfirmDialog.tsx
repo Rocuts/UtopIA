@@ -14,14 +14,13 @@
  */
 
 import { useState } from 'react';
-import { Loader2, ShieldAlert, XCircle } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { GlassModal } from '@/components/ui/GlassModal';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/design-system/components/Toast';
-import { cn } from '@/lib/utils';
 
-import type { AccountingPeriod } from './PeriodsManagementView';
-import { closeRequestFor, periodMonthLabel } from './period-close';
+import { closeRequestFor } from './period-close';
+import { periodName, type AccountingPeriod } from './periods';
 
 interface Props {
   period: AccountingPeriod | null;
@@ -32,7 +31,6 @@ interface Props {
 export function ClosePeriodConfirmDialog({ period, onClose, onClosed }: Props) {
   const { t, language } = useLanguage();
   const { toast } = useToast();
-  const isEs = language === 'es';
   const pt = t.accounting.periods;
 
   const [confirmed, setConfirmed] = useState(false);
@@ -48,7 +46,7 @@ export function ClosePeriodConfirmDialog({ period, onClose, onClosed }: Props) {
 
   const request = closeRequestFor(period);
   const annual = request.kind === 'annual_workflow';
-  const periodText = `${periodMonthLabel(period.month, isEs ? 'es' : 'en')} ${period.year}`;
+  const periodText = periodName(period, language);
 
   async function handleClose() {
     if (!period || !confirmed) return;
@@ -118,79 +116,38 @@ export function ClosePeriodConfirmDialog({ period, onClose, onClosed }: Props) {
       dismissOnBackdrop={!submitting}
       footer={
         <>
-          <button
-            type="button"
-            onClick={handleClose_}
-            disabled={submitting}
-            className={cn(
-              'inline-flex items-center px-4 py-2 rounded-md',
-              'border border-gold-500/30 text-n-800 hover:bg-gold-500/10 transition-colors',
-              'text-sm disabled:opacity-50',
-            )}
-          >
+          <Button variant="secondary" onClick={handleClose_} disabled={submitting}>
             {pt.cancel}
-          </button>
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={!confirmed || submitting}
-            className={cn(
-              'inline-flex items-center gap-2 px-4 py-2 rounded-md',
-              'bg-danger text-n-0 hover:bg-danger/90 transition-colors',
-              'text-sm font-semibold',
-              'disabled:opacity-50 disabled:cursor-not-allowed',
-            )}
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                {pt.running}
-              </>
-            ) : (
-              <>
-                <XCircle className="h-4 w-4" aria-hidden="true" />
-                {annual ? pt.annualCloseRun : pt.closeRun}
-              </>
-            )}
-          </button>
+          </Button>
+          <Button variant="danger" onClick={handleClose} loading={submitting} disabled={!confirmed}>
+            {submitting ? pt.running : annual ? pt.annualCloseRun : pt.closeRun}
+          </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-4 py-2">
-        <div className="rounded-lg border border-warning/30 bg-warning/10 p-4 flex items-start gap-3">
-          <ShieldAlert className="h-5 w-5 text-warning shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="text-sm text-n-800 leading-relaxed">
-            {annual ? pt.annualCloseBody : pt.monthlyCloseBody}
+      <div className="flex flex-col gap-4 py-2 text-sm leading-body">
+        <p className="text-n-800">{annual ? pt.annualCloseBody : pt.monthlyCloseBody}</p>
+        <dl className="border-t border-n-200">
+          <div className="flex justify-between gap-4 border-b border-n-200 py-2">
+            <dt className="text-n-700">{pt.periodLabel}</dt>
+            <dd className="font-medium text-n-1000">{periodText}</dd>
           </div>
-        </div>
-
-        <div className="rounded-md border border-gold-500/20 p-4 grid grid-cols-2 gap-3 text-sm">
-          <Stat label={pt.periodLabel} value={periodText} />
-          <Stat label={pt.currentStatus} value={period.status} />
-        </div>
-
-        <label className="flex items-start gap-2.5 cursor-pointer select-none">
+          <div className="flex justify-between gap-4 border-b border-n-200 py-2">
+            <dt className="text-n-700">{pt.currentStatus}</dt>
+            <dd className="font-medium text-n-1000">{t.accounting.periodStatus[period.status]}</dd>
+          </div>
+        </dl>
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-md bg-notice px-4 py-3">
           <input
             type="checkbox"
             checked={confirmed}
             onChange={(e) => setConfirmed(e.target.checked)}
             disabled={submitting}
-            className="mt-1 h-4 w-4 rounded border-gold-500/40 bg-n-1000/60 text-gold-500 focus:ring-gold-500"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-gold-500"
           />
-          <span className="text-sm text-n-800">
-            {annual ? pt.annualCloseConfirm : pt.monthlyCloseConfirm}
-          </span>
+          <span className="text-n-1000">{annual ? pt.annualCloseConfirm : pt.monthlyCloseConfirm}</span>
         </label>
       </div>
     </GlassModal>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="font-mono text-xs-mono text-n-600">{label}</p>
-      <p className="mt-0.5 text-n-1000 font-medium">{value}</p>
-    </div>
   );
 }

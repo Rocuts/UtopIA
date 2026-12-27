@@ -6,12 +6,6 @@
 // Elite / premium primitives — deprecated aliases kept for back-compat.
 // Prefer `Button` / `Card` below with variant props (sprint-2 unification).
 export {
-  EliteButton,
-  type EliteButtonProps,
-  type EliteButtonVariant,
-  type EliteButtonSize,
-} from './EliteButton';
-export {
   EliteCard,
   type EliteCardProps,
   type EliteCardVariant,
@@ -27,11 +21,9 @@ export {
   type KpiTrend,
   type KpiTrendDirection,
 } from './PremiumKpiCard';
-export { ShimmerLoader, type ShimmerLoaderProps, type ShimmerVariant } from './ShimmerLoader';
 export { Skeleton, type SkeletonProps } from './Skeleton';
 export { SkeletonText, type SkeletonTextProps } from './SkeletonText';
 export { SkeletonCard, type SkeletonCardProps } from './SkeletonCard';
-export { SkeletonKpi, type SkeletonKpiProps } from './SkeletonKpi';
 export {
   SectionHeader,
   type SectionHeaderProps,

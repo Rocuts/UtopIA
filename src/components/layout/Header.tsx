@@ -1,112 +1,53 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { cn } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
 
-export function Header() {
-  const [scrolled, setScrolled] = useState(false);
-  const { language, setLanguage } = useLanguage();
-  const pathname = usePathname();
-  const isWorkspace = pathname.startsWith('/workspace');
+const FOCO_FRANJA =
+  'rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bar-gold';
+const ENLACE_FRANJA = `inline-flex h-10 items-center text-md text-bar-fg underline-offset-4 hover:underline ${FOCO_FRANJA}`;
 
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 50);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  if (isWorkspace) return null;
+/**
+ * Encabezado de las páginas públicas. Oscuro en los dos temas, como la franja
+ * del espacio de trabajo. `simple` deja sólo la marca y el idioma (ingreso).
+ */
+export function Header({ simple = false }: { simple?: boolean }) {
+  const { language, setLanguage, t } = useLanguage();
+  const other = language === 'es' ? 'en' : 'es';
 
   return (
-    <header
-      className={cn(
-        'fixed top-0 w-full z-[var(--z-sticky)] transition-colors duration-100',
-        scrolled ? 'bg-n-0/90 backdrop-blur-md border-b border-n-200' : 'bg-transparent border-b border-transparent',
-      )}
-      style={{ height: '72px' }}
-    >
-      <div
-        className="mx-auto flex items-center justify-between h-full"
-        style={{ padding: '0 clamp(22px, 4vw, 56px)' }}
-      >
-        {/* Brandmark */}
-        <Link href="/" aria-label="1+1 inicio">
-          <span
-            className="font-serif-elite font-semibold inline-flex items-baseline"
-            style={{ fontSize: '24px', letterSpacing: '-0.01em' }}
-          >
-            1
-            <span
-              style={{
-                background: 'linear-gradient(135deg, var(--color-gold-500) 0%, var(--color-gold-400) 50%, var(--color-gold-500) 100%)',
-                backgroundSize: '200% 100%',
-                WebkitBackgroundClip: 'text',
-                backgroundClip: 'text',
-                color: 'transparent',
-                animation: 'gold-shimmer 4.5s ease-in-out infinite alternate',
-                padding: '0 0.04em',
-              }}
-            >
-              +
-            </span>
-            1
-          </span>
+    <header className="bg-bar text-bar-fg">
+      <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-5 px-5 md:gap-7 md:px-8">
+        <Link
+          href="/"
+          aria-label={t.nav.home}
+          className={`mr-auto font-heading text-2xl leading-none ${FOCO_FRANJA}`}
+        >
+          1<span className="text-bar-gold">+</span>1
         </Link>
-
-        {/* Nav links */}
-        <nav className="hidden md:flex items-center" style={{ gap: '34px' }}>
-          <Link href="#services" className="text-[0.8125rem] text-n-600 hover:text-n-1000 transition-colors duration-200">
-            Servicios
+        {!simple && (
+          <nav aria-label={t.nav.sections} className="hidden gap-7 md:flex">
+            <Link href="/#que-hace" className={ENLACE_FRANJA}>{t.nav.what}</Link>
+            <Link href="/#comprobaciones" className={ENLACE_FRANJA}>{t.nav.checks}</Link>
+            <Link href="/#faq" className={ENLACE_FRANJA}>{t.nav.faq}</Link>
+          </nav>
+        )}
+        <button
+          type="button"
+          lang={other}
+          onClick={() => setLanguage(other)}
+          className={`${ENLACE_FRANJA} text-bar-muted hover:text-bar-fg`}
+        >
+          {t.nav.switchTo}
+        </button>
+        {!simple && (
+          <Link
+            href="/workspace"
+            className={`inline-flex h-10 items-center rounded-md bg-bar-gold px-4 text-md font-semibold text-black transition-colors hover:bg-bar-fg ${FOCO_FRANJA}`}
+          >
+            {t.nav.signIn}
           </Link>
-          <Link href="#methodology" className="text-[0.8125rem] text-n-600 hover:text-n-1000 transition-colors duration-200">
-            Metodología
-          </Link>
-          <Link href="#faq" className="text-[0.8125rem] text-n-600 hover:text-n-1000 transition-colors duration-200">
-            FAQ
-          </Link>
-        </nav>
-
-        {/* Right side */}
-        <div className="flex items-center gap-4">
-          {/* Language selector */}
-          <div className="inline-flex border border-n-300 rounded-[6px] p-0.5">
-            <button
-              onClick={() => setLanguage('es')}
-              className={cn(
-                'px-2.5 py-[5px] text-[0.625rem] font-semibold rounded-[4px] transition-colors',
-                language === 'es' ? 'bg-n-900 text-n-0' : 'bg-transparent text-n-600',
-              )}
-            >
-              ES
-            </button>
-            <button
-              onClick={() => setLanguage('en')}
-              className={cn(
-                'px-2.5 py-[5px] text-[0.625rem] font-semibold rounded-[4px] transition-colors',
-                language === 'en' ? 'bg-n-900 text-n-0' : 'bg-transparent text-n-600',
-              )}
-            >
-              EN
-            </button>
-          </div>
-
-          {/* Acceder button */}
-          <Link href="/workspace">
-            <button
-              className="inline-flex items-center justify-center h-8 px-3 rounded-md text-xs font-medium transition-all duration-200 border hover:text-gold-600 hover:bg-gold-500/10 hover:-translate-y-px active:scale-[0.98]"
-              style={{
-                background: 'transparent',
-                color: 'var(--color-gold-500)',
-                borderColor: 'rgb(212 184 118 / .4)',
-              }}
-            >
-              Acceder
-            </button>
-          </Link>
-        </div>
+        )}
       </div>
     </header>
   );

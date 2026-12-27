@@ -13,13 +13,14 @@ import { DensityProvider, DENSITY_INIT_SCRIPT } from '@/components/providers/Den
 const zalando = Zalando_Sans({
   subsets: ['latin', 'latin-ext'],
   variable: '--font-zalando',
+  adjustFontFallback: false,
   display: 'swap',
 });
 
 const SITE_URL = 'https://utopia-ai.co';
 const SITE_NAME = '1+1';
-const BOGOTA_LAT = '4.7110';
-const BOGOTA_LON = '-74.0721';
+const DESCRIPTION =
+  'Suba el balance de prueba de su empresa y prepare el informe NIIF, la conciliación de renta y el borrador de respuesta a la DIAN.';
 
 export const viewport: Viewport = {
   themeColor: [
@@ -33,11 +34,10 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: '1+1 — Directorio Ejecutivo Digital',
+    default: '1+1, contabilidad e impuestos para empresas colombianas',
     template: '%s · 1+1',
   },
-  description:
-    'Tan sencillo como 1+1. El Directorio Ejecutivo Digital impulsado por IA para empresas colombianas: protege tu caja, multiplica tu valor y audita tu cumplimiento NIIF/DIAN.',
+  description: DESCRIPTION,
   metadataBase: new URL(SITE_URL),
   applicationName: SITE_NAME,
   generator: 'Next.js',
@@ -46,29 +46,23 @@ export const metadata: Metadata = {
   creator: '1+1',
   publisher: '1+1',
   category: 'Business & Finance',
-  classification: 'Directorio Ejecutivo Digital — Contabilidad, Tributaria, Financiera y Aseguramiento',
+  classification: 'Programa de contabilidad, impuestos, auditoría y valoración',
   keywords: [
     '1+1',
-    'tan sencillo como 1+1',
-    'contabilidad IA',
+    'contabilidad',
     'NIIF',
     'DIAN',
     'Colombia',
     'asesoría tributaria',
     'planeación fiscal',
     'valoración empresarial',
-    'Directorio Ejecutivo Digital',
     'defensa DIAN',
     'devolución saldos a favor',
     'precios de transferencia',
     'due diligence',
     'revisoría fiscal',
     'conciliación fiscal',
-    'inteligencia artificial contabilidad',
     'Estatuto Tributario',
-    'Bogotá',
-    'Medellín',
-    'Cali',
     'SuperSociedades',
     'CTCP',
     'UGPP',
@@ -82,19 +76,10 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: '1+1 — Tan sencillo como 1+1',
-    description:
-      'Tan sencillo como 1+1. El Directorio Ejecutivo Digital impulsado por IA para empresas colombianas: protege tu caja, multiplica tu valor y audita tu cumplimiento NIIF/DIAN.',
+    title: '1+1, contabilidad e impuestos que cuadran',
+    description: DESCRIPTION,
     url: SITE_URL,
     siteName: SITE_NAME,
-    images: [
-      {
-        url: '/og-image.jpg',
-        width: 1200,
-        height: 630,
-        alt: '1+1 — Directorio Ejecutivo Digital impulsado por IA para empresas colombianas',
-      },
-    ],
     locale: 'es_CO',
     alternateLocale: 'en_US',
     type: 'website',
@@ -102,10 +87,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: '1+1 — Tan sencillo como 1+1',
-    description:
-      'Tan sencillo como 1+1. El Directorio Ejecutivo Digital impulsado por IA para empresas colombianas: protege tu caja, multiplica tu valor y audita tu cumplimiento NIIF/DIAN.',
-    images: ['/twitter-image.jpg'],
+    title: '1+1, contabilidad e impuestos que cuadran',
+    description: DESCRIPTION,
   },
   robots: {
     index: true,
@@ -125,11 +108,6 @@ export const metadata: Metadata = {
     telephone: false,
   },
   other: {
-    // GEO / regional SEO — Colombia (Bogotá como centroide)
-    'geo.region': 'CO-DC',
-    'geo.placename': 'Bogotá, Colombia',
-    'geo.position': `${BOGOTA_LAT};${BOGOTA_LON}`,
-    ICBM: `${BOGOTA_LAT}, ${BOGOTA_LON}`,
     'DC.language': 'es-CO',
     'DC.coverage': 'Colombia',
   },
@@ -141,168 +119,55 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const nonce = (await headers()).get('x-nonce') ?? '';
-  const softwareAppSchema = {
+  // Datos para buscadores: sólo lo que el producto es y hace. Sin precio, sede ni
+  // servicios profesionales, que no están respaldados en ninguna parte.
+  const structuredData = {
     '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: '1+1',
-    alternateName: 'UnoMasUno',
-    description:
-      '1+1 — Directorio Ejecutivo Digital impulsado por IA para empresas colombianas: defensa DIAN, devoluciones, NIIF, planeación tributaria, valoración y aseguramiento.',
-    applicationCategory: 'BusinessApplication',
-    applicationSubCategory: 'Tax & Accounting Software',
-    operatingSystem: 'Web',
-    url: SITE_URL,
-    offers: {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'COP',
-      availability: 'https://schema.org/InStock',
-    },
-    provider: {
-      '@type': 'Organization',
-      name: '1+1',
-      url: SITE_URL,
-    },
-    inLanguage: ['es-CO', 'en-US'],
-    audience: {
-      '@type': 'Audience',
-      audienceType: 'Contadores, tributaristas y empresas colombianas',
-      geographicArea: {
-        '@type': 'Country',
-        name: 'Colombia',
-      },
-    },
-    featureList: [
-      'Defensa ante requerimientos DIAN',
-      'Devolución de saldos a favor (IVA, Renta, Retención)',
-      'Reporte NIIF Integral (Grupos 1, 2, 3)',
-      'Planeación tributaria',
-      'Precios de transferencia',
-      'Valoración empresarial (DCF, Multiplicadores, NIIF 13)',
-      'Due Diligence contable',
-      'Conciliación fiscal (NIIF — Estatuto Tributario)',
-      'Dictamen de Revisoría Fiscal',
-      'Estudio de factibilidad',
-    ],
-  };
-
-  const professionalServiceSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'ProfessionalService',
-    '@id': `${SITE_URL}#service`,
-    name: '1+1 — Directorio Ejecutivo Digital',
-    alternateName: 'UnoMasUno',
-    description:
-      '1+1, Directorio Ejecutivo Digital colombiano con inteligencia artificial. Defensa DIAN, NIIF, devoluciones, due diligence, valoración, aseguramiento y análisis financiero.',
-    url: SITE_URL,
-    image: `${SITE_URL}/og-image.jpg`,
-    priceRange: '$$',
-    areaServed: [
+    '@graph': [
       {
-        '@type': 'Country',
-        name: 'Colombia',
+        '@type': 'SoftwareApplication',
+        '@id': `${SITE_URL}#app`,
+        name: SITE_NAME,
+        alternateName: 'UnoMasUno',
+        description: DESCRIPTION,
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        url: SITE_URL,
+        inLanguage: ['es-CO', 'en-US'],
+        publisher: { '@id': `${SITE_URL}#organization` },
+        audience: {
+          '@type': 'Audience',
+          audienceType: 'Contadores, tributaristas y empresas colombianas',
+          geographicArea: { '@type': 'Country', name: 'Colombia' },
+        },
+        featureList: [
+          'Informe NIIF a partir del balance de prueba',
+          'Conciliación fiscal',
+          'Borrador de respuesta a requerimientos de la DIAN',
+          'Solicitudes de devolución de saldos a favor',
+          'Planeación tributaria',
+          'Precios de transferencia',
+          'Valoración de empresas',
+          'Debida diligencia contable',
+        ],
       },
       {
-        '@type': 'City',
-        name: 'Bogotá',
+        '@type': 'Organization',
+        '@id': `${SITE_URL}#organization`,
+        name: SITE_NAME,
+        alternateName: 'UnoMasUno',
+        url: SITE_URL,
+        logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo-modern.png` },
       },
       {
-        '@type': 'City',
-        name: 'Medellín',
-      },
-      {
-        '@type': 'City',
-        name: 'Cali',
-      },
-      {
-        '@type': 'City',
-        name: 'Barranquilla',
-      },
-      {
-        '@type': 'City',
-        name: 'Cartagena',
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}#website`,
+        url: SITE_URL,
+        name: SITE_NAME,
+        inLanguage: 'es-CO',
+        publisher: { '@id': `${SITE_URL}#organization` },
       },
     ],
-    address: {
-      '@type': 'PostalAddress',
-      addressCountry: 'CO',
-      addressRegion: 'Bogotá D.C.',
-      addressLocality: 'Bogotá',
-    },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: BOGOTA_LAT,
-      longitude: BOGOTA_LON,
-    },
-    knowsLanguage: ['es-CO', 'en-US'],
-    knowsAbout: [
-      'Estatuto Tributario de Colombia',
-      'Doctrina DIAN',
-      'NIIF / IFRS',
-      'NIIF para PYMES',
-      'Revisoría Fiscal',
-      'Planeación Tributaria',
-      'Precios de Transferencia',
-      'Valoración Empresarial',
-      'Due Diligence',
-      'Conciliación Fiscal',
-      'Régimen SIMPLE',
-      'Ley 43 de 1990',
-      'Código de Comercio Colombiano',
-    ],
-    serviceType: [
-      'Consultoría tributaria',
-      'Consultoría contable',
-      'Defensa ante la DIAN',
-      'Estados financieros NIIF',
-      'Valoración empresarial',
-      'Due diligence',
-    ],
-  };
-
-  const organizationSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    '@id': `${SITE_URL}#organization`,
-    name: '1+1',
-    alternateName: 'UnoMasUno',
-    url: SITE_URL,
-    logo: {
-      '@type': 'ImageObject',
-      url: `${SITE_URL}/logo-modern.png`,
-    },
-    description:
-      '1+1 — Directorio Ejecutivo Digital impulsado por IA para empresas colombianas.',
-    foundingLocation: {
-      '@type': 'Place',
-      address: {
-        '@type': 'PostalAddress',
-        addressCountry: 'CO',
-        addressRegion: 'Bogotá D.C.',
-      },
-    },
-    areaServed: {
-      '@type': 'Country',
-      name: 'Colombia',
-    },
-  };
-
-  const webSiteSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    '@id': `${SITE_URL}#website`,
-    url: SITE_URL,
-    name: SITE_NAME,
-    inLanguage: 'es-CO',
-    publisher: { '@id': `${SITE_URL}#organization` },
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: {
-        '@type': 'EntryPoint',
-        urlTemplate: `${SITE_URL}/workspace?q={search_term_string}`,
-      },
-      'query-input': 'required name=search_term_string',
-    },
   };
 
   return (
@@ -331,21 +196,7 @@ export default async function RootLayout({
         <script
           nonce={nonce}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareAppSchema) }}
-        />
-        <script
-          nonce={nonce}
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(professionalServiceSchema) }}
-        />
-        <script
-          nonce={nonce}
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
         <ThemeProvider>
           <DensityProvider>

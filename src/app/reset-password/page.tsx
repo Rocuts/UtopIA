@@ -14,10 +14,53 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { describeAuthError } from '@/app/login/errores';
+import { AccessPage, AccessTitle, Field } from '@/components/layout/AccessPage';
+import { ENLACE, ENLACE_PRIMARIO } from '@/components/privacy/estilos';
+import { Button } from '@/components/ui/Button';
+import { useLanguage } from '@/context/LanguageContext';
 import { authClient } from '@/lib/auth/client';
 
+const TEXTS = {
+  es: {
+    title: 'Contraseña nueva',
+    lead: 'Use una que no repita en otros servicios.',
+    password: 'Contraseña nueva',
+    passwordHint: 'Mínimo 8 caracteres.',
+    confirm: 'Repita la contraseña',
+    mismatch: 'Las dos contraseñas no coinciden. Escríbalas de nuevo.',
+    save: 'Guardar contraseña',
+    saving: 'Guardando…',
+    saved: 'Contraseña guardada',
+    savedNext: 'Ya puede entrar con su contraseña nueva.',
+    badLink: 'El enlace no es válido',
+    badLinkWhy: 'Está incompleto o ya venció. Pida uno nuevo para cambiar su contraseña.',
+    newLink: 'Pedir otro enlace',
+    signIn: 'Entrar',
+    back: 'Volver a entrar',
+  },
+  en: {
+    title: 'New password',
+    lead: 'Use one you do not use for other services.',
+    password: 'New password',
+    passwordHint: 'At least 8 characters.',
+    confirm: 'Repeat the password',
+    mismatch: 'The two passwords do not match. Enter them again.',
+    save: 'Save password',
+    saving: 'Saving…',
+    saved: 'Password saved',
+    savedNext: 'You can now sign in with your new password.',
+    badLink: 'The link is not valid',
+    badLinkWhy: 'It is incomplete or has expired. Request a new one to change your password.',
+    newLink: 'Request another link',
+    signIn: 'Sign in',
+    back: 'Back to sign in',
+  },
+} as const;
+
 function ResetPasswordForm() {
+  const { language } = useLanguage();
+  const t = TEXTS[language];
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
@@ -30,43 +73,18 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <div className="text-center">
-        <h1 className="font-serif-elite text-2xl font-medium text-n-1000">
-          Enlace inválido o vencido
-        </h1>
-        <p className="mx-auto mt-2 max-w-[40ch] text-sm leading-relaxed text-n-600">
-          Este enlace no trae un token de restablecimiento. Solicite uno nuevo
-          desde &ldquo;¿Olvidó su contraseña?&rdquo;.
-        </p>
-        <Link
-          href="/forgot-password"
-          className="mt-5 inline-flex h-11 items-center rounded-lg bg-gold-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-gold-600"
-        >
-          Solicitar enlace nuevo
-        </Link>
-      </div>
+      <>
+        <AccessTitle title={t.badLink}>{t.badLinkWhy}</AccessTitle>
+        <Link href="/forgot-password" className={`mt-8 ${ENLACE_PRIMARIO}`}>{t.newLink}</Link>
+      </>
     );
   }
 
   if (done) {
     return (
-      <div className="text-center">
-        <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-success/12 text-success">
-          <ShieldCheck className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
-        </span>
-        <h1 className="font-serif-elite text-2xl font-medium text-n-1000">
-          Contraseña actualizada
-        </h1>
-        <p className="mt-2 text-sm text-n-600">
-          Ya puede iniciar sesión con su nueva contraseña.
-        </p>
-        <button
-          type="button"
-          onClick={() => router.push('/login')}
-          className="mt-5 h-11 rounded-lg bg-gold-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-gold-600"
-        >
-          Ir a iniciar sesión
-        </button>
+      <div role="status">
+        <AccessTitle title={t.saved}>{t.savedNext}</AccessTitle>
+        <Button size="lg" onClick={() => router.push('/login')} className="mt-8">{t.signIn}</Button>
       </div>
     );
   }
@@ -74,7 +92,7 @@ function ResetPasswordForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirm) {
-      setError('Las contraseñas no coinciden.');
+      setError(t.mismatch);
       return;
     }
     setLoading(true);
@@ -85,7 +103,7 @@ function ResetPasswordForm() {
     });
     setLoading(false);
     if (err) {
-      setError(err.message ?? 'No se pudo restablecer la contraseña. El enlace puede haber vencido.');
+      setError(describeAuthError(err, 'reset', language));
       return;
     }
     setDone(true);
@@ -93,87 +111,50 @@ function ResetPasswordForm() {
 
   return (
     <>
-      <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gold-500/12 text-gold-600">
-        <LockKeyhole className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
-      </span>
-      <h1 className="font-serif-elite text-2xl font-medium text-n-1000">
-        Nueva contraseña
-      </h1>
-      <p className="mt-2 text-sm leading-relaxed text-n-600">
-        Mínimo 8 caracteres. Use una que no repita en otros servicios.
-      </p>
-
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label
-            htmlFor="rp-password"
-            className="text-xs font-semibold text-n-700"
-          >
-            Nueva contraseña
-          </label>
-          <input
-            id="rp-password"
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            className="h-11 w-full rounded-lg border border-n-200 bg-n-0 px-3.5 text-sm text-n-900 placeholder:text-n-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/15"
-          />
+      <AccessTitle title={t.title}>{t.lead}</AccessTitle>
+      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
+        <Field
+          id="rp-password"
+          type="password"
+          label={t.password}
+          hint={t.passwordHint}
+          value={password}
+          onValue={setPassword}
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
+        <Field
+          id="rp-confirm"
+          type="password"
+          label={t.confirm}
+          value={confirm}
+          onValue={setConfirm}
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
+        <div role="alert" className="text-sm font-medium text-danger empty:-mt-5">
+          {error}
         </div>
-        <div className="flex flex-col gap-1.5">
-          <label
-            htmlFor="rp-confirm"
-            className="text-xs font-semibold text-n-700"
-          >
-            Confirmar contraseña
-          </label>
-          <input
-            id="rp-confirm"
-            type="password"
-            required
-            minLength={8}
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            placeholder="••••••••"
-            className="h-11 w-full rounded-lg border border-n-200 bg-n-0 px-3.5 text-sm text-n-900 placeholder:text-n-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/15"
-          />
-        </div>
-
-        {error && (
-          <p className="rounded-lg border border-danger/30 bg-danger/[0.06] px-3 py-2 text-sm text-danger">
-            {error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="h-11 rounded-lg bg-gold-500 text-sm font-semibold text-white transition-colors hover:bg-gold-600 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {loading ? 'Guardando…' : 'Guardar contraseña'}
-        </button>
+        <Button type="submit" size="lg" loading={loading} className="w-full">
+          {loading ? t.saving : t.save}
+        </Button>
       </form>
     </>
   );
 }
 
 export default function ResetPasswordPage() {
+  const t = TEXTS[useLanguage().language];
   return (
-    <main className="flex min-h-screen items-center justify-center bg-n-0 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-n-200 bg-n-50 p-8">
-        <Link
-          href="/login"
-          className="mb-6 inline-flex items-center gap-1.5 text-sm text-n-600 transition-colors hover:text-n-1000"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Volver a iniciar sesión
-        </Link>
-        <Suspense fallback={null}>
-          <ResetPasswordForm />
-        </Suspense>
-      </div>
-    </main>
+    <AccessPage>
+      <Suspense fallback={null}>
+        <ResetPasswordForm />
+      </Suspense>
+      <p className="mt-8 border-t border-n-200 pt-5 text-sm">
+        <Link href="/login" className={`inline-flex min-h-10 items-center ${ENLACE}`}>{t.back}</Link>
+      </p>
+    </AccessPage>
   );
 }

@@ -1,37 +1,15 @@
 'use client';
 
-// ---------------------------------------------------------------------------
-// RepairChat — UI inline (NO modal) del "Doctor de Datos".
-// ---------------------------------------------------------------------------
-// Phase 1: chat read-only con read_account + mark_provisional.
-// Phase 2: chat colaborativo con propose_adjustment + apply_adjustment +
-//   recheck_validation. El estado del adjustment ledger vive en el cliente
-//   (useRepairChat) y se replay-ea al servidor en cada turno.
-//
-// Restricciones críticas:
-//   - Inline expandible (no portal, no overlay).
-//   - `data-lenis-prevent` en el contenedor scrollable: el root layout monta
-//     Lenis en root mode y se come los wheel events. Sin este atributo el
-//     scroll interno muere silencioso. Ver CLAUDE.md → "Layout Gotchas".
-//   - Tokens polares (`bg-n-50`, `text-n-800`, …) — los overrides `dark:`
-//     solo cuando el token polar no resuelve correctamente.
-//   - `prefers-reduced-motion`: motion ya respeta el media query; además
-//     usamos `transition` cortos (180 ms) que se anulan automáticamente.
-// ---------------------------------------------------------------------------
+// Revisión del balance: conversación que aparece dentro del informe cuando las
+// cifras no cuadran. Propone ajustes que la persona aplica o rechaza y vuelve a
+// validar. El libro de ajustes vive en el cliente (useRepairChat) y se reenvía
+// al servidor en cada turno.
 
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  Bot,
-  Loader2,
-  Send,
-  X,
-  AlertTriangle,
-  Wrench,
-  RefreshCw,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { XIcon } from '@/components/ui/icons';
+import { Button } from '@/components/ui/Button';
 import { AvisoIA } from '@/components/privacy/AvisoIA';
+import { Answer, Composer, IconButton, Question, Turn, Working } from '../chat/Conversation';
 import { useRepairChat, type RepairToolInvocation } from './useRepairChat';
 import { AdjustmentCard } from './AdjustmentCard';
 import { ValidationStatusStrip } from './ValidationStatusStrip';
@@ -78,127 +56,112 @@ export interface RepairChatProps {
 
 const COPY = {
   es: {
-    region: 'Chat de reparación con el Doctor de Datos',
-    title: 'El Doctor de Datos',
-    subtitle: 'Hago preguntas sobre tu balance, no lo modifico.',
-    closeLabel: 'Cerrar chat',
-    placeholder: 'Escribe tu pregunta o instrucción…',
-    sendLabel: 'Enviar',
-    abortLabel: 'Cancelar',
-    retryLabel: 'Reintentar',
-    thinking: 'El Doctor está revisando…',
-    provisionalTitle: 'Confirmación necesaria',
-    provisionalBody:
-      'El Doctor propuso marcar el reporte como BORRADOR con la razón:',
+    title: 'Revisión del balance',
+    subtitle: 'Pregunte por una cuenta o por el descuadre. Su archivo no se modifica.',
+    close: 'Cerrar la revisión',
+    placeholder: 'Escriba una pregunta o una instrucción',
+    send: 'Enviar',
+    abort: 'Cancelar',
+    thinking: 'Revisando el balance',
+    empty:
+      'Pregunte por una cuenta específica, por ejemplo «revise la cuenta 1120», o pida que le explique el descuadre.',
+    provisionalTitle: 'Confirme si quiere un borrador',
+    provisionalBody: 'El informe se marcará como borrador por esta razón:',
     provisionalConfirm: 'Confirmar y generar borrador',
-    provisionalCancel: 'Cancelar',
-    emptyHint:
-      'Pregúntale al Doctor por una cuenta específica (p. ej. “revisa la cuenta 1120”) o pídele que te ayude a entender el descuadre.',
-    toolPrefix: 'Consulté',
-    adjustmentsTitle: 'Ajustes propuestos',
-    adjustmentConfirmTitle: 'El Doctor pide tu confirmación',
-    adjustmentConfirmBody: (shortId: string) =>
-      `Confirma para aplicar el ajuste ${shortId}.`,
-    adjustmentConfirmApply: 'Aplicar',
-    adjustmentConfirmReject: 'Rechazar',
-    regenerateCtaTitle: 'Validación cuadrada con tus ajustes',
-    regenerateCtaBody:
-      'Puedes regenerar el reporte completo aplicando estos ajustes confirmados.',
-    regenerateCtaButton: 'Regenerar reporte completo con estos ajustes',
-    toolErrorPrefix:
-      'El Doctor intentó usar una herramienta con datos inválidos:',
-    toolErrorSuffix: 'Si vuelve a pasar, repórtalo.',
-    toolErrorDismissLabel: 'Cerrar aviso',
-    autosaveErrorDismissLabel: 'Cerrar aviso',
+    cancel: 'Cancelar',
+    adjustments: 'Ajustes',
+    adjustmentTitle: 'Confirme el ajuste',
+    adjustmentBody: (what: string) => `Se aplicará el ajuste ${what} y se volverá a validar.`,
+    apply: 'Aplicar ajuste',
+    reject: 'Rechazar',
+    regenerateTitle: 'El balance cuadra con sus ajustes',
+    regenerateBody: 'Puede generar de nuevo el informe completo con los ajustes que confirmó.',
+    regenerate: 'Generar el informe con estos ajustes',
+    toolError: 'No se pudo consultar un dato del balance:',
+    toolErrorNext: 'Repita la pregunta o indique la cuenta con su código.',
+    dismiss: 'Cerrar aviso',
+    lookedUp: 'Consultó la cuenta',
+    notFound: 'no está en el balance',
+    proposedDraft: 'Propuso marcar el informe como borrador:',
+    proposedAdjustment: 'Propuso un ajuste en la cuenta',
+    appliedAdjustment: 'Pidió aplicar un ajuste',
+    rechecked: 'Validó de nuevo el balance',
   },
   en: {
-    region: 'Data Doctor repair chat',
-    title: 'The Data Doctor',
-    subtitle: 'I ask about your trial balance — I don’t change it.',
-    closeLabel: 'Close chat',
-    placeholder: 'Type your question or instruction…',
-    sendLabel: 'Send',
-    abortLabel: 'Cancel',
-    retryLabel: 'Retry',
-    thinking: 'The Doctor is reviewing…',
-    provisionalTitle: 'Confirmation required',
-    provisionalBody:
-      'The Doctor proposed marking the report as DRAFT with the reason:',
+    title: 'Trial balance review',
+    subtitle: 'Ask about an account or the difference. Your file is not changed.',
+    close: 'Close the review',
+    placeholder: 'Type a question or an instruction',
+    send: 'Send',
+    abort: 'Cancel',
+    thinking: 'Reviewing the trial balance',
+    empty:
+      'Ask about a specific account, for example “check account 1120”, or ask for an explanation of the difference.',
+    provisionalTitle: 'Confirm whether you want a draft',
+    provisionalBody: 'The report will be marked as a draft for this reason:',
     provisionalConfirm: 'Confirm and generate draft',
-    provisionalCancel: 'Cancel',
-    emptyHint:
-      'Ask the Doctor about a specific account (e.g. “check account 1120”) or have it explain the imbalance.',
-    toolPrefix: 'Looked up',
-    adjustmentsTitle: 'Proposed adjustments',
-    adjustmentConfirmTitle: 'The Doctor needs your confirmation',
-    adjustmentConfirmBody: (shortId: string) =>
-      `Confirm to apply adjustment ${shortId}.`,
-    adjustmentConfirmApply: 'Apply',
-    adjustmentConfirmReject: 'Reject',
-    regenerateCtaTitle: 'Validation balances with your adjustments',
-    regenerateCtaBody:
-      'You can regenerate the full report applying these confirmed adjustments.',
-    regenerateCtaButton: 'Regenerate full report with these adjustments',
-    toolErrorPrefix:
-      'The Doctor tried to use a tool with invalid data:',
-    toolErrorSuffix: 'If it happens again, please report it.',
-    toolErrorDismissLabel: 'Dismiss',
-    autosaveErrorDismissLabel: 'Dismiss',
+    cancel: 'Cancel',
+    adjustments: 'Adjustments',
+    adjustmentTitle: 'Confirm the adjustment',
+    adjustmentBody: (what: string) => `Adjustment ${what} will be applied and validated again.`,
+    apply: 'Apply adjustment',
+    reject: 'Reject',
+    regenerateTitle: 'The trial balance balances with your adjustments',
+    regenerateBody: 'You can generate the full report again with the adjustments you confirmed.',
+    regenerate: 'Generate the report with these adjustments',
+    toolError: 'A figure in the trial balance could not be looked up:',
+    toolErrorNext: 'Ask again or give the account code.',
+    dismiss: 'Dismiss',
+    lookedUp: 'Looked up account',
+    notFound: 'is not in the trial balance',
+    proposedDraft: 'Proposed marking the report as a draft:',
+    proposedAdjustment: 'Proposed an adjustment to account',
+    appliedAdjustment: 'Asked to apply an adjustment',
+    rechecked: 'Validated the trial balance again',
   },
 } as const;
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-/**
- * Renderiza un tool-call de forma compacta y legible. No es markdown — es una
- * línea informativa para que el usuario vea "qué hizo el agente" sin asustarse.
- */
-function formatToolCall(tc: RepairToolInvocation, language: RepairLanguage): string {
-  const prefix = COPY[language].toolPrefix;
-  if (tc.name === 'read_account') {
-    const code = (tc.args as { code?: string })?.code ?? '?';
-    const result = tc.result as
-      | { found?: boolean; account?: { name?: string; balance?: number } }
-      | undefined;
-    if (!result) {
-      return `${prefix} read_account(${code})…`;
+/** Lo que se consultó en el balance, dicho en una frase. */
+function describeToolCall(tc: RepairToolInvocation, language: RepairLanguage): string {
+  const copy = COPY[language];
+  const locale = language === 'en' ? 'en-US' : 'es-CO';
+  const args = (tc.args ?? {}) as {
+    code?: string;
+    reason?: string;
+    accountCode?: string;
+    amount?: number;
+  };
+  switch (tc.name) {
+    case 'read_account': {
+      const result = tc.result as
+        | { found?: boolean; account?: { name?: string; balance?: number } }
+        | undefined;
+      const base = `${copy.lookedUp} ${args.code ?? ''}`.trim();
+      if (!result) return base;
+      if (!result.found) return `${base}: ${copy.notFound}`;
+      const { name = '', balance } = result.account ?? {};
+      const amount = typeof balance === 'number' ? ` $${balance.toLocaleString(locale)}` : '';
+      return `${base}: ${name}${amount}`;
     }
-    if (!result.found) {
-      const noFound = language === 'en' ? 'not found' : 'no encontrada';
-      return `${prefix} read_account(${code}) → ${noFound}`;
+    case 'mark_provisional':
+      return `${copy.proposedDraft} ${args.reason ?? ''}`.trim();
+    case 'propose_adjustment': {
+      const { amount } = args;
+      const signed =
+        typeof amount === 'number'
+          ? `: ${amount > 0 ? '+' : '-'}$${Math.abs(amount).toLocaleString(locale)}`
+          : '';
+      return `${copy.proposedAdjustment} ${args.accountCode ?? ''}${signed}`;
     }
-    const name = result.account?.name ?? '';
-    const balance = result.account?.balance;
-    const balanceStr =
-      typeof balance === 'number'
-        ? ` $${balance.toLocaleString(language === 'en' ? 'en-US' : 'es-CO')}`
-        : '';
-    return `${prefix} read_account(${code}) → ${name}${balanceStr}`;
+    case 'apply_adjustment':
+      return copy.appliedAdjustment;
+    case 'recheck_validation':
+      return copy.rechecked;
+    default:
+      return tc.name;
   }
-  if (tc.name === 'mark_provisional') {
-    const reason = (tc.args as { reason?: string })?.reason ?? '';
-    const label =
-      language === 'en' ? 'proposed mark_provisional' : 'propuso mark_provisional';
-    return `${prefix} ${label}: "${reason}"`;
-  }
-  if (tc.name === 'propose_adjustment') {
-    const code = (tc.args as { accountCode?: string })?.accountCode ?? '?';
-    const amount = (tc.args as { amount?: number })?.amount;
-    const amtStr =
-      typeof amount === 'number'
-        ? ` ${amount > 0 ? '+' : ''}$${Math.abs(amount).toLocaleString(language === 'en' ? 'en-US' : 'es-CO')}`
-        : '';
-    return `${prefix} propose_adjustment(${code})${amtStr}`;
-  }
-  if (tc.name === 'apply_adjustment') {
-    const id = (tc.args as { id?: string })?.id ?? '?';
-    const shortId = id.slice(0, 6);
-    return `${prefix} apply_adjustment(${shortId})`;
-  }
-  if (tc.name === 'recheck_validation') {
-    return `${prefix} recheck_validation()`;
-  }
-  return `${prefix} ${tc.name}`;
 }
 
 // ─── Componente ─────────────────────────────────────────────────────────────
@@ -252,7 +215,7 @@ export function RepairChat({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
-  const inputValueRef = useRef('');
+  const [input, setInput] = useState('');
 
   // Focus inicial en la textarea al montar el chat.
   useEffect(() => {
@@ -277,37 +240,12 @@ export function RepairChat({
     el.scrollTop = el.scrollHeight;
   }, [messages, pendingAssistant, toolCalls, adjustments]);
 
-  // Auto-grow de la textarea (max 4 líneas ≈ 96 px considerando line-height
-  // de la tipografía base). Lo recalculamos en cada keystroke.
-  const autoGrow = useCallback((el: HTMLTextAreaElement | null) => {
-    if (!el) return;
-    el.style.height = 'auto';
-    const max = 96; // ~4 líneas
-    el.style.height = `${Math.min(el.scrollHeight, max)}px`;
-  }, []);
-
-  // Mantenemos el value en un ref espejo para que `handleSend` lo pueda leer
-  // sin recrear callbacks en cada keystroke.
-  const handleChange = useCallback(
-    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      inputValueRef.current = e.target.value;
-      autoGrow(e.currentTarget);
-    },
-    [autoGrow],
-  );
-
   const handleSend = useCallback(async () => {
-    const value = textareaRef.current?.value ?? inputValueRef.current;
-    const trimmed = value.trim();
+    const trimmed = input.trim();
     if (!trimmed || isLoading) return;
-    // Limpiar UI ANTES del await — sensación de inmediatez.
-    if (textareaRef.current) {
-      textareaRef.current.value = '';
-      autoGrow(textareaRef.current);
-    }
-    inputValueRef.current = '';
+    setInput('');
     await sendMessage(trimmed);
-  }, [isLoading, sendMessage, autoGrow]);
+  }, [input, isLoading, sendMessage]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -377,458 +315,186 @@ export function RepairChat({
   const showProvisionalPanel =
     pendingProvisionalReason !== null && pendingAdjustmentId === null;
 
-  const visibleToolCalls = toolCalls;
-
-  // Short id del adjustment pendiente (para el panel de confirmación).
-  const pendingShortId = pendingAdjustmentId
-    ? pendingAdjustmentId.slice(0, 6)
-    : '';
+  const pendingAdjustment = adjustments.find((a) => a.id === pendingAdjustmentId);
 
   return (
-    <motion.section
+    <section
       role="region"
-      aria-label={copy.region}
+      aria-label={copy.title}
       aria-describedby={regionId}
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: 'auto', opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
-      transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-      className="overflow-hidden border-t border-n-200 bg-n-0"
+      className="border border-n-200 bg-n-0"
     >
-      <div className="flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-gold-500/12 text-gold-700 shrink-0">
-              <Bot className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-n-900 truncate">
-                {copy.title}
-              </div>
-              <div
-                id={regionId}
-                className="text-xs text-n-600 truncate"
-              >
-                {copy.subtitle}
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={copy.closeLabel}
-            className="flex items-center justify-center w-8 h-8 rounded text-n-600 hover:text-n-900 hover:bg-n-50 transition-colors shrink-0"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+      <header className="flex items-start gap-3 border-b border-n-200 py-3 pl-5 pr-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-heading text-lg text-n-1000">{copy.title}</h3>
+          <p id={regionId} className="text-sm text-n-700">
+            {copy.subtitle}
+          </p>
         </div>
+        <IconButton label={copy.close} onClick={onClose}>
+          <XIcon size={18} />
+        </IconButton>
+      </header>
 
-        {/* Phase 3 P1 fix #1: tool_error strip — non-blocking, dismissible.
-            Renders entre header y transcript para no tapar contenido conversacional. */}
-        <AnimatePresence initial={false}>
-          {toolError && (
-            <motion.div
-              key="tool-error-strip"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-              className="overflow-hidden"
-              role="status"
-            >
-              <div className="mx-5 mb-2 flex items-start gap-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-200">
-                <AlertTriangle
-                  className="w-3.5 h-3.5 mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="flex-1 whitespace-pre-wrap break-words">
-                  {copy.toolErrorPrefix}{' '}
-                  <span className="italic">“{toolError.message}”</span>{' '}
-                  {copy.toolErrorSuffix}
-                </span>
-                <button
-                  type="button"
-                  onClick={clearToolError}
-                  aria-label={copy.toolErrorDismissLabel}
-                  className="flex items-center justify-center w-5 h-5 rounded text-red-700 hover:bg-red-100 transition-colors shrink-0 dark:text-red-200 dark:hover:bg-red-900/40"
-                >
-                  <X className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+      {toolError && (
+        <Notice role="status" onDismiss={clearToolError} dismissLabel={copy.dismiss}>
+          {copy.toolError} {toolError.message} {copy.toolErrorNext}
+        </Notice>
+      )}
 
-        {/* Transcript */}
-        <div
-          ref={transcriptRef}
-          data-lenis-prevent
-          aria-live="polite"
-          aria-busy={isLoading}
-          className="max-h-[480px] overflow-y-auto px-5 py-3 space-y-3 styled-scrollbar"
-        >
-          {messages.length === 0 && !pendingAssistant && (
-            <p className="text-xs text-n-600 italic">{copy.emptyHint}</p>
-          )}
+      <div
+        ref={transcriptRef}
+        data-lenis-prevent
+        aria-live="polite"
+        aria-busy={isLoading}
+        className="styled-scrollbar max-h-[480px] overflow-y-auto px-5"
+      >
+        {messages.length === 0 && !pendingAssistant && (
+          <p className="py-4 text-sm text-n-700">{copy.empty}</p>
+        )}
 
-          {messages.map((msg, idx) => (
-            <MessageBubble key={`${msg.role}-${idx}`} role={msg.role} content={msg.content} />
-          ))}
-
-          {/* Pending assistant — burbuja en construcción con cursor titilante */}
-          {pendingAssistant && (
-            <MessageBubble role="assistant" content={pendingAssistant} streaming />
-          )}
-
-          {/* Tool calls del turno actual */}
-          {visibleToolCalls.length > 0 && (
-            <ul className="space-y-1 pt-1">
-              {visibleToolCalls.map((tc) => (
-                <li
-                  key={tc.id}
-                  className="flex items-start gap-1.5 text-xs text-n-600"
-                >
-                  <Wrench className="w-3 h-3 mt-0.5 shrink-0 text-gold-500" aria-hidden="true" />
-                  <span className="break-words">{formatToolCall(tc, language)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {/* Indicador "thinking" cuando no hay tokens aún pero estamos cargando */}
-          {isLoading && !pendingAssistant && (
-            <div className="flex items-center gap-2 text-xs text-n-600">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-gold-500" aria-hidden="true" />
-              <span>{copy.thinking}</span>
-            </div>
-          )}
-
-          {/* Phase 2: Adjustment ledger al final del transcript */}
-          <AnimatePresence initial={false}>
-            {sortedAdjustments.length > 0 && (
-              <motion.div
-                key="adjustments-section"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-                className="pt-2"
-              >
-                <div className="text-2xs font-semibold text-n-600 mb-2">
-                  {copy.adjustmentsTitle}
-                </div>
-                <div className="space-y-2">
-                  {sortedAdjustments.map((adj) => (
-                    <AdjustmentCard
-                      key={adj.id}
-                      adjustment={adj}
-                      onConfirm={
-                        adj.status === 'proposed' ? confirmAdjustment : undefined
-                      }
-                      onReject={
-                        adj.status === 'proposed' ? rejectAdjustment : undefined
-                      }
-                      disabled={isLoading}
-                      language={language}
-                    />
-                  ))}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* Phase 2: Validation status strip (fuera del transcript) */}
-        <AnimatePresence initial={false}>
-          {validationStatus && (
-            <motion.div
-              key="validation-strip"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-              className="overflow-hidden"
-            >
-              <ValidationStatusStrip
-                status={validationStatus}
-                language={language}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Phase 2: Regenerar CTA cuando validación cuadra y hay applied */}
-        <AnimatePresence initial={false}>
-          {canRegenerate && (
-            <motion.div
-              key="regenerate-cta"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-              className="overflow-hidden"
-            >
-              <div className="mx-5 mb-3 rounded-md border border-success/40 bg-success/8 px-3 py-2.5">
-                <div className="flex items-start gap-2">
-                  <RefreshCw
-                    className="w-4 h-4 mt-0.5 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-success">
-                      {copy.regenerateCtaTitle}
-                    </div>
-                    <p className="mt-0.5 text-xs text-n-700">
-                      {copy.regenerateCtaBody}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleRegenerate}
-                      className="mt-2 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
-                    >
-                      {copy.regenerateCtaButton}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Phase 2: Adjustment confirmation panel (prioriza sobre provisional) */}
-        <AnimatePresence initial={false}>
-          {pendingAdjustmentId !== null && (
-            <motion.div
-              key="adj-confirm"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-              className="overflow-hidden"
-            >
-              <div className="mx-5 mb-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5">
-                <div className="flex items-start gap-2">
-                  <AlertTriangle
-                    className="w-4 h-4 mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-n-900">
-                      {copy.adjustmentConfirmTitle}
-                    </div>
-                    <p className="mt-0.5 text-xs text-n-700">
-                      {copy.adjustmentConfirmBody(pendingShortId)}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handlePendingAdjConfirm}
-                        className="px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
-                      >
-                        {copy.adjustmentConfirmApply}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handlePendingAdjReject}
-                        className="px-3 py-1.5 rounded text-xs font-medium text-n-700 hover:text-n-900 hover:bg-n-50 transition-colors"
-                      >
-                        {copy.adjustmentConfirmReject}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Phase 1: Provisional confirmation panel */}
-        <AnimatePresence initial={false}>
-          {showProvisionalPanel && (
-            <motion.div
-              key="provisional"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-              className="overflow-hidden"
-            >
-              <div className="mx-5 mb-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5">
-                <div className="flex items-start gap-2">
-                  <AlertTriangle
-                    className="w-4 h-4 mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-n-900">
-                      {copy.provisionalTitle}
-                    </div>
-                    <p className="mt-0.5 text-xs text-n-700">
-                      {copy.provisionalBody}{' '}
-                      <span className="italic">
-                        “{pendingProvisionalReason}”
-                      </span>
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleConfirmProvisional}
-                        className="px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
-                      >
-                        {copy.provisionalConfirm}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleCancelProvisional}
-                        className="px-3 py-1.5 rounded text-xs font-medium text-n-700 hover:text-n-900 hover:bg-n-50 transition-colors"
-                      >
-                        {copy.provisionalCancel}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Composer */}
-        <div className="border-t border-n-200 px-5 py-3">
-          <div className="flex items-end gap-2">
-            <textarea
-              ref={textareaRef}
-              defaultValue=""
-              onChange={handleChange}
-              onKeyDown={handleKeyDown}
-              rows={1}
-              placeholder={copy.placeholder}
-              aria-label={copy.placeholder}
-              disabled={isLoading}
-              className={cn(
-                'flex-1 resize-none rounded border border-n-200 px-3 py-2',
-                'bg-n-50 dark:bg-[rgba(10,10,10,0.6)]',
-                'text-sm text-n-900 placeholder:text-n-400',
-                'focus:border-gold-500 focus:outline-none',
-                'disabled:opacity-60 disabled:cursor-not-allowed',
-                'transition-colors',
-              )}
-              style={{ maxHeight: 96 }}
-            />
-            {isLoading ? (
-              <button
-                type="button"
-                onClick={abort}
-                aria-label={copy.abortLabel}
-                className="flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium bg-n-100 text-n-700 hover:bg-n-200 transition-colors shrink-0"
-              >
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                {copy.abortLabel}
-              </button>
+        {messages.map((msg, idx) => (
+          <Turn key={`${msg.role}-${idx}`} from={msg.role} language={language} className="py-4">
+            {msg.role === 'user' ? (
+              <Question className="text-sm">{msg.content}</Question>
             ) : (
-              <button
-                type="button"
-                onClick={() => void handleSend()}
-                aria-label={copy.sendLabel}
-                className="flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 disabled:bg-n-100 disabled:text-n-600 disabled:cursor-not-allowed transition-colors shrink-0"
-              >
-                <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                {copy.sendLabel}
-              </button>
+              <Answer className="text-sm">{msg.content}</Answer>
             )}
-          </div>
+          </Turn>
+        ))}
+        {pendingAssistant && (
+          <Turn from="assistant" language={language} className="py-4">
+            <Answer className="text-sm">{pendingAssistant}</Answer>
+          </Turn>
+        )}
 
-          {/* Error banner */}
-          {error && (
-            <div
-              role="alert"
-              className="mt-2 flex items-start gap-2 rounded border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
-            >
-              <AlertTriangle
-                className="w-3.5 h-3.5 mt-0.5 shrink-0"
-                aria-hidden="true"
-              />
-              <span className="flex-1 whitespace-pre-wrap break-words">{error}</span>
-              <button
-                type="button"
-                onClick={resetError}
-                className="px-2 py-0.5 rounded text-xs font-medium text-danger hover:bg-danger/20 transition-colors shrink-0"
-              >
-                {copy.retryLabel}
-              </button>
+        {toolCalls.length > 0 && (
+          <ul className="space-y-1 py-3 text-sm text-n-700">
+            {toolCalls.map((tc) => (
+              <li key={tc.id} className="break-words">
+                {describeToolCall(tc, language)}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {isLoading && !pendingAssistant && <Working className="py-4">{copy.thinking}</Working>}
+
+        {sortedAdjustments.length > 0 && (
+          <section className="py-4">
+            <h4 className="text-sm font-medium text-n-1000">{copy.adjustments}</h4>
+            <div className="mt-2 border-t border-n-200">
+              {sortedAdjustments.map((adj) => (
+                <AdjustmentCard
+                  key={adj.id}
+                  adjustment={adj}
+                  onConfirm={adj.status === 'proposed' ? confirmAdjustment : undefined}
+                  onReject={adj.status === 'proposed' ? rejectAdjustment : undefined}
+                  disabled={isLoading}
+                  language={language}
+                />
+              ))}
             </div>
-          )}
-
-          {/* Phase 3 P1 fix #2: autosave error strip — los datos no se perdieron,
-              solo no se persistieron. Color ámbar (no rojo) y dismissible. */}
-          <AnimatePresence initial={false}>
-            {autosaveError && (
-              <motion.div
-                key="autosave-error-strip"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-                className="overflow-hidden"
-                role="status"
-              >
-                <div className="mt-2 flex items-start gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-200">
-                  <AlertTriangle
-                    className="w-3.5 h-3.5 mt-0.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="flex-1 whitespace-pre-wrap break-words">
-                    {autosaveError}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={clearAutosaveError}
-                    aria-label={copy.autosaveErrorDismissLabel}
-                    className="flex items-center justify-center w-5 h-5 rounded text-amber-700 hover:bg-amber-100 transition-colors shrink-0 dark:text-amber-200 dark:hover:bg-amber-900/40"
-                  >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <AvisoIA idioma={language} />
-        </div>
+          </section>
+        )}
       </div>
-    </motion.section>
+
+      {validationStatus && <ValidationStatusStrip status={validationStatus} language={language} />}
+
+      {canRegenerate && (
+        <Confirm title={copy.regenerateTitle} body={copy.regenerateBody}>
+          <Button onClick={handleRegenerate}>{copy.regenerate}</Button>
+        </Confirm>
+      )}
+
+      {pendingAdjustmentId !== null && (
+        <Confirm
+          title={copy.adjustmentTitle}
+          body={copy.adjustmentBody(
+            pendingAdjustment
+              ? `${pendingAdjustment.accountCode} ${pendingAdjustment.accountName}`
+              : pendingAdjustmentId.slice(0, 6),
+          )}
+        >
+          <Button onClick={handlePendingAdjConfirm}>{copy.apply}</Button>
+          <Button variant="secondary" onClick={handlePendingAdjReject}>
+            {copy.reject}
+          </Button>
+        </Confirm>
+      )}
+
+      {showProvisionalPanel && (
+        <Confirm
+          title={copy.provisionalTitle}
+          body={`${copy.provisionalBody} ${pendingProvisionalReason}`}
+        >
+          <Button onClick={handleConfirmProvisional}>{copy.provisionalConfirm}</Button>
+          <Button variant="secondary" onClick={handleCancelProvisional}>
+            {copy.cancel}
+          </Button>
+        </Confirm>
+      )}
+
+      <div className="border-t border-n-200 px-5 py-4">
+        <Composer
+          textareaRef={textareaRef}
+          rows={2}
+          value={input}
+          onValueChange={setInput}
+          onKeyDown={handleKeyDown}
+          onSubmit={() => void handleSend()}
+          onStop={abort}
+          busy={isLoading}
+          sendLabel={copy.send}
+          stopLabel={copy.abort}
+          placeholder={copy.placeholder}
+          aria-label={copy.placeholder}
+        />
+        {error && (
+          <Notice role="alert" onDismiss={resetError} dismissLabel={copy.dismiss}>
+            {error}
+          </Notice>
+        )}
+        {/* Los ajustes siguen en pantalla: sólo falló el guardado automático. */}
+        {autosaveError && (
+          <Notice role="status" onDismiss={clearAutosaveError} dismissLabel={copy.dismiss}>
+            {autosaveError}
+          </Notice>
+        )}
+        <AvisoIA idioma={language} />
+      </div>
+    </section>
   );
 }
 
-// ─── Subcomponente: bubble ──────────────────────────────────────────────────
-
-function MessageBubble({
+function Notice({
   role,
-  content,
-  streaming = false,
+  onDismiss,
+  dismissLabel,
+  children,
 }: {
-  role: 'user' | 'assistant';
-  content: string;
-  streaming?: boolean;
+  role: 'alert' | 'status';
+  onDismiss: () => void;
+  dismissLabel: string;
+  children: ReactNode;
 }) {
-  const isUser = role === 'user';
   return (
-    <div className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
-      <div
-        className={cn(
-          'max-w-[85%] rounded-md px-3 py-2 text-sm whitespace-pre-wrap break-words',
-          isUser
-            ? 'bg-n-100 dark:bg-n-100 text-n-900'
-            : 'bg-n-50 dark:bg-[rgba(10,10,10,0.4)] text-n-800 border border-n-200',
-        )}
-      >
-        {content}
-        {streaming && (
-          <span
-            aria-hidden="true"
-            className="inline-block w-1.5 h-3 ml-0.5 bg-gold-500 align-text-bottom animate-pulse"
-          />
-        )}
-      </div>
+    <div role={role} className="mt-2 flex items-start gap-2 bg-notice py-1 pl-5 pr-2 text-sm text-n-1000">
+      <p className="flex-1 whitespace-pre-wrap break-words py-2">{children}</p>
+      <IconButton label={dismissLabel} onClick={onDismiss}>
+        <XIcon size={16} />
+      </IconButton>
+    </div>
+  );
+}
+
+/** Pregunta que sólo la persona puede resolver, con sus dos salidas. */
+function Confirm({ title, body, children }: { title: string; body: string; children: ReactNode }) {
+  return (
+    <div className="border-t border-n-200 bg-notice px-5 py-4">
+      <h4 className="font-medium text-n-1000">{title}</h4>
+      <p className="mt-1 text-sm text-n-1000">{body}</p>
+      <div className="mt-3 flex flex-wrap gap-2">{children}</div>
     </div>
   );
 }

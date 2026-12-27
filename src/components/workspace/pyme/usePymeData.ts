@@ -1,22 +1,14 @@
 'use client';
 
 /**
- * usePymeData — hooks de datos reales del área Pyme.
- *
- * Reemplazan los datasets mock de PymeHub / Mi Libro / Mis Fechas / Mis Pagos:
- *
- *   - usePymeBook()      → primer libro del workspace (GET /api/pyme/books)
- *   - usePymeSummary()   → totales del mes + acumulado anual (GET /api/pyme/summary)
- *   - usePymeEntries()   → movimientos del libro (GET /api/pyme/entries)
- *   - usePymeDeadlines() → vencimientos DIAN (GET /api/calendar/verified)
- *
- * Contrato de honestidad: los hooks NUNCA inventan datos. Sin libro, sin
- * entries o sin calendario → la vista muestra estado vacío/honesto.
+ * Datos reales de «Mi negocio». Los hooks nunca inventan: sin libro, sin
+ * movimientos o sin calendario, la vista dice qué falta; y un fallo de lectura
+ * se distingue de «no hay nada».
  */
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { cargarVencimientos } from '@/data/calendars/vigencia';
+import { cargarVencimientos, fechaBogota } from '@/data/calendars/vigencia';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
@@ -49,8 +41,8 @@ export interface PymeSummaryData {
   totals: PymeMonthTotals;
   previous: { ingresos: number; egresos: number; margen: number } | null;
   entryCount: number;
-  /** Ingresos confirmados acumulados del año — semáforo de tope IVA/RST. */
-  yearIngresos: number;
+  /** Ingresos confirmados del año, para el umbral de IVA; `null` si la API no lo trae. */
+  yearIngresos: number | null;
 }
 
 export interface PymeDeadlineItem {
@@ -59,7 +51,7 @@ export interface PymeDeadlineItem {
   /** Primera y última fecha del rango de vencimientos (varía por dígito NIT). */
   dueDateMin: string;
   dueDateMax: string;
-  /** Días hasta dueDateMin (negativo = vencida). */
+  /** Días de calendario (hora de Colombia) hasta dueDateMin; negativo si el rango ya empezó. */
   daysUntil: number;
   legalBasis: string;
 }
@@ -74,35 +66,22 @@ interface NationalDeadlineWire {
 
 // ─── usePymeBook ─────────────────────────────────────────────────────────────
 
+async function fetchFirstBook(signal: AbortSignal): Promise<PymeBookLite | null> {
+  const res = await fetch('/api/pyme/books', { signal });
+  const json = (await res.json()) as { ok: boolean; books?: PymeBookLite[] };
+  if (!res.ok || !json.ok) throw new Error('load_failed');
+  return json.books?.[0] ?? null;
+}
+
+/** `failed` separa «no se pudo leer» de «todavía no hay libro». */
 export function usePymeBook(): {
   book: PymeBookLite | null;
   loading: boolean;
+  failed: boolean;
+  reload: () => Promise<void>;
 } {
-  const [book, setBook] = useState<PymeBookLite | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch('/api/pyme/books');
-        const json = (await res.json()) as {
-          ok: boolean;
-          books?: PymeBookLite[];
-        };
-        if (!cancelled) setBook(json.books?.[0] ?? null);
-      } catch {
-        if (!cancelled) setBook(null);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return { book, loading };
+  const { data, loading, error, reload } = useAsyncResource(fetchFirstBook);
+  return { book: data ?? null, loading, failed: error !== null, reload };
 }
 
 // ─── usePymeSummary ──────────────────────────────────────────────────────────
@@ -113,69 +92,66 @@ export function usePymeSummary(
   month: number,
 ): { summary: PymeSummaryData | null; loading: boolean } {
   const load = useMemo(
-    () =>
-      bookId ? (signal: AbortSignal) => fetchSummary(bookId, year, month, signal) : null,
+    () => (bookId ? (signal: AbortSignal) => fetchSummary(bookId, year, month, signal) : null),
     [bookId, year, month],
   );
-  const { data, loading } = useAsyncResource(load);
-  return { summary: (bookId ? data : null) ?? null, loading };
+  const { data, loading, error } = useAsyncResource(load);
+  return { summary: (bookId && error === null ? data : null) ?? null, loading };
 }
 
-async function fetchSummary(
+/** Totales confirmados de un mes. Lanza si la API no responde bien. */
+export async function fetchSummary(
   bookId: string,
   year: number,
   month: number,
   signal: AbortSignal,
-): Promise<PymeSummaryData | null> {
-  try {
-    const res = await fetch(`/api/pyme/summary?bookId=${bookId}&year=${year}&month=${month}`, {
-      signal,
-    });
-    const json = (await res.json()) as {
-      ok: boolean;
-      summary?: {
-        totals: PymeMonthTotals;
-        previous: PymeSummaryData['previous'];
-        entryCount: number;
-      };
-      yearIngresos?: number;
-    };
-    return json.ok && json.summary
-      ? { ...json.summary, yearIngresos: json.yearIngresos ?? 0 }
-      : null;
-  } catch {
-    return null;
-  }
+): Promise<PymeSummaryData> {
+  const res = await fetch(`/api/pyme/summary?bookId=${bookId}&year=${year}&month=${month}`, {
+    signal,
+  });
+  const json = (await res.json()) as {
+    ok: boolean;
+    summary?: Omit<PymeSummaryData, 'yearIngresos'>;
+    yearIngresos?: number;
+  };
+  if (!res.ok || !json.ok || !json.summary) throw new Error('load_failed');
+  return { ...json.summary, yearIngresos: json.yearIngresos ?? null };
 }
 
 // ─── usePymeEntries ──────────────────────────────────────────────────────────
 
+const NO_ENTRIES: PymeEntryLite[] = [];
+
+/**
+ * Movimientos del libro que cumplen `filtro` (parámetros de GET /api/pyme/entries).
+ * La API los entrega del más antiguo al más reciente.
+ */
 export function usePymeEntries(
   bookId: string | null,
-  limit = 100,
-): { entries: PymeEntryLite[]; loading: boolean } {
+  filtro: string,
+): { entries: PymeEntryLite[]; loading: boolean; failed: boolean; reload: () => Promise<void> } {
   const load = useMemo(
-    () => (bookId ? (signal: AbortSignal) => fetchEntries(bookId, limit, signal) : null),
-    [bookId, limit],
+    () => (bookId ? (signal: AbortSignal) => fetchEntries(bookId, filtro, signal) : null),
+    [bookId, filtro],
   );
-  const { data, loading } = useAsyncResource(load);
-  return { entries: (bookId ? data : undefined) ?? NO_ENTRIES, loading };
+  const { data, loading, error, reload } = useAsyncResource(load);
+  return {
+    entries: (bookId && error === null ? data : undefined) ?? NO_ENTRIES,
+    loading,
+    failed: error !== null,
+    reload,
+  };
 }
-
-const NO_ENTRIES: PymeEntryLite[] = [];
 
 async function fetchEntries(
   bookId: string,
-  limit: number,
+  filtro: string,
   signal: AbortSignal,
 ): Promise<PymeEntryLite[]> {
-  try {
-    const res = await fetch(`/api/pyme/entries?bookId=${bookId}&limit=${limit}`, { signal });
-    const json = (await res.json()) as { ok: boolean; entries?: PymeEntryLite[] };
-    return json.ok && json.entries ? json.entries : [];
-  } catch {
-    return [];
-  }
+  const res = await fetch(`/api/pyme/entries?bookId=${bookId}&${filtro}`, { signal });
+  const json = (await res.json()) as { ok: boolean; entries?: PymeEntryLite[] };
+  if (!res.ok || !json.ok || !json.entries) throw new Error('load_failed');
+  return json.entries;
 }
 
 // ─── usePymeDeadlines ────────────────────────────────────────────────────────
@@ -228,13 +204,14 @@ export function usePymeDeadlines(): {
             });
         }
 
-        const now = Date.now();
+        // Días de calendario en Colombia: no cambian a las 7 p. m. con la fecha UTC.
+        const today = Date.parse(fechaBogota());
         const items: PymeDeadlineItem[] = [];
         let past = 0;
         for (const g of groups.values()) {
           const min = Math.min(...g.dates);
           const max = Math.max(...g.dates);
-          if (max < now - MS_PER_DAY) {
+          if (max < today) {
             past += 1;
             continue;
           }
@@ -243,7 +220,7 @@ export function usePymeDeadlines(): {
             period: g.period,
             dueDateMin: new Date(min).toISOString().slice(0, 10),
             dueDateMax: new Date(max).toISOString().slice(0, 10),
-            daysUntil: Math.ceil((min - now) / MS_PER_DAY),
+            daysUntil: Math.round((min - today) / MS_PER_DAY),
             legalBasis: g.legalBasis,
           });
         }

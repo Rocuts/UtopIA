@@ -9,10 +9,11 @@
  */
 
 import Link from 'next/link';
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { ENLACE, FOCO } from '@/components/privacy/estilos';
+import { controlClass, Notice } from '@/components/workspace/accounting/ui';
 import { useLanguage } from '@/context/LanguageContext';
 import { authClient } from '@/lib/auth/client';
 import { autorizar, ErrorPrivacidad, estadoAutorizacion, pedir } from '@/lib/privacy/cliente';
@@ -20,6 +21,7 @@ import type { EstadoConsentimiento } from '@/lib/privacy/consentimiento';
 import { leerDatosNavegador, limpiarNavegador, unirExportacion } from '@/lib/privacy/navegador';
 import type { SolicitudTitular } from '@/lib/privacy/solicitudes';
 import type { VistaPreviaSupresion } from '@/lib/privacy/supresion';
+import { Section } from '../Section';
 import { TEXTOS_PRIVACIDAD } from './privacy-textos';
 
 type Textos = (typeof TEXTOS_PRIVACIDAD)['es'];
@@ -30,21 +32,8 @@ export function usePrivacyNavLabel(): string {
   return TEXTOS_PRIVACIDAD[useLanguage().language].nav;
 }
 
-const CAMPO = `w-full rounded-lg border border-n-300 bg-n-0 px-3 py-2.5 text-sm text-n-1000 placeholder:text-n-500 ${FOCO}`;
-const ETIQUETA = 'block text-sm font-medium text-n-1000 mb-1.5';
-
-function Tarjeta({ titulo, desc, children }: { titulo: string; desc?: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="mb-4 rounded-2xl border border-n-200 bg-n-0 p-6">
-      <h2 id={id} className="font-serif-elite text-xl font-medium text-n-1000">
-        {titulo}
-      </h2>
-      {desc && <p className="mt-1 max-w-[62ch] text-sm leading-relaxed text-n-700">{desc}</p>}
-      <div className="mt-5">{children}</div>
-    </section>
-  );
-}
+const CAMPO = controlClass;
+const ETIQUETA = 'mb-1 block text-xs font-medium text-n-700';
 
 /** Regiones siempre presentes para que el lector de pantalla anuncie el cambio. */
 function Mensajes({ aviso, error }: { aviso?: string | null; error?: string | null }) {
@@ -53,8 +42,12 @@ function Mensajes({ aviso, error }: { aviso?: string | null; error?: string | nu
       <div role="status" className="text-sm text-n-800">
         {aviso && <p className="mt-3">{aviso}</p>}
       </div>
-      <div role="alert" className="text-sm text-danger">
-        {error && <p className="mt-3">{error}</p>}
+      <div role="alert">
+        {error && (
+          <div className="mt-3">
+            <Notice>{error}</Notice>
+          </div>
+        )}
       </div>
     </>
   );
@@ -98,14 +91,14 @@ export function PrivacySection() {
 
   if (!datos) {
     return (
-      <Tarjeta titulo={tx.nav}>
+      <Section title={tx.nav}>
         <p role={fallo === 'error' ? 'alert' : 'status'} className="text-sm text-n-700">
           {fallo === 'sin_datos' ? tx.sinDatos : fallo === 'error' ? tx.errorCarga : tx.cargando}
         </p>
         <Link href="/privacidad" className={`mt-3 inline-block text-sm ${ENLACE}`}>
           {tx.verPolitica}
         </Link>
-      </Tarjeta>
+      </Section>
     );
   }
 
@@ -182,7 +175,7 @@ function Autorizacion({ tx, fecha, datos, recargar }: Comun) {
         : tx.autOtorgada(fecha(a.fecha!), a.versionRegistrada!);
 
   return (
-    <Tarjeta titulo={tx.autTitulo}>
+    <Section title={tx.autTitulo}>
       <p className="text-sm text-n-800">{detalle}</p>
       {a.estado === 'otorgada' && a.pedir && <p className="mt-1 text-sm text-n-800">{tx.autCambio}</p>}
       <Link href="/privacidad" className={`mt-2 inline-block text-sm ${ENLACE}`}>
@@ -191,7 +184,7 @@ function Autorizacion({ tx, fecha, datos, recargar }: Comun) {
 
       {revocando ? (
         <form
-          className="mt-4 space-y-4 rounded-xl border border-n-300 p-4"
+          className="mt-4 space-y-4 max-w-2xl border-t border-n-200 pt-4"
           onSubmit={(e) => {
             e.preventDefault();
             void ejecutar(async () => {
@@ -204,10 +197,10 @@ function Autorizacion({ tx, fecha, datos, recargar }: Comun) {
           <p className="text-sm leading-relaxed text-n-800">{tx.revocarAviso}</p>
           {!conCuenta && <CampoCorreo tx={tx} valor={correo} onCambio={setCorreo} />}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="danger" size="sm" loading={ocupado}>
+            <Button type="submit" variant="danger" loading={ocupado}>
               {tx.revocarConfirmar}
             </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setRevocando(false)}>
+            <Button type="button" variant="secondary" onClick={() => setRevocando(false)}>
               {tx.cancelar}
             </Button>
           </div>
@@ -216,7 +209,7 @@ function Autorizacion({ tx, fecha, datos, recargar }: Comun) {
         <div className="mt-4 flex flex-wrap gap-2">
           {(a.estado !== 'otorgada' || a.pedir) && (
             <Button
-              size="sm"
+             
               loading={ocupado}
               onClick={() =>
                 void ejecutar(async () => {
@@ -229,14 +222,14 @@ function Autorizacion({ tx, fecha, datos, recargar }: Comun) {
             </Button>
           )}
           {a.estado === 'otorgada' && (
-            <Button variant="secondary" size="sm" onClick={() => setRevocando(true)}>
+            <Button variant="secondary" onClick={() => setRevocando(true)}>
               {tx.revocar}
             </Button>
           )}
         </div>
       )}
       <Mensajes error={error} />
-    </Tarjeta>
+    </Section>
   );
 }
 
@@ -260,12 +253,12 @@ function Descarga({ tx }: { tx: Textos }) {
   }
 
   return (
-    <Tarjeta titulo={tx.expTitulo} desc={tx.expDesc}>
-      <Button variant="secondary" size="sm" loading={ocupado} onClick={() => void ejecutar(descargar, tx.expError)}>
+    <Section title={tx.expTitulo} desc={tx.expDesc}>
+      <Button variant="secondary" loading={ocupado} onClick={() => void ejecutar(descargar, tx.expError)}>
         {tx.expBoton}
       </Button>
       <Mensajes aviso={ocupado ? tx.expPreparando : lista ? tx.expLista : null} error={error} />
-    </Tarjeta>
+    </Section>
   );
 }
 
@@ -278,7 +271,7 @@ function Solicitudes({ tx, fecha, datos, recargar }: Comun) {
   const { ocupado, error, ejecutar } = useAccion(tx);
 
   return (
-    <Tarjeta titulo={tx.solTitulo} desc={tx.solDesc}>
+    <Section title={tx.solTitulo} desc={tx.solDesc}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -328,13 +321,13 @@ function Solicitudes({ tx, fecha, datos, recargar }: Comun) {
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
             aria-describedby={`${id}-min`}
-            className={CAMPO}
+            className={`${CAMPO} h-auto max-w-2xl py-2`}
           />
           <p id={`${id}-min`} className="mt-1 text-xs text-n-700">
             {tx.solMinimo}
           </p>
         </div>
-        <Button type="submit" size="sm" loading={ocupado}>
+        <Button type="submit" loading={ocupado}>
           {tx.solEnviar}
         </Button>
       </form>
@@ -343,7 +336,7 @@ function Solicitudes({ tx, fecha, datos, recargar }: Comun) {
       {datos.solicitudes.length > 0 && (
         <>
           <h3 className="mt-6 text-sm font-semibold text-n-1000">{tx.solLista}</h3>
-          <ul className="mt-2 divide-y divide-n-200 border-t border-n-200">
+          <ul className="mt-2 max-w-2xl divide-y divide-n-200 border-y border-n-200">
             {datos.solicitudes.map((s) => (
               <li key={s.id} className="py-3 text-sm">
                 <p className="font-medium text-n-1000">
@@ -363,7 +356,7 @@ function Solicitudes({ tx, fecha, datos, recargar }: Comun) {
           </ul>
         </>
       )}
-    </Tarjeta>
+    </Section>
   );
 }
 
@@ -404,7 +397,7 @@ function Supresion({ tx, fecha, datos, recargar }: Comun) {
   const resultado = hecho?.resultado;
   if (resultado) {
     return (
-      <Tarjeta titulo={tx.supTitulo}>
+      <Section title={tx.supTitulo}>
         <div role="status" className="space-y-4">
           <p className="text-sm font-medium text-n-1000">{tx.supHecho}</p>
           <Conservado
@@ -417,7 +410,7 @@ function Supresion({ tx, fecha, datos, recargar }: Comun) {
         {resultado.cuentaCerrada && (
           <Button
             className="mt-4"
-            size="sm"
+           
             loading={ocupado}
             onClick={() =>
               void ejecutar(async () => {
@@ -434,16 +427,16 @@ function Supresion({ tx, fecha, datos, recargar }: Comun) {
           </Button>
         )}
         <Mensajes error={error} />
-      </Tarjeta>
+      </Section>
     );
   }
 
   return (
-    <Tarjeta titulo={tx.supTitulo} desc={tx.supDesc}>
+    <Section title={tx.supTitulo} desc={tx.supDesc}>
       {!vista ? (
         <Button
           variant="secondary"
-          size="sm"
+         
           loading={ocupado}
           onClick={() => void ejecutar(async () => setVista(await pedir<VistaPreviaSupresion>('/supresion')))}
         >
@@ -473,7 +466,7 @@ function Supresion({ tx, fecha, datos, recargar }: Comun) {
               }}
             >
               {!datos.conCuenta && <CampoCorreo tx={tx} valor={correo} onCambio={setCorreo} />}
-              <Button type="submit" variant="secondary" size="sm" loading={ocupado}>
+              <Button type="submit" variant="secondary" loading={ocupado}>
                 {tx.supSolicitar}
               </Button>
             </form>
@@ -485,7 +478,7 @@ function Supresion({ tx, fecha, datos, recargar }: Comun) {
               </p>
               {tramite.ejecutable && (
                 <form
-                  className="space-y-4 rounded-xl border border-danger/40 p-4"
+                  className="space-y-4 max-w-2xl border-t border-danger pt-4"
                   onSubmit={(e) => {
                     e.preventDefault();
                     void ejecutar(async () => {
@@ -537,7 +530,7 @@ function Supresion({ tx, fecha, datos, recargar }: Comun) {
                   <Button
                     type="submit"
                     variant="danger"
-                    size="sm"
+                   
                     loading={ocupado}
                     disabled={!entiende || frase !== tramite.frase}
                   >
@@ -550,6 +543,6 @@ function Supresion({ tx, fecha, datos, recargar }: Comun) {
         </div>
       )}
       <Mensajes error={error} />
-    </Tarjeta>
+    </Section>
   );
 }

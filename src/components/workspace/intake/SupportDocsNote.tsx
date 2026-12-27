@@ -1,17 +1,22 @@
-import { Info } from 'lucide-react';
-
 /**
- * Dónde se adjuntan los documentos de soporte. Este paso no los sube: el
- * asistente abre un chat y es el chat el que procesa los archivos.
+ * Dónde se adjuntan los documentos de soporte. Este formulario no los sube:
+ * abre una consulta y es la consulta la que recibe los archivos.
  */
-export function SupportDocsNote({ documents, children }: { documents: string; children: string }) {
+export function SupportDocsNote({
+  title,
+  documents,
+  children,
+}: {
+  title: string;
+  documents: string;
+  children: string;
+}) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-n-200 bg-n-50 p-4">
-      <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-600" aria-hidden="true" />
-      <div>
-        <p className="text-sm font-medium text-n-900">{documents}</p>
-        <p className="mt-1 text-xs leading-relaxed text-n-700">{children}</p>
-      </div>
+    <div className="border-t border-n-200 pt-5">
+      <h4 className="text-md font-semibold text-n-1000">{title}</h4>
+      <p className="mt-1 text-sm leading-body text-n-700">
+        {documents}. {children}
+      </p>
     </div>
   );
 }

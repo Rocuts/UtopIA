@@ -1,41 +1,46 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
-import { Copy, Check } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { CheckIcon, CopyIcon } from '@/components/ui/icons';
+import { useLanguage } from '@/context/LanguageContext';
 
-export function CodeBlockPre({ children, className }: { children?: React.ReactNode; className?: string }) {
+/** Bloque de código con su botón de copiar. */
+export function CodeBlockPre({ children }: { children?: ReactNode }) {
+  const { language } = useLanguage();
   const [copied, setCopied] = useState(false);
   const preRef = useRef<HTMLPreElement>(null);
 
   const handleCopy = useCallback(async () => {
-    const text = preRef.current?.innerText ?? '';
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(preRef.current?.innerText ?? '');
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch { /* ignore */ }
+    } catch {
+      /* sin permiso de portapapeles: el texto sigue seleccionable */
+    }
   }, []);
 
+  const label = copied
+    ? language === 'es'
+      ? 'Copiado'
+      : 'Copied'
+    : language === 'es'
+      ? 'Copiar'
+      : 'Copy';
+
   return (
-    <div className="group/code relative my-2">
-      <pre
-        ref={preRef}
-        className={cn(
-          'bg-n-900 text-n-0 rounded-lg p-3 overflow-x-auto text-xs font-mono leading-relaxed',
-          className,
-        )}
-      >
+    <div className="relative my-4">
+      <pre ref={preRef} className="pr-12 text-sm">
         {children}
       </pre>
       <button
         type="button"
         onClick={handleCopy}
-        className="absolute top-2 right-2 p-1.5 rounded bg-n-700 text-n-0 hover:bg-n-800 opacity-0 group-hover/code:opacity-100 focus:opacity-100 transition-opacity"
-        aria-label={copied ? 'Copiado' : 'Copiar código'}
-        title={copied ? 'Copiado' : 'Copiar código'}
+        className="absolute right-1 top-1 inline-flex size-8 items-center justify-center rounded-xs text-n-700 hover:bg-n-200 hover:text-n-1000 focus-visible:outline-2 focus-visible:outline-gold-500"
+        aria-label={label}
+        title={label}
       >
-        {copied ? <Check className="w-3.5 h-3.5 text-gold-500" /> : <Copy className="w-3.5 h-3.5" />}
+        {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
       </button>
     </div>
   );

@@ -1,30 +1,23 @@
-import { Header } from "@/components/layout/Header";
-import { Hero } from "@/components/sections/Hero";
-import { Services } from "@/components/sections/Services";
-import { Methodology } from "@/components/sections/Methodology";
-import { Trust } from "@/components/sections/Trust";
-import { FAQ } from "@/components/sections/FAQ";
-import { CTA } from "@/components/sections/CTA";
-import { Footer } from "@/components/layout/Footer";
-import { WorkspaceTeaser } from "@/components/sections/WorkspaceTeaser";
-import { PipelineShowcase } from "@/components/sections/PipelineShowcase";
-import { ScrollGradient } from "@/components/layout/ScrollGradient";
+import { Footer } from '@/components/layout/Footer';
+import { Header } from '@/components/layout/Header';
+import { CTA } from '@/components/sections/CTA';
+import { FAQ } from '@/components/sections/FAQ';
+import { Hero } from '@/components/sections/Hero';
+import { Methodology } from '@/components/sections/Methodology';
+import { Services } from '@/components/sections/Services';
 
 export default function Home() {
   return (
-    <ScrollGradient>
+    <>
       <Header />
-      <main className="flex flex-col min-h-screen">
+      <main>
         <Hero />
-        <WorkspaceTeaser />
-        <PipelineShowcase />
         <Services />
         <Methodology />
-        <Trust />
         <FAQ />
         <CTA />
       </main>
       <Footer />
-    </ScrollGradient>
+    </>
   );
 }

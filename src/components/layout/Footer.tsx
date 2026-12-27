@@ -1,113 +1,56 @@
 'use client';
 
 import Link from 'next/link';
+import { NAV } from '@/components/workspace/shell/nav-map';
+import { useLanguage } from '@/context/LanguageContext';
 
-const NAV = [
-  {
-    heading: 'Servicios',
-    links: [
-      { label: 'Defensa DIAN', href: '/workspace/escudo/defensa-dian' },
-      { label: 'Devoluciones', href: '/workspace/escudo/devoluciones' },
-      { label: 'Due diligence', href: '/workspace/valor/due-diligence' },
-      { label: 'NIIF Elite', href: '/workspace' },
-    ],
-  },
-  {
-    heading: 'Producto',
-    links: [
-      { label: 'Centro de Comando', href: '/workspace' },
-      { label: 'Contabilidad Pyme', href: '/workspace/pyme' },
-      { label: 'Contabilidad', href: '/workspace/contabilidad' },
-      { label: 'Abrir un caso', href: '/workspace/intake' },
-    ],
-  },
-  {
-    heading: 'Soporte',
-    links: [
-      { label: 'Preguntas frecuentes', href: '#faq' },
-      { label: 'Iniciar sesión', href: '/login' },
-      { label: 'Configuración', href: '/workspace/settings' },
-      { label: 'Admin', href: '/admin' },
-      { label: 'Privacidad', href: '/privacidad' },
-    ],
-  },
-];
+const PRODUCT = ['contabilidad', 'escudo', 'verdad', 'valor', 'pyme'].map((s) => `/workspace/${s}`);
 
 export function Footer() {
-  return (
-    <footer className="bg-n-50 border-t border-n-200">
-      <div
-        className="max-w-[1180px] mx-auto"
-        style={{ padding: '60px clamp(22px, 5vw, 56px) 40px' }}
-      >
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-          {/* Brand */}
-          <div>
-            <Link href="/" aria-label="1+1 inicio">
-              <span
-                className="font-serif-elite font-semibold inline-flex items-baseline"
-                style={{ fontSize: '28px', letterSpacing: '-0.01em' }}
-              >
-                1
-                <span
-                  style={{
-                    background: 'linear-gradient(135deg, var(--color-gold-500) 0%, var(--color-gold-400) 50%, var(--color-gold-500) 100%)',
-                    backgroundSize: '200% 100%',
-                    WebkitBackgroundClip: 'text',
-                    backgroundClip: 'text',
-                    color: 'transparent',
-                    animation: 'gold-shimmer 4.5s ease-in-out infinite alternate',
-                    padding: '0 0.04em',
-                  }}
-                >
-                  +
-                </span>
-                1
-              </span>
-            </Link>
-            <p
-              className="font-serif-elite italic text-n-600 mt-3 leading-snug"
-              style={{ fontSize: '0.8125rem', maxWidth: '30ch' }}
-            >
-              Tan sencillo como 1+1.
-            </p>
-          </div>
+  const { language, t } = useLanguage();
+  const groups = [
+    {
+      heading: t.footer.product,
+      links: NAV.filter((s) => PRODUCT.includes(s.href)).map((s) => ({ href: s.href, label: s[language] })),
+    },
+    {
+      heading: t.footer.help,
+      links: [
+        { href: '/#faq', label: t.faq.title },
+        { href: '/verificar', label: t.footer.verify },
+        { href: '/privacidad', label: t.footer.privacy },
+        { href: '/login', label: t.nav.signIn },
+      ],
+    },
+  ];
 
-          {/* Link groups */}
-          {NAV.map((group) => (
-            <div key={group.heading}>
-              <h5
-                className="text-n-600 font-bold mb-3.5"
-                style={{ fontSize: '0.625rem', letterSpacing: '0.2em' }}
-              >
-                {group.heading}
-              </h5>
-              <ul className="space-y-0">
-                {group.links.map((link) => (
-                  <li key={link.label}>
+  return (
+    <footer className="border-t border-n-300 bg-n-50 text-md text-n-700">
+      <div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-x-16 gap-y-10 px-5 py-12 md:px-8">
+        <div className="max-w-sm">
+          <p className="font-heading text-2xl leading-none text-n-1000">1+1</p>
+          <p className="mt-4 leading-relaxed">{t.footer.notice}</p>
+          <p className="mt-4 text-sm">© 2026 1+1</p>
+        </div>
+        <div className="flex flex-wrap gap-x-16 gap-y-8">
+          {groups.map((g) => (
+            <nav key={g.heading} aria-label={g.heading}>
+              <h2 className="text-md font-semibold text-n-1000">{g.heading}</h2>
+              <ul className="mt-1">
+                {g.links.map((l) => (
+                  <li key={l.href}>
                     <Link
-                      href={link.href}
-                      className="block text-n-600 hover:text-gold-600 transition-colors duration-200 py-[5px]"
-                      style={{ fontSize: '0.8125rem' }}
+                      href={l.href}
+                      prefetch={false}
+                      className="inline-flex min-h-10 items-center rounded-xs underline-offset-4 hover:text-n-1000 hover:underline focus-visible:outline-2 focus-visible:outline-gold-500 md:min-h-8"
                     >
-                      {link.label}
+                      {l.label}
                     </Link>
                   </li>
                 ))}
               </ul>
-            </div>
+            </nav>
           ))}
-        </div>
-      </div>
-
-      {/* Footer bottom */}
-      <div className="border-t border-n-200">
-        <div
-          className="max-w-[1180px] mx-auto flex flex-wrap justify-between items-center gap-3 text-xs text-n-600"
-          style={{ padding: '20px clamp(22px, 5vw, 56px)' }}
-        >
-          <span>© 2026 UtopIA · 1+1 — Claridad financiera para el empresario colombiano.</span>
-          <span>Bogotá · Colombia</span>
         </div>
       </div>
     </footer>

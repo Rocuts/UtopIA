@@ -60,7 +60,7 @@ export function AdminConsole() {
   const handleAuth = useCallback((t: string) => setStoredToken(t), []);
   const handleLogout = useCallback(() => setStoredToken(null), []);
 
-  if (!token) return <AdminGate onAuth={handleAuth} />;
+  if (!token) return <AdminGate title="Registro de actividad" onAuth={handleAuth} />;
 
   return <ActivityLogViewer token={token} onLogout={handleLogout} />;
 }

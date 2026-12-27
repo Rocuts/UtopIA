@@ -1,48 +1,22 @@
 'use client';
 
 /**
- * AccountAutocomplete — typeahead picker for postable accounts.
+ * AccountAutocomplete — busca una cuenta auxiliar por código o por nombre.
  *
- * Why a dedicated component (not a generic Combobox):
- *   - Accounting search needs to match BOTH `code` and `name` so the user can
- *     start with either ("11" → 1105 Caja, or "Caja" → 1105 Caja).
- *   - Only postable (auxiliary) accounts can receive journal lines, so we
- *     pin `?postable=1` to the API call.
- *   - The selected account's metadata (`requiresThirdParty`,
- *     `requiresCostCenter`) is surfaced back via `onSelect` so the parent
- *     form can adapt validation per line.
+ * Sólo ofrece auxiliares (`?postable=1`), que son las que reciben movimientos.
+ * Hecho para teclado: escribir, Enter elige y el foco sigue en la captura.
+ * La lista se pinta con `position: fixed` para no quedar recortada dentro de
+ * una tabla con desplazamiento lateral.
  *
- * Network behavior:
- *   - Debounced (200 ms) calls to `GET /api/accounting/accounts?postable=1&search=<q>`
- *   - The first focus also fires a "load default" call so users see the most
- *     common accounts before typing anything (`?postable=1&limit=15`).
- *   - All fetch lifecycles are bound to the latest input via an in-flight
- *     ref so an old slow response can't overwrite a newer suggestion list.
- *
- * Accessibility:
- *   - Implements the WAI-ARIA 1.2 combobox pattern with role="listbox" +
- *     role="option", `aria-activedescendant`, and arrow-key navigation.
- *   - Selected option is announced to screen readers via the input's value.
+ * Patrón combobox de WAI-ARIA 1.2: listbox + option + `aria-activedescendant`.
  */
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { Search, ChevronDown, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { XIcon } from '@/components/ui/icons';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
-
-export type AccountType =
-  | 'asset'
-  | 'liability'
-  | 'equity'
-  | 'revenue'
-  | 'expense'
-  | 'contra';
+import type { AccountType } from './account-type';
+import { controlClass } from './ui';
 
 export interface AccountSuggestion {
   id: string;
@@ -55,329 +29,266 @@ export interface AccountSuggestion {
 }
 
 export interface AccountAutocompleteProps {
-  /** Currently selected account, if any. Pass null when none. */
   value: AccountSuggestion | null;
-  /** Called when the user picks (or clears) an account. */
   onSelect: (account: AccountSuggestion | null) => void;
-  /** Optional label rendered above the input (visually hidden if not provided). */
-  label?: string;
-  /** Placeholder for the input. */
+  /** Tras elegir una cuenta: para llevar el foco a la casilla siguiente. */
+  onPicked?: () => void;
+  /** Id del campo, para una etiqueta visible con `htmlFor`. */
+  id?: string;
+  /** Nombre accesible cuando no hay etiqueta visible. */
+  ariaLabel?: string;
   placeholder?: string;
-  /** Disable interaction (e.g., when a journal entry is locked). */
   disabled?: boolean;
-  /** className passthrough for the wrapper. */
-  className?: string;
-  /** Locale-aware empty-state copy. */
-  emptyText?: string;
-  /** Used for sizing inside dense table rows. */
-  size?: 'sm' | 'md';
+  /** `grid` = casilla de la rejilla de captura, sin borde propio. */
+  variant?: 'field' | 'grid';
 }
 
-const TYPE_BADGE: Record<AccountType, string> = {
-  asset: 'bg-success/10 text-success border-success/30',
-  liability: 'bg-danger/10 text-danger border-danger/30',
-  equity: 'bg-gold-500/10 text-gold-700 border-gold-500/30',
-  revenue: 'bg-success/10 text-success border-success/30',
-  expense: 'bg-warning/10 text-warning border-warning/30',
-  contra: 'bg-n-100 text-n-700 border-n-300',
-};
-
 const DEBOUNCE_MS = 200;
+const LIST_HEIGHT = 288;
 
 export function AccountAutocomplete({
   value,
   onSelect,
-  label,
+  onPicked,
+  id,
+  ariaLabel,
   placeholder,
   disabled,
-  className,
-  emptyText,
-  size = 'md',
+  variant = 'field',
 }: AccountAutocompleteProps) {
+  const { t, language } = useLanguage();
+  const es = language === 'es';
   const listboxId = useId();
-  const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const wrapperRef = useRef<HTMLDivElement>(null);
   const requestSeqRef = useRef(0);
+  // Enter antes de que lleguen los resultados: se elige el primero al llegar.
+  const pickOnLoadRef = useRef(false);
 
   const [open, setOpen] = useState(false);
   // Texto tecleado con la lista abierta; `null` = mostrar la cuenta elegida.
   const [draft, setDraft] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<AccountSuggestion[]>([]);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [highlight, setHighlight] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [box, setBox] = useState<React.CSSProperties>({});
 
-  // The visible text derives from the controlled `value` unless the user is
-  // typing. Closing or picking discards the draft, which re-snaps the input to
-  // the chosen account's display string.
-  const valueLabel = useMemo(
-    () => (value ? `${value.code} — ${value.name}` : ''),
-    [value],
-  );
-
-  const query = draft ?? valueLabel;
+  const search = (draft ?? '').trim();
+  const fresh = loadedFor === search;
 
   const closeList = useCallback(() => {
+    pickOnLoadRef.current = false;
     setOpen(false);
     setDraft(null);
-  }, []);
+    // Una carga fallida se reintenta al volver a abrir la lista.
+    if (failed) setLoadedFor(null);
+  }, [failed]);
 
-  // ─── Fetch ────────────────────────────────────────────────────────────────
-  const fetchSuggestions = useCallback(async (q: string) => {
-    const seq = ++requestSeqRef.current;
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ postable: '1' });
-      if (q.trim()) params.set('search', q.trim());
-      else params.set('limit', '15');
-      const res = await fetch(`/api/accounting/accounts?${params.toString()}`);
-      if (!res.ok) {
-        if (seq === requestSeqRef.current) setSuggestions([]);
-        return;
-      }
-      const json = (await res.json()) as
-        | { ok: true; accounts: AccountSuggestion[] }
-        | { ok: false }
-        | AccountSuggestion[];
-      // Tolerate either shape — agents B/C/D haven't shipped yet, and we
-      // don't want a key rename to silently break the UI.
-      const list: AccountSuggestion[] = Array.isArray(json)
-        ? json
-        : 'accounts' in json && Array.isArray(json.accounts)
-          ? json.accounts
-          : [];
-      if (seq === requestSeqRef.current) {
-        setSuggestions(list);
-        setHighlight(0);
-      }
-    } catch {
-      if (seq === requestSeqRef.current) setSuggestions([]);
-    } finally {
-      if (seq === requestSeqRef.current) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    const id = setTimeout(() => {
-      void fetchSuggestions(query);
-    }, DEBOUNCE_MS);
-    return () => clearTimeout(id);
-  }, [open, query, fetchSuggestions]);
-
-  // ─── Outside-click close ─────────────────────────────────────────────────
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e: MouseEvent) {
-      const w = wrapperRef.current;
-      if (w && !w.contains(e.target as Node)) closeList();
-    }
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [open, closeList]);
-
-  // ─── Handlers ────────────────────────────────────────────────────────────
-  const handleSelect = useCallback(
+  const pick = useCallback(
     (acc: AccountSuggestion) => {
       onSelect(acc);
       closeList();
-      inputRef.current?.blur();
+      onPicked?.();
     },
-    [onSelect, closeList],
+    [onSelect, closeList, onPicked],
   );
 
-  const handleClear = useCallback(() => {
-    onSelect(null);
-    setDraft(null);
-    inputRef.current?.focus();
-  }, [onSelect]);
+  // El efecto de búsqueda no debe repetirse porque el padre cambie de callback.
+  const pickRef = useRef(pick);
+  useEffect(() => {
+    pickRef.current = pick;
+  }, [pick]);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (!open && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+  useEffect(() => {
+    if (!open || fresh) return;
+    const timer = setTimeout(async () => {
+      // Una respuesta lenta no debe pisar la de una búsqueda posterior.
+      const seq = ++requestSeqRef.current;
+      const params = new URLSearchParams({ postable: '1' });
+      if (search) params.set('search', search);
+      else params.set('limit', '15');
+      let list: AccountSuggestion[] = [];
+      let ok = false;
+      try {
+        const res = await fetch(`/api/accounting/accounts?${params.toString()}`);
+        if (res.ok) {
+          const json = (await res.json()) as { accounts?: AccountSuggestion[] } | AccountSuggestion[];
+          list = Array.isArray(json) ? json : (json.accounts ?? []);
+          ok = true;
+        }
+      } catch {
+        /* se muestra como fallo de carga */
+      }
+      if (seq !== requestSeqRef.current) return;
+      setSuggestions(list);
+      setFailed(!ok);
+      // Sin nada tecleado no hay opción marcada: Enter no debe elegir por azar.
+      setHighlight(search ? 0 : -1);
+      setLoadedFor(search);
+      if (pickOnLoadRef.current && list[0]) pickRef.current(list[0]);
+      pickOnLoadRef.current = false;
+    }, DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [open, fresh, search]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const r = inputRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const width = Math.min(Math.max(r.width, 320), window.innerWidth - 16);
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+      const below = window.innerHeight - r.bottom;
+      setBox(
+        below < LIST_HEIGHT && r.top > below
+          ? { left, width, bottom: window.innerHeight - r.top + 4 }
+          : { left, width, top: r.bottom + 4 },
+      );
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open]);
+
+  const activeId =
+    open && fresh && suggestions[highlight] ? `${listboxId}-${suggestions[highlight].id}` : undefined;
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
+  }, [activeId]);
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) {
         setOpen(true);
         return;
       }
-      if (!open) return;
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setHighlight((h) =>
-          suggestions.length === 0 ? 0 : Math.min(h + 1, suggestions.length - 1),
-        );
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setHighlight((h) => Math.max(h - 1, 0));
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        const acc = suggestions[highlight];
-        if (acc) handleSelect(acc);
-      } else if (e.key === 'Escape') {
-        // Cierra sólo la lista: sin esto, el Escape cerraría también el modal
-        // o formulario que contiene el campo.
-        e.stopPropagation();
-        closeList();
-      }
-    },
-    [open, suggestions, highlight, handleSelect, closeList],
-  );
-
-  const inputHeight = size === 'sm' ? 'h-8 text-xs px-2' : 'h-9 text-sm px-3';
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setHighlight((h) => Math.max(0, Math.min(h + step, suggestions.length - 1)));
+    } else if (e.key === 'Enter') {
+      // Con cuenta elegida y nada tecleado, Enter no la cambia: la rejilla avanza.
+      if (value && draft === null) return;
+      e.preventDefault();
+      if (!open) setOpen(true);
+      if (!fresh) pickOnLoadRef.current = search !== '';
+      else if (suggestions[highlight]) pick(suggestions[highlight]);
+    } else if (e.key === 'Escape' && open) {
+      // Cierra sólo la lista, no el diálogo o formulario que contiene el campo.
+      e.stopPropagation();
+      closeList();
+    }
+  }
 
   return (
-    <div ref={wrapperRef} className={cn('relative w-full', className)}>
-      {label && (
-        <label
-          htmlFor={inputId}
-          className="block text-xs-mono text-n-700 font-medium mb-1"
-        >
-          {label}
-        </label>
-      )}
-      <div
-        className={cn(
-          'flex items-center gap-1 rounded-md border bg-n-0',
-          'border-gold-500/25 focus-within:border-gold-500/60',
-          'transition-colors',
-          disabled ? 'opacity-50' : '',
-        )}
-      >
-        <Search
-          className="ml-2 h-3.5 w-3.5 text-n-500 shrink-0"
-          aria-hidden="true"
-        />
-        <input
-          ref={inputRef}
-          id={inputId}
-          aria-label={label ? undefined : (placeholder ?? 'Cuenta contable')}
-          type="text"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={open}
-          aria-controls={listboxId}
-          aria-activedescendant={
-            open && suggestions[highlight]
-              ? `${listboxId}-opt-${suggestions[highlight].id}`
-              : undefined
-          }
-          value={query}
-          placeholder={placeholder}
-          disabled={disabled}
-          onFocus={() => setOpen(true)}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setOpen(true);
-          }}
-          onKeyDown={handleKeyDown}
-          className={cn(
-            'flex-1 min-w-0 bg-transparent border-none outline-none',
-            'text-n-1000 placeholder:text-n-500 tabular-nums',
-            'focus-visible:ring-0',
-            inputHeight,
-          )}
-        />
-        {value && !disabled && (
-          <button
-            type="button"
-            onClick={handleClear}
-            className={cn(
-              'p-1 rounded text-n-600 hover:text-n-1000 hover:bg-gold-500/8',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-            )}
-            aria-label="Limpiar selección"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        )}
+    <div className="relative w-full">
+      <input
+        ref={inputRef}
+        id={id}
+        aria-label={ariaLabel}
+        type="text"
+        role="combobox"
+        autoComplete="off"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listboxId}
+        aria-activedescendant={activeId}
+        data-celda={variant === 'grid' ? '' : undefined}
+        value={draft ?? (value ? `${value.code} ${value.name}` : '')}
+        placeholder={placeholder}
+        disabled={disabled}
+        onFocus={(e) => {
+          e.target.select();
+          // En la rejilla la lista espera a la primera tecla o al clic: al pasar
+          // de renglón taparía las acciones de abajo.
+          if (!value && variant === 'field') setOpen(true);
+        }}
+        onClick={() => {
+          if (!value) setOpen(true);
+        }}
+        onBlur={closeList}
+        onChange={(e) => {
+          pickOnLoadRef.current = false;
+          setDraft(e.target.value);
+          setOpen(true);
+        }}
+        onKeyDown={handleKeyDown}
+        className={cn(variant === 'grid' ? gridCellClass : controlClass, value && 'pr-9')}
+      />
+      {value && !disabled && (
         <button
           type="button"
-          onClick={() => {
-            if (disabled) return;
-            if (open) {
-              closeList();
-            } else {
-              setOpen(true);
-              inputRef.current?.focus();
-            }
-          }}
-          disabled={disabled}
-          className={cn(
-            'p-1 mr-1 rounded text-n-600 hover:text-n-1000 hover:bg-gold-500/8',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-          )}
-          aria-label={open ? 'Cerrar opciones' : 'Abrir opciones'}
           tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onSelect(null);
+            setDraft(null);
+            inputRef.current?.focus();
+            setOpen(true);
+          }}
+          className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-n-600 hover:text-n-1000"
+          aria-label={es ? 'Quitar cuenta' : 'Clear account'}
         >
-          <ChevronDown
-            className={cn(
-              'h-3.5 w-3.5 transition-transform',
-              open ? 'rotate-180' : '',
-            )}
-          />
+          <XIcon className="h-4 w-4" aria-hidden="true" />
         </button>
-      </div>
+      )}
 
       {open && (
         <ul
           id={listboxId}
           role="listbox"
-          className={cn(
-            'absolute z-50 left-0 right-0 mt-1 max-h-72 overflow-y-auto',
-            'rounded-md border border-gold-500/30 bg-n-0 shadow-e3',
-            'styled-scrollbar',
-          )}
+          style={{ ...box, maxHeight: LIST_HEIGHT }}
+          onMouseDown={(e) => e.preventDefault()}
+          className="fixed z-50 overflow-y-auto rounded-md border border-n-400 bg-n-0 py-1 text-sm shadow-e3"
         >
-          {loading && suggestions.length === 0 && (
-            <li className="px-3 py-2 text-xs text-n-600" role="status">
-              Buscando…
+          {(!fresh || suggestions.length === 0) && (
+            <li role="presentation" className="px-3 py-2 text-n-700">
+              {!fresh
+                ? es
+                  ? 'Buscando…'
+                  : 'Searching…'
+                : failed
+                  ? es
+                    ? 'No se pudieron cargar las cuentas.'
+                    : 'Accounts could not be loaded.'
+                  : es
+                    ? 'Ninguna cuenta auxiliar coincide.'
+                    : 'No postable account matches.'}
             </li>
           )}
-          {!loading && suggestions.length === 0 && (
-            <li className="px-3 py-2 text-xs text-n-600" role="status">
-              {emptyText ?? 'Sin resultados'}
-            </li>
-          )}
-          {suggestions.map((acc, i) => {
-            const isHi = i === highlight;
-            return (
+          {fresh &&
+            suggestions.map((acc, i) => (
               <li
                 key={acc.id}
-                id={`${listboxId}-opt-${acc.id}`}
+                id={`${listboxId}-${acc.id}`}
                 role="option"
-                aria-selected={isHi}
+                aria-selected={i === highlight}
                 onMouseEnter={() => setHighlight(i)}
-                onMouseDown={(e) => {
-                  // mousedown so the input doesn't blur first
-                  e.preventDefault();
-                  handleSelect(acc);
-                }}
+                onClick={() => pick(acc)}
                 className={cn(
-                  'flex items-center gap-2 px-3 py-2 cursor-pointer',
-                  'border-b last:border-b-0 border-gold-500/10',
-                  isHi ? 'bg-gold-500/8' : 'hover:bg-gold-500/8',
+                  'flex cursor-pointer items-baseline gap-3 px-3 py-1.5 text-n-1000',
+                  i === highlight && 'bg-selected',
                 )}
               >
-                <span className="font-mono text-xs-mono text-n-1000 tabular-nums shrink-0">
-                  {acc.code}
-                </span>
-                <span className="flex-1 min-w-0 text-sm text-n-700 truncate">
-                  {acc.name}
-                </span>
-                <span
-                  className={cn(
-                    'shrink-0 text-[10px] font-mono',
-                    'rounded border px-1.5 py-0.5',
-                    TYPE_BADGE[acc.type] ?? 'bg-n-100 text-n-700 border-n-300',
-                  )}
-                >
-                  {acc.type}
+                <span className="w-20 shrink-0 tabular-nums">{acc.code}</span>
+                <span className="min-w-0 flex-1">{acc.name}</span>
+                <span className="shrink-0 text-xs text-n-700">
+                  {t.accounting.type[acc.type] ?? acc.type}
                 </span>
               </li>
-            );
-          })}
+            ))}
         </ul>
       )}
     </div>
   );
 }
 
-export default AccountAutocomplete;
+/** Casilla de la rejilla de captura: sin borde propio, lo pone la tabla. */
+export const gridCellClass = cn(
+  'h-10 w-full bg-transparent px-2 text-sm text-n-1000 placeholder:text-n-600',
+  'focus:bg-selected focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-gold-500',
+  'aria-invalid:bg-danger/10',
+);

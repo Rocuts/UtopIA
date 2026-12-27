@@ -1,527 +1,229 @@
 'use client';
 
 /**
- * MonthlyReport — genera y muestra el reporte mensual de un libro Pyme.
- *
- * Flujo: usuario elige mes/anio → POST a `/api/pyme/reports/monthly` →
- * recibe `MonthlyReportPayload` (KPIs, top categorias, alertas, narrative
- * markdown) → renderiza dashboard.
- *
- * Render:
- *  - 4 KPI cards (ingresos, egresos, margen, margen %).
- *  - Top categorias como bars proporcionales (sin instalar libreria).
- *  - Alertas con severity chips (info azul, warning ambar, critical
- *    vino/area-escudo).
- *  - Narrative renderizado con `react-markdown` (ya esta en el bundle —
- *    se usa en ReportFollowUpChat, ReportDiff, etc.).
- *
- * "Exportar Excel" queda disabled con tooltip "Proximamente".
+ * Informe de un mes: POST /api/pyme/reports/monthly devuelve los totales, las
+ * categorías, las alertas y un texto en markdown; se puede bajar en PDF.
  */
-
-import { useCallback, useMemo, useState } from 'react';
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  Info,
-  LineChart,
-  Receipt,
-  Sparkles,
-  TrendingDown,
-  TrendingUp,
-} from 'lucide-react';
-import { formatPymeMargin, generateMonthlyReportPDF } from '@/lib/pyme/reportPDF';
+import { useId, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
-import { MARKDOWN_SANITIZE_SCHEMA } from '@/lib/security/markdown-sanitize-schema';
-
+import remarkGfm from 'remark-gfm';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/context/LanguageContext';
-import { cn } from '@/lib/utils';
-import type {
-  MonthlyAlert,
-  MonthlyCategoryBreakdown,
-  MonthlyReportPayload,
-} from './types';
+import { fechaBogota } from '@/data/calendars/vigencia';
+import { formatPymeMargin, generateMonthlyReportPDF } from '@/lib/pyme/reportPDF';
+import { MARKDOWN_SANITIZE_SCHEMA } from '@/lib/security/markdown-sanitize-schema';
+import { CAMPO, ETIQUETA, mayuscula, moneda, nombreMes } from './ui';
+import type { MonthlyAlert, MonthlyCategoryBreakdown, MonthlyReportPayload } from './types';
 
-interface MonthlyReportProps {
-  bookId: string;
-  /** ISO 4217 — para formatear los KPI con la moneda correcta. */
-  currency?: string;
-}
+const ESTADO_ALERTA: Record<MonthlyAlert['severity'], 'info' | 'warning' | 'danger'> = {
+  info: 'info',
+  warning: 'warning',
+  critical: 'danger',
+};
 
-interface ReportResponse {
-  ok: boolean;
-  report?: { id: string; data: MonthlyReportPayload };
-  error?: string;
-}
-
-export function MonthlyReport({ bookId, currency = 'COP' }: MonthlyReportProps) {
+export function MonthlyReport({ bookId, currency }: { bookId: string; currency: string }) {
   const { t, language } = useLanguage();
   const tt = t.pyme.report;
-
-  const now = new Date();
-  const [year, setYear] = useState<number>(now.getFullYear());
-  const [month, setMonth] = useState<number>(now.getMonth() + 1);
+  const id = useId();
+  const [hoyAnio, hoyMes] = fechaBogota().split('-').map(Number);
+  const [year, setYear] = useState(hoyAnio);
+  const [month, setMonth] = useState(hoyMes);
   const [generating, setGenerating] = useState(false);
-  const [exportingPDF, setExportingPDF] = useState(false);
   const [payload, setPayload] = useState<MonthlyReportPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const fmt = useMemo(() => {
-    try {
-      return new Intl.NumberFormat(language === 'es' ? 'es-CO' : 'en-US', {
-        style: 'currency',
-        currency,
-        maximumFractionDigits: 0,
-      });
-    } catch {
-      return new Intl.NumberFormat(language === 'es' ? 'es-CO' : 'en-US', {
-        maximumFractionDigits: 0,
-      });
-    }
-  }, [language, currency]);
-
-  const handleGenerate = useCallback(async () => {
+  const generar = async () => {
     if (generating) return;
     setGenerating(true);
-    setError(null);
+    setFailed(false);
     try {
       const res = await fetch('/api/pyme/reports/monthly', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ bookId, year, month, language }),
       });
-      const json = (await res.json()) as ReportResponse;
-      if (!res.ok || !json.ok || !json.report) {
-        throw new Error(json.error ?? 'generate_failed');
-      }
+      const json = (await res.json()) as { ok: boolean; report?: { data: MonthlyReportPayload } };
+      if (!res.ok || !json.ok || !json.report) throw new Error('generate_failed');
       setPayload(json.report.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'generate_failed');
+    } catch {
       setPayload(null);
+      setFailed(true);
     } finally {
       setGenerating(false);
     }
-  }, [generating, bookId, year, month, language]);
+  };
 
-  const handleDownloadPDF = useCallback(async () => {
-    if (!payload || exportingPDF) return;
-    setExportingPDF(true);
-    try {
-      const doc = generateMonthlyReportPDF(payload, { language });
-      const monthLabel = new Date(payload.year, payload.month - 1, 1).toLocaleDateString(
-        language === 'es' ? 'es-CO' : 'en-US',
-        { month: 'long', year: 'numeric' },
-      );
-      doc.save(`informe_${monthLabel.replace(/\s/g, '_')}.pdf`);
-    } finally {
-      setExportingPDF(false);
-    }
-  }, [payload, exportingPDF, language]);
-
-  // Year options: last 5 years
-  const yearOptions = useMemo(() => {
-    const arr: number[] = [];
-    const current = now.getFullYear();
-    for (let y = current - 4; y <= current + 1; y++) arr.push(y);
-    return arr;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const monthOptions = useMemo(() => {
-    return Array.from({ length: 12 }, (_, i) => {
-      const d = new Date(2024, i, 1);
-      return {
-        value: i + 1,
-        label: d.toLocaleDateString(language === 'es' ? 'es-CO' : 'en-US', {
-          month: 'long',
-        }),
-      };
-    });
-  }, [language]);
+  const descargarPDF = () => {
+    if (!payload) return;
+    const nombre = nombreMes(payload.year, payload.month, language).replace(/\s/g, '_');
+    generateMonthlyReportPDF(payload, { language }).save(`informe_${nombre}.pdf`);
+  };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="font-serif-elite text-xl font-medium tracking-tight text-n-1000">
-          {tt.title}
-        </h3>
-        <p className="text-sm text-n-600 mt-1">{tt.subtitle}</p>
-      </div>
-
-      {/* Selectors + CTA */}
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-n-600">
-            {tt.select_month}
-          </span>
+    <div>
+      <p className="max-w-2xl text-lg text-n-700">{tt.subtitle}</p>
+      <div className="mt-5 grid grid-cols-2 items-end gap-4 sm:flex">
+        <div className="sm:w-48">
+          <label htmlFor={`${id}-mes`} className={ETIQUETA}>{tt.select_month}</label>
           <select
+            id={`${id}-mes`}
             value={month}
+            disabled={generating}
             onChange={(e) => setMonth(Number(e.target.value))}
-            disabled={generating}
-            className="px-3 py-2 rounded-md bg-n-0 text-n-1000 border border-n-300 focus-visible:border-gold-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/30"
+            className={CAMPO}
           >
-            {monthOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
+            {Array.from({ length: 12 }, (_, i) => (
+              <option key={i} value={i + 1}>{mayuscula(nombreMes(2024, i + 1, language, false))}</option>
             ))}
           </select>
-        </label>
-
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-n-600">
-            {tt.select_year}
-          </span>
+        </div>
+        <div className="sm:w-32">
+          <label htmlFor={`${id}-anio`} className={ETIQUETA}>{tt.select_year}</label>
           <select
+            id={`${id}-anio`}
             value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
             disabled={generating}
-            className="px-3 py-2 rounded-md bg-n-0 text-n-1000 border border-n-300 focus-visible:border-gold-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/30"
+            onChange={(e) => setYear(Number(e.target.value))}
+            className={CAMPO}
           >
-            {yearOptions.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
+            {Array.from({ length: 6 }, (_, i) => hoyAnio - 4 + i).map((y) => (
+              <option key={y}>{y}</option>
             ))}
           </select>
-        </label>
-
-        <button
-          type="button"
-          onClick={handleGenerate}
-          disabled={generating}
-          className={cn(
-            'inline-flex items-center gap-2 px-5 py-2 rounded-md',
-            'bg-area-escudo text-n-0 font-medium text-sm',
-            'hover:opacity-90 transition-opacity',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2',
-            'disabled:opacity-50 disabled:cursor-not-allowed',
-          )}
+        </div>
+        <Button
+          variant="secondary"
+          size="lg"
+          className="col-span-2"
+          loading={generating}
+          onClick={() => void generar()}
         >
-          <Sparkles className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-          <span>{generating ? tt.generating : tt.generate}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleDownloadPDF}
-          disabled={!payload || exportingPDF}
-          title={!payload ? tt.empty : undefined}
-          className={cn(
-            'inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-opacity',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2',
-            payload && !exportingPDF
-              ? 'bg-n-0 border border-n-300 text-n-800 hover:bg-n-100'
-              : 'bg-n-100 text-n-600 cursor-not-allowed opacity-60',
-          )}
-        >
-          <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>{exportingPDF ? tt.exporting_pdf : tt.export_pdf}</span>
-        </button>
-
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          title={tt.export_soon}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-n-600 bg-n-100 cursor-not-allowed opacity-60"
-        >
-          <Receipt className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>{tt.export_excel}</span>
-        </button>
+          {tt.generate}
+        </Button>
       </div>
-
-      {error && (
-        <div className="rounded-md border border-n-200 bg-n-100 p-4 flex items-start gap-3">
-          <AlertCircle className="h-5 w-5 text-area-escudo shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <p className="text-sm text-n-1000">{error}</p>
-        </div>
-      )}
-
-      {!payload && !generating && !error && (
-        <div className="rounded-xl glass-elite p-10 text-center">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-n-100 text-area-escudo mb-4">
-            <LineChart className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          </div>
-          <p className="text-base text-n-800">{tt.empty}</p>
-        </div>
-      )}
+      {failed && <p role="alert" className="mt-5 max-w-xl text-md text-danger">{tt.error}</p>}
 
       {payload && (
-        <ReportView
-          payload={payload}
-          fmt={fmt}
-          tt={tt}
-          reviewT={t.pyme.review}
-          language={language === 'en' ? 'en' : 'es'}
-        />
+        <article className="mt-10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-heading text-xl text-n-1000">
+              {mayuscula(nombreMes(payload.year, payload.month, language))}
+            </h2>
+            <Button variant="secondary" onClick={descargarPDF}>{tt.export_pdf}</Button>
+          </div>
+          <Informe payload={payload} currency={currency} />
+        </article>
       )}
     </div>
   );
 }
 
-// ─── Report view ─────────────────────────────────────────────────────────────
+function Informe({ payload, currency }: { payload: MonthlyReportPayload; currency: string }) {
+  const { t, language } = useLanguage();
+  const tt = t.pyme.report;
+  const { totals, topIngresoCategories, topEgresoCategories, previous } = payload.summary;
+  const cifra = (n: number) => moneda(n, currency, language);
 
-interface ReportViewProps {
-  payload: MonthlyReportPayload;
-  fmt: Intl.NumberFormat;
-  tt: ReturnType<typeof useLanguage>['t']['pyme']['report'];
-  reviewT: ReturnType<typeof useLanguage>['t']['pyme']['review'];
-  language: 'es' | 'en';
-}
-
-function ReportView({ payload, fmt, tt, reviewT, language }: ReportViewProps) {
-  const { totals, topIngresoCategories, topEgresoCategories, previous } =
-    payload.summary;
-
-  // Sin ingresos el margen % no existe: N/D (N/A), nunca "0.0%". Los informes
-  // persistidos antes del cambio traen margenPct = 0; el helper decide por
-  // los ingresos. Coma decimal en español ("12,5%").
-  const marginPct = formatPymeMargin(totals, language);
+  const filas = [
+    [tt.kpi_ingresos, totals.ingresos, previous?.ingresos],
+    [tt.kpi_egresos, totals.egresos, previous?.egresos],
+    [tt.margin, totals.margen, previous?.margen],
+  ] as const;
 
   return (
-    <div className="space-y-6">
-      {/* KPI grid */}
-      <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
-        <KpiCard
-          label={tt.kpi_ingresos}
-          value={fmt.format(totals.ingresos)}
-          tone="success"
-          previous={previous ? fmt.format(previous.ingresos) : null}
-          previousLabel={tt.previous}
-          icon={<TrendingUp className="h-4 w-4" strokeWidth={2} aria-hidden="true" />}
-        />
-        <KpiCard
-          label={tt.kpi_egresos}
-          value={fmt.format(totals.egresos)}
-          tone="wine"
-          previous={previous ? fmt.format(previous.egresos) : null}
-          previousLabel={tt.previous}
-          icon={<TrendingDown className="h-4 w-4" strokeWidth={2} aria-hidden="true" />}
-        />
-        <KpiCard
-          label={tt.margin}
-          value={fmt.format(totals.margen)}
-          tone={totals.margen >= 0 ? 'success' : 'wine'}
-          previous={previous ? fmt.format(previous.margen) : null}
-          previousLabel={tt.previous}
-        />
-        <KpiCard
-          label={tt.margin_pct}
-          value={marginPct.text}
-          tone={marginPct.tone === 'negative' ? 'wine' : 'success'}
-        />
-      </div>
+    <>
+      <table className="tabla mt-3 max-w-2xl">
+        <thead>
+          <tr>
+            <th scope="col"><span className="sr-only">{tt.item}</span></th>
+            <th scope="col" className="cifra">{tt.this_month}</th>
+            {previous && <th scope="col" className="cifra">{tt.previous}</th>}
+          </tr>
+        </thead>
+        <tbody className="text-md">
+          {filas.map(([rotulo, actual, antes]) => (
+            <tr key={rotulo}>
+              <th scope="row">{rotulo}</th>
+              <td className="cifra font-semibold text-n-1000">{cifra(actual)}</td>
+              {previous && <td className="cifra text-n-700">{cifra(antes ?? NaN)}</td>}
+            </tr>
+          ))}
+          <tr>
+            <th scope="row">{tt.margin_pct}</th>
+            {/* Sin ingresos el margen % no existe: N/D, nunca «0,0 %». */}
+            <td className="cifra font-semibold text-n-1000">{formatPymeMargin(totals, language).text}</td>
+            {previous && <td />}
+          </tr>
+        </tbody>
+      </table>
 
-      {/* Top categories */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <CategoryBars
-          title={tt.top_ingresos}
-          items={topIngresoCategories}
-          tone="success"
-          fmt={fmt}
-          emptyLabel={reviewT.no_entries}
-        />
-        <CategoryBars
-          title={tt.top_egresos}
-          items={topEgresoCategories}
-          tone="wine"
-          fmt={fmt}
-          emptyLabel={reviewT.no_entries}
-        />
-      </div>
-
-      {/* Alerts */}
-      {payload.alerts && payload.alerts.length > 0 && (
-        <div>
-          <h4 className="text-xs font-medium text-n-600 mb-2">
-            {tt.alerts}
-          </h4>
-          <ul role="list" className="space-y-2">
-            {payload.alerts.map((a, idx) => (
-              <AlertRow key={idx} alert={a} />
+      {payload.alerts?.length > 0 && (
+        <section className="mt-9 max-w-3xl">
+          <h3 className="font-heading text-lg text-n-1000">{tt.alerts}</h3>
+          <ul className="mt-2 divide-y divide-n-200 border-y border-n-200 text-md">
+            {payload.alerts.map((a, i) => (
+              <li key={i} className="flex items-start gap-3 py-3 text-n-1000">
+                <Badge variant="status" status={ESTADO_ALERTA[a.severity]} className="mt-0.5 shrink-0">
+                  {tt.severity[a.severity]}
+                </Badge>
+                {a.message}
+              </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
 
-      {/* Narrative */}
+      <div className="mt-9 grid gap-x-12 gap-y-9 md:grid-cols-2">
+        <Categorias titulo={tt.top_ingresos} items={topIngresoCategories} cifra={cifra} />
+        <Categorias titulo={tt.top_egresos} items={topEgresoCategories} cifra={cifra} />
+      </div>
+
       {payload.narrative && (
-        <div>
-          <h4 className="text-xs font-medium text-n-600 mb-2">
-            {tt.narrative}
-          </h4>
-          <article className="rounded-xl glass-elite p-5 prose prose-workspace max-w-none">
+        <section className="mt-9 max-w-3xl">
+          <h3 className="font-heading text-lg text-n-1000">{tt.narrative}</h3>
+          <div className="prose prose-workspace mt-2 max-w-none">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               rehypePlugins={[[rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA]]}
             >
               {payload.narrative}
             </ReactMarkdown>
-          </article>
-        </div>
+          </div>
+        </section>
       )}
-    </div>
+    </>
   );
 }
 
-// ─── KPI card ────────────────────────────────────────────────────────────────
-
-function KpiCard({
-  label,
-  value,
-  tone,
-  previous,
-  previousLabel,
-  icon,
-}: {
-  label: string;
-  value: string;
-  tone: 'success' | 'wine';
-  previous?: string | null;
-  previousLabel?: string;
-  icon?: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-xl glass-elite p-4">
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-xs font-medium text-n-600">
-          {label}
-        </span>
-        {icon && (
-          <span
-            className={cn(
-              'inline-flex h-7 w-7 items-center justify-center rounded-md',
-              tone === 'success' ? 'bg-n-100 text-success' : 'bg-n-100 text-area-escudo',
-            )}
-          >
-            {icon}
-          </span>
-        )}
-      </div>
-      <p
-        className={cn(
-          'font-serif-elite font-medium num text-2xl md:text-3xl leading-tight tracking-tight',
-          'text-n-1000',
-        )}
-      >
-        {value}
-      </p>
-      {previous && (
-        <p className="text-xs text-n-600 mt-1.5">
-          {previousLabel}: <span className="num text-n-700">{previous}</span>
-        </p>
-      )}
-    </div>
-  );
-}
-
-// ─── Category bars ───────────────────────────────────────────────────────────
-
-function CategoryBars({
-  title,
+function Categorias({
+  titulo,
   items,
-  tone,
-  fmt,
-  emptyLabel,
+  cifra,
 }: {
-  title: string;
+  titulo: string;
   items: MonthlyCategoryBreakdown[];
-  tone: 'success' | 'wine';
-  fmt: Intl.NumberFormat;
-  emptyLabel: string;
+  cifra: (n: number) => string;
 }) {
-  const max = items.reduce((m, it) => Math.max(m, it.amount), 0);
-
+  const { t } = useLanguage();
   return (
-    <div className="rounded-xl glass-elite p-5">
-      <h4 className="text-sm font-medium text-n-1000 mb-3">{title}</h4>
+    <section>
+      <h3 className="font-heading text-lg text-n-1000">{titulo}</h3>
       {items.length === 0 ? (
-        <p className="text-sm text-n-600">{emptyLabel}</p>
+        <p className="mt-2 text-md text-n-700">{t.pyme.report.no_data}</p>
       ) : (
-        <ul role="list" className="space-y-2.5">
-          {items.map((it, idx) => {
-            const pct = max > 0 ? Math.max(4, (it.amount / max) * 100) : 0;
-            return (
-              <li key={`${it.category}-${idx}`}>
-                <div className="flex items-baseline justify-between gap-3 mb-1">
-                  <span className="text-sm text-n-1000 truncate">{it.category}</span>
-                  <span
-                    className={cn(
-                      'text-sm font-medium num',
-                      tone === 'success' ? 'text-success' : 'text-area-escudo',
-                    )}
-                  >
-                    {fmt.format(it.amount)}
-                  </span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-valuenow={Math.round(pct)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  className="h-1.5 rounded-full bg-n-200 overflow-hidden"
-                >
-                  <div
-                    className={cn(
-                      'h-full transition-all',
-                      tone === 'success' ? 'bg-success' : 'bg-area-escudo',
-                    )}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <table className="tabla mt-1">
+          <tbody className="text-md">
+            {items.map((it) => (
+              <tr key={it.category}>
+                <th scope="row">{it.category}</th>
+                <td className="cifra">{cifra(it.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
-    </div>
+    </section>
   );
 }
-
-// ─── Alert row ───────────────────────────────────────────────────────────────
-
-function AlertRow({ alert }: { alert: MonthlyAlert }) {
-  const sevConfig: Record<
-    MonthlyAlert['severity'],
-    { Icon: typeof Info; iconClass: string; chip: string }
-  > = {
-    info: {
-      Icon: Info,
-      iconClass: 'text-info',
-      chip: 'bg-n-100 text-info border border-n-200',
-    },
-    warning: {
-      Icon: AlertTriangle,
-      iconClass: 'text-warning',
-      chip: 'bg-n-100 text-warning border border-n-200',
-    },
-    critical: {
-      Icon: AlertCircle,
-      iconClass: 'text-area-escudo',
-      chip: 'bg-n-100 text-area-escudo border border-n-200',
-    },
-  };
-  const cfg = sevConfig[alert.severity];
-  return (
-    <li className="flex items-start gap-3 rounded-md border border-n-200 bg-n-100 px-3 py-2.5">
-      <cfg.Icon
-        className={cn('h-4 w-4 shrink-0 mt-0.5', cfg.iconClass)}
-        strokeWidth={1.75}
-        aria-hidden="true"
-      />
-      <div className="flex-1 min-w-0">
-        <span className={cn('inline-block px-2 py-0.5 rounded-full text-xs font-medium mb-1', cfg.chip)}>
-          {alert.severity}
-        </span>
-        <p className="text-sm text-n-1000">{alert.message}</p>
-      </div>
-    </li>
-  );
-}
-
-// Convenience export of the success icon to keep imports small
-export { CheckCircle2 };

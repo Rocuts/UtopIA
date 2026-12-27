@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { AlertTriangle, CheckCircle2, CircleSlash, HelpCircle, XCircle } from 'lucide-react';
+import { CAMPO, ENLACE } from '@/components/privacy/estilos';
+import { Button } from '@/components/ui/Button';
+import { CheckCircleIcon, ProhibitIcon, QuestionIcon, XCircleIcon, type Icon } from '@/components/ui/icons';
 import { useLanguage } from '@/context/LanguageContext';
 import type { SignedFileReceipt } from '@/lib/reports/file-receipt';
 import type { SignedReportDeclaration } from '@/lib/reports/signed-declaration';
@@ -27,11 +29,11 @@ const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
 const isReceipt = (d: SignedDocument): d is SignedFileReceipt => 'fileSha256' in d.declaration;
 
-const RESULT_STYLE: Record<ResultKind, { icon: typeof CheckCircle2; border: string; iconColor: string }> = {
-  valid: { icon: CheckCircle2, border: 'border-l-success', iconColor: 'text-success' },
-  invalid: { icon: XCircle, border: 'border-l-danger', iconColor: 'text-danger' },
-  unsigned: { icon: CircleSlash, border: 'border-l-n-500', iconColor: 'text-n-700' },
-  unknown_key: { icon: HelpCircle, border: 'border-l-warning', iconColor: 'text-n-700' },
+const RESULT_ICON: Record<ResultKind, { icon: Icon; color: string }> = {
+  valid: { icon: CheckCircleIcon, color: 'text-success' },
+  invalid: { icon: XCircleIcon, color: 'text-danger' },
+  unsigned: { icon: ProhibitIcon, color: 'text-n-700' },
+  unknown_key: { icon: QuestionIcon, color: 'text-n-700' },
 };
 
 async function ask(body: object): Promise<VerifyOutcome | Problem> {
@@ -105,14 +107,13 @@ function downloadJson(document_: SignedDocument) {
 
 export function VerifyResult({ outcome, language }: { outcome: VerifyOutcome; language: 'es' | 'en' }) {
   const t = verificarTexts[language];
-  const style = RESULT_STYLE[outcome.kind];
-  const Icon = style.icon;
+  const { icon: ResultIcon, color } = RESULT_ICON[outcome.kind];
   const text = t.results[resultTextKey(outcome)];
 
   return (
-    <section className={`rounded-xl border border-n-300 border-l-4 ${style.border} bg-n-0 p-5`}>
-      <h2 className="flex items-center gap-2.5 text-lg font-semibold text-n-1000">
-        <Icon aria-hidden="true" className={`h-5 w-5 shrink-0 ${style.iconColor}`} />
+    <section className="rounded-xl border border-n-300 bg-n-0 p-5 md:p-6">
+      <h2 className="flex items-start gap-2 font-heading text-xl leading-snug text-n-1000">
+        <ResultIcon aria-hidden="true" size={20} className={`mt-1 shrink-0 ${color}`} />
         {text.title}
       </h2>
       {outcome.fileName !== undefined && (
@@ -127,7 +128,7 @@ export function VerifyResult({ outcome, language }: { outcome: VerifyOutcome; la
   );
 }
 
-/** Rótulo, valor y si va en monoespaciada. */
+/** Rótulo, valor y si es una clave técnica. */
 type Row = [string, string, boolean];
 
 const FORMAT_NAME = { pdf: 'PDF', xlsx: 'Excel' } as const;
@@ -177,18 +178,17 @@ function ValidDetail({
   return (
     <>
       {d.status === 'borrador' && (
-        <p className="mt-4 flex items-start gap-2 rounded-lg border border-n-300 bg-n-100 p-3 text-sm font-medium text-n-1000">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-n-800" />
+        <p className="mt-4 rounded-md bg-notice px-4 py-3 text-sm font-medium text-n-1000">
           {receipt ? t.draftFile : t.draft}
         </p>
       )}
 
       {!receipt && (
-        <div className="mt-4 rounded-lg border border-n-300 bg-n-100 p-4">
+        <div className="mt-4 rounded-md bg-n-50 p-4">
           <h3 className="text-sm font-semibold text-n-1000">{t.compareTitle}</h3>
           <p className="mt-1 text-sm leading-relaxed text-n-800">{t.compareBody}</p>
           <p className="mt-3 text-xs font-medium text-n-700">{t.fields.reportHash}</p>
-          <p className="mt-0.5 break-all font-mono text-sm text-n-1000">{d.reportHash}</p>
+          <p className="mt-0.5 break-all font-code text-sm text-n-1000">{d.reportHash}</p>
         </div>
       )}
 
@@ -196,25 +196,21 @@ function ValidDetail({
         {rows.map(([label, value, mono]) => (
           <div key={label} className="contents">
             <dt className="text-sm text-n-700">{label}</dt>
-            <dd className={`-mt-2 text-sm text-n-1000 sm:mt-0 ${mono ? 'break-all font-mono' : ''}`}>{value}</dd>
+            <dd className={`-mt-2 text-sm text-n-1000 sm:mt-0 ${mono ? 'break-all font-code' : ''}`}>{value}</dd>
           </div>
         ))}
       </dl>
 
-      <button
-        type="button"
-        onClick={() => downloadJson(document)}
-        className="mt-5 rounded-lg border border-n-500 bg-n-0 px-4 py-2 text-sm font-semibold text-n-800 hover:bg-n-100 hover:text-n-1000 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-1000"
-      >
+      <Button variant="secondary" onClick={() => downloadJson(document)} className="mt-5">
         {t.download}
-      </button>
+      </Button>
       <p className="mt-1.5 text-xs text-n-700">{t.downloadHint}</p>
     </>
   );
 }
 
 export function VerifyReport() {
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
   const t = verificarTexts[language];
   const id = useId();
   const [text, setText] = useState('');
@@ -253,32 +249,12 @@ export function VerifyReport() {
   }
 
   return (
-    <main lang={language} className="mx-auto min-h-screen w-full max-w-2xl px-5 py-10 sm:py-16">
-      <header className="flex items-center justify-between">
-        <span className="text-xl font-semibold text-n-1000">{t.brand}</span>
-        <div role="group" aria-label={t.languageLabel} className="flex gap-1">
-          {(['es', 'en'] as const).map((l) => (
-            <button
-              key={l}
-              type="button"
-              lang={l}
-              aria-pressed={language === l}
-              onClick={() => setLanguage(l)}
-              className={`rounded-md px-2.5 py-1 text-sm focus-visible:outline-2 focus-visible:outline-n-1000 ${
-                language === l ? 'bg-n-200 font-semibold text-n-1000' : 'text-n-700 hover:text-n-1000'
-              }`}
-            >
-              {l === 'es' ? 'Español' : 'English'}
-            </button>
-          ))}
-        </div>
-      </header>
+    <main lang={language} className="mx-auto w-full max-w-2xl px-5 pt-10 pb-20 md:pt-16">
+      <h1 className="font-heading text-4xl leading-tight text-n-1000">{t.title}</h1>
+      <p className="mt-3 text-md leading-normal text-n-700">{t.intro}</p>
 
-      <h1 className="mt-10 text-3xl font-semibold text-n-1000">{t.title}</h1>
-      <p className="mt-3 text-base leading-relaxed text-n-800">{t.intro}</p>
-
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold text-n-1000">{t.fileTitle}</h2>
+      <section className="mt-10">
+        <h2 className="font-heading text-xl text-n-1000">{t.fileTitle}</h2>
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -290,7 +266,7 @@ export function VerifyReport() {
             setDragging(false);
             onFile(e.dataTransfer.files[0]);
           }}
-          className={`mt-3 rounded-lg border border-dashed p-5 ${dragging ? 'border-n-1000 bg-n-100' : 'border-n-500 bg-n-0'}`}
+          className={`mt-3 rounded-md border border-dashed p-5 ${dragging ? 'border-n-1000 bg-n-100' : 'border-n-500 bg-n-0'}`}
         >
           <label htmlFor={`${id}-file`} className="block text-sm font-semibold text-n-1000">
             {t.fileLabel}
@@ -307,13 +283,13 @@ export function VerifyReport() {
               onFile(e.target.files?.[0]);
               e.target.value = '';
             }}
-            className="mt-3 block w-full text-sm text-n-800 file:mr-3 file:rounded-lg file:border file:border-solid file:border-n-500 file:bg-n-0 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-n-800 hover:file:bg-n-100"
+            className="mt-3 block w-full text-sm text-n-800 file:mr-3 file:rounded-md file:border file:border-solid file:border-n-500 file:bg-n-0 file:px-4 file:h-10 file:text-sm file:font-semibold file:text-n-800 hover:file:bg-n-100"
           />
         </div>
       </section>
 
-      <form onSubmit={onSubmit} className="mt-8" noValidate>
-        <h2 className="text-lg font-semibold text-n-1000">{t.codeTitle}</h2>
+      <form onSubmit={onSubmit} className="mt-10" noValidate>
+        <h2 className="font-heading text-xl text-n-1000">{t.codeTitle}</h2>
         <label htmlFor={`${id}-input`} className="mt-3 block text-sm font-semibold text-n-1000">
           {t.inputLabel}
         </label>
@@ -332,20 +308,16 @@ export function VerifyReport() {
           spellCheck={false}
           data-lenis-prevent
           placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
-          className="mt-2 w-full rounded-lg border border-n-500 bg-n-0 px-3 py-2.5 font-mono text-sm text-n-1000 placeholder:text-n-400 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-n-1000"
+          className={`${CAMPO} mt-2 py-2.5 font-code`}
         />
-        <button
-          type="submit"
-          disabled={busy || text.trim() === ''}
-          className="mt-3 rounded-lg bg-n-1000 px-5 py-2.5 text-sm font-semibold text-n-0 hover:bg-n-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-1000 disabled:cursor-not-allowed disabled:bg-n-200 disabled:text-n-600"
-        >
+        <Button type="submit" size="lg" loading={busy} disabled={text.trim() === ''} className="mt-3">
           {busy ? t.submitting : t.submit}
-        </button>
+        </Button>
       </form>
 
       <div ref={resultRef} role="status" aria-live="polite" className="mt-8">
         {problem && (
-          <p id={`${id}-problem`} className="rounded-lg border border-n-300 bg-n-100 p-4 text-sm text-n-1000">
+          <p id={`${id}-problem`} className="rounded-md bg-notice px-4 py-3 text-sm text-n-1000">
             {t[problem]}
           </p>
         )}
@@ -353,7 +325,7 @@ export function VerifyReport() {
       </div>
 
       <section className="mt-12 border-t border-n-300 pt-6">
-        <h2 className="text-base font-semibold text-n-1000">{t.legalTitle}</h2>
+        <h2 className="font-heading text-xl text-n-1000">{t.legalTitle}</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-n-800">
           {t.legal.map((line) => (
             <li key={line}>{line}</li>
@@ -363,7 +335,7 @@ export function VerifyReport() {
           {t.technical}{' '}
           <a
             href="/.well-known/utopia-signing-keys.json"
-            className="font-medium text-n-800 underline underline-offset-2 hover:text-n-1000"
+            className={ENLACE}
           >
             {t.keysLink}
           </a>

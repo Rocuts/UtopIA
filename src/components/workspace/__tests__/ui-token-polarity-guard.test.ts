@@ -26,18 +26,10 @@ import { resolve, join, relative, sep } from 'node:path';
  * archivos cubría 4 de 38 — el patrón "gate existente pero DESCONECTADO" de la
  * auditoría 2026-08. Ahora camina TODO src/ para que ningún archivo nuevo
  * pueda introducir la doble inversión sin romper CI.
- *
- * Excluido a propósito: src/modules/pyme/** usa su propia paleta inline en hex
- * (decisión de diseño documentada), así que la escala n-* no aplica allí.
  */
 
 const REPO = resolve(__dirname, '../../../..');
 const SRC = resolve(REPO, 'src');
-
-/** Rutas (prefijo relativo a src/) fuera del alcance de la escala adaptativa. */
-const EXCLUIDOS = [
-  'modules/pyme', // paleta propia inline-hex por diseño
-];
 
 /**
  * Deuda conocida FUERA de la frontera del equipo que endureció este guard.
@@ -47,18 +39,7 @@ const EXCLUIDOS = [
  *   - ensuciar un archivo nuevo rompe CI aunque no esté listado.
  * Sólo puede encoger.
  */
-const CUARENTENA_DOBLE_INVERSION = [
-  'src/components/workspace/areas/SurvivalModePanel.tsx',
-  'src/components/workspace/cards/AntiDianCard.tsx',
-  'src/components/workspace/cards/ContingencyReserveCard.tsx',
-  'src/components/workspace/cards/DividendOptimizerCard.tsx',
-  'src/components/workspace/cards/FiscalAnchorCard.tsx',
-  'src/components/workspace/cards/RetentionShieldCard.tsx',
-  'src/components/workspace/cards/SurvivalCard.tsx',
-  'src/components/workspace/cards/SynthesisHeaderCard.tsx',
-  'src/components/workspace/cards/TetCard.tsx',
-  'src/components/workspace/repair/RepairChat.tsx',
-];
+const CUARENTENA_DOBLE_INVERSION: string[] = [];
 
 /**
  * Archivos con auditoría de contraste WCAG hecha a mano (frontera del Equipo A
@@ -76,7 +57,6 @@ const AUDITADOS_CONTRASTE = [
   'src/app/workspace/error.tsx',
   'src/components/ui/Card.tsx',
   'src/components/ui/GlassModal.tsx',
-  'src/components/workspace/AlertDashboard.tsx',
   'src/components/workspace/ChatSidebar.tsx',
   'src/components/workspace/ChatWorkspace.tsx',
   'src/components/workspace/CommandPalette.tsx',
@@ -95,8 +75,6 @@ const AUDITADOS_CONTRASTE = [
   'src/components/workspace/intake/GenericPipelineIntake.tsx',
   'src/components/workspace/intake/IntakePreview.tsx',
   'src/components/workspace/intake/TaxRefundIntake.tsx',
-  'src/components/workspace/notifications/NotificationLogList.tsx',
-  'src/components/workspace/notifications/SubscriptionForm.tsx',
 ];
 
 /**
@@ -104,7 +82,6 @@ const AUDITADOS_CONTRASTE = [
  * Misma disciplina que la cuarentena de arriba: sólo puede encoger.
  */
 const CUARENTENA_RING_OFFSET_TINTA = [
-  'src/app/workspace/valor/page.tsx',
   'src/components/ui/PremiumKpiCard.tsx',
 ];
 
@@ -158,7 +135,6 @@ function archivosFuente(dir: string, acc: string[] = []): string[] {
     const rel = relative(REPO, abs).split(sep).join('/');
     if (ent.isDirectory()) {
       if (ent.name === 'node_modules' || ent.name.startsWith('.')) continue;
-      if (EXCLUIDOS.some((p) => rel === `src/${p}` || rel.startsWith(`src/${p}/`))) continue;
       archivosFuente(abs, acc);
     } else if (/\.tsx?$/.test(ent.name)) {
       acc.push(rel);
@@ -203,7 +179,8 @@ describe('polaridad de tokens n-*', { timeout: 45_000 }, () => {
     // Contra la regresión que hizo inútil a este guard: cubría 4 de 38 archivos.
     expect(TODO_SRC.length).toBeGreaterThan(300);
     expect(TODO_SRC).toContain('src/components/workspace/escudo/FiscalAlertsPanel.tsx');
-    expect(TODO_SRC.filter((f) => f.startsWith('src/modules/pyme/'))).toEqual([]);
+    // El módulo de nómina tuvo paleta propia en hex y estuvo excluido; ya usa los tokens.
+    expect(TODO_SRC).toContain('src/modules/pyme/design/primitives.tsx');
   });
 
   it('ningún archivo de src/ usa variantes dark: sobre tokens n-* adaptativos', () => {

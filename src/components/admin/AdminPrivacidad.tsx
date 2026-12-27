@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
-import { FOCO } from '@/components/privacy/estilos';
+import { CAMPO as CAMPO_BASE, FOCO } from '@/components/privacy/estilos';
 import type { AccionAdmin, SolicitudAdmin } from '@/lib/privacy/solicitudes';
 import { AdminGate } from './AdminGate';
 
@@ -26,18 +26,18 @@ const ESTADOS: Record<string, string> = {
   en_tramite: 'En trámite',
   respondida: 'Respondida',
 };
-const CAMPO = `w-full rounded-lg border border-n-300 bg-n-0 px-3 py-2 text-sm text-n-1000 ${FOCO}`;
+const CAMPO = `${CAMPO_BASE} py-2`;
 
 function plazo(s: SolicitudAdmin): { texto: string; clase: string } {
   if (s.diasHabilesRestantes === null) return { texto: 'Cerrada', clase: 'text-n-700' };
-  if (s.vencida) return { texto: `Vencida hace ${-s.diasHabilesRestantes} d. hábiles`, clase: 'text-danger font-semibold' };
+  if (s.vencida) return { texto: `Vencida hace ${-s.diasHabilesRestantes} días hábiles`, clase: 'text-danger font-semibold' };
   if (s.diasHabilesRestantes === 0) return { texto: 'Vence hoy', clase: 'text-danger font-semibold' };
-  return { texto: `Faltan ${s.diasHabilesRestantes} d. hábiles`, clase: 'text-n-800' };
+  return { texto: `Faltan ${s.diasHabilesRestantes} días hábiles`, clase: 'text-n-800' };
 }
 
 export function AdminPrivacidad() {
   const [token, setToken] = useState<string | null>(null);
-  return token ? <Lista token={token} /> : <AdminGate onAuth={setToken} />;
+  return token ? <Lista token={token} /> : <AdminGate title="Solicitudes de datos personales" onAuth={setToken} />;
 }
 
 function Lista({ token }: { token: string }) {
@@ -65,14 +65,14 @@ function Lista({ token }: { token: string }) {
   }, [cargar]);
 
   return (
-    <main data-lenis-prevent className="min-h-screen bg-n-0 px-6 py-10">
+    <main data-lenis-prevent className="min-h-screen bg-n-0 px-5 pt-8 pb-20 md:px-9">
       <div className="mx-auto max-w-5xl">
-        <h1 className="font-serif-elite text-3xl font-medium text-n-1000">Solicitudes de datos personales</h1>
-        <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-n-700">
+        <h1 className="font-heading text-4xl leading-tight text-n-1000">Solicitudes de datos personales</h1>
+        <p className="mt-3 max-w-[70ch] text-md leading-normal text-n-700">
           Consultas: 10 días hábiles. Reclamos, revocatorias y supresiones: 15. Ordenadas por vencimiento. La
           respuesta queda visible para el titular en Ajustes; la plataforma no le envía un correo.
         </p>
-        <label className="mt-5 flex w-fit cursor-pointer items-center gap-2 text-sm text-n-800">
+        <label className="mt-5 flex min-h-10 w-fit cursor-pointer items-center gap-2 text-sm text-n-800">
           <input
             type="checkbox"
             checked={todas}
@@ -89,7 +89,7 @@ function Lista({ token }: { token: string }) {
         ) : solicitudes.length === 0 ? (
           <p className="mt-6 text-sm text-n-700">No hay solicitudes pendientes.</p>
         ) : (
-          <ul className="mt-6 divide-y divide-n-200 border-y border-n-200">
+          <ul className="mt-6 divide-y divide-n-200 border-t border-b border-t-n-900 border-b-n-200">
             {solicitudes.map((s) => (
               <Fila key={s.id} s={s} token={token} onCambio={cargar} />
             ))}
@@ -135,7 +135,7 @@ function Fila({ s, token, onCambio }: { s: SolicitudAdmin; token: string; onCamb
   return (
     <li className="py-4 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="font-semibold text-n-1000">
+        <h2 className="text-lg font-semibold text-n-1000">
           {TIPOS[s.tipo]} {s.radicado}{' '}
           <span className="font-normal text-n-700">{ESTADOS[s.estado]}</span>
         </h2>
@@ -153,15 +153,15 @@ function Fila({ s, token, onCambio }: { s: SolicitudAdmin; token: string; onCamb
       {s.estado !== 'respondida' && (
         <div className="mt-3 flex flex-wrap gap-2">
           {s.estado === 'radicada' && (
-            <Button size="sm" variant="secondary" loading={ocupado} onClick={() => void enviar({ accion: 'tramitar' })}>
+            <Button variant="secondary" loading={ocupado} onClick={() => void enviar({ accion: 'tramitar' })}>
               Marcar en trámite
             </Button>
           )}
-          <Button size="sm" variant="secondary" onClick={() => setForma('responder')}>
+          <Button variant="secondary" onClick={() => setForma('responder')}>
             Responder
           </Button>
           {!s.prorrogaHasta && !s.vencida && (
-            <Button size="sm" variant="secondary" onClick={() => setForma('prorrogar')}>
+            <Button variant="secondary" onClick={() => setForma('prorrogar')}>
               Prorrogar
             </Button>
           )}
@@ -205,10 +205,10 @@ function Fila({ s, token, onCambio }: { s: SolicitudAdmin; token: string; onCamb
             />
           </label>
           <div className="flex gap-2">
-            <Button size="sm" type="submit" loading={ocupado}>
+            <Button type="submit" loading={ocupado}>
               Guardar
             </Button>
-            <Button size="sm" type="button" variant="ghost" onClick={() => setForma(null)}>
+            <Button type="button" variant="ghost" onClick={() => setForma(null)}>
               Cancelar
             </Button>
           </div>

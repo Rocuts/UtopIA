@@ -1,86 +1,27 @@
-'use client';
-
-/**
- * ChartContainer — wrapper común para todos los widgets ECharts del Command
- * Center. Provee:
- *   - shell visual consistente (Card variant glass + header)
- *   - estados loading / empty con esqueletos premium
- *   - control de altura
- *   - opción de density (compact reduce paddings y altura)
- *
- * El componente es server-safe (renderiza estructura) pero los widgets
- * descendientes deben ser client (`'use client'` en sus archivos propios).
- */
-
-import { Loader2 } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
-import { cn } from '@/lib/utils';
+import type { ReactNode } from 'react';
 
 export interface ChartContainerProps {
-  title: string;
-  subtitle?: string;
-  height?: number | string;
-  density?: 'comfortable' | 'compact';
-  loading?: boolean;
+  /** Nombre del gráfico; se omite si el título de la sección ya lo dice. */
+  title?: string;
+  height: number;
   empty?: boolean;
-  emptyLabel?: string;
-  /** Indicador en la esquina sup-derecha (e.g. "Inferred", "Real-time"). */
-  badge?: React.ReactNode;
-  className?: string;
-  children?: React.ReactNode;
+  emptyLabel: string;
+  children: ReactNode;
 }
 
-export function ChartContainer({
-  title,
-  subtitle,
-  height = 320,
-  density = 'comfortable',
-  loading = false,
-  empty = false,
-  emptyLabel,
-  badge,
-  className,
-  children,
-}: ChartContainerProps) {
-  const padding = density === 'compact' ? 'sm' : 'md';
-  const numericHeight = typeof height === 'number' ? `${height}px` : height;
-
+/** Marco de un gráfico: título, lienzo de alto fijo y texto cuando no hay datos. */
+export function ChartContainer({ title, height, empty = false, emptyLabel, children }: ChartContainerProps) {
   return (
-    <Card variant="glass" padding={padding} className={cn('flex flex-col', className)}>
-      <header className="flex items-start justify-between gap-3 mb-3">
-        <div className="min-w-0">
-          <h3 className="font-serif-elite text-base font-normal text-n-1000 tracking-tight">
-            {title}
-          </h3>
-          {subtitle && (
-            <p className="mt-0.5 text-xs text-n-700 leading-relaxed">{subtitle}</p>
-          )}
+    <figure className="min-w-0">
+      {title && <figcaption className="mb-3 text-sm font-semibold text-n-1000">{title}</figcaption>}
+      {empty ? (
+        <p className="text-sm text-n-700">{emptyLabel}</p>
+      ) : (
+        <div style={{ height }} className="relative w-full" data-testid="chart-canvas-container">
+          {children}
         </div>
-        {badge && (
-          <div className="shrink-0 font-mono text-xs-mono text-gold-700">
-            {badge}
-          </div>
-        )}
-      </header>
-
-      <div
-        className="relative flex-1 min-h-0"
-        style={{ height: numericHeight }}
-        data-testid="chart-canvas-container"
-      >
-        {loading ? (
-          <div className="absolute inset-0 flex items-center justify-center text-n-600">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          </div>
-        ) : empty ? (
-          <div className="absolute inset-0 flex items-center justify-center text-sm text-n-600">
-            {emptyLabel ?? 'Sin datos para visualizar'}
-          </div>
-        ) : (
-          children
-        )}
-      </div>
-    </Card>
+      )}
+    </figure>
   );
 }
 

@@ -38,7 +38,7 @@ describe('PnLWaterfall — pasos de la cascada', () => {
     expect(otros.kind).toBe('positive');
     expect(otros.value).toBe(200);
     // Utilidad neta derivada: 1.920 + 200 − 1.200 − 450 − 30 − 95 = 345.
-    expect(steps[steps.length - 1]).toMatchObject({ label: 'Utilidad Neta', value: 345 });
+    expect(steps[steps.length - 1]).toMatchObject({ label: 'Utilidad neta', value: 345 });
     // El escalón de impuestos termina exactamente en la utilidad neta.
     const imp = steps.find((s) => s.label === 'Impuestos')!;
     expect(imp.offset).toBe(345);

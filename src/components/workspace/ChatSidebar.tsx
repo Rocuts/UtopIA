@@ -1,29 +1,13 @@
 'use client';
 
 /**
- * ChatSidebar — asistente general, global en /workspace/*. Panel a la DERECHA
- * que se abre sólo cuando se pide (menú, hotkey `C` o una pregunta sembrada
- * desde otra pantalla): el espacio es de las cifras, no del chat. Sigue montado
- * cerrado, así que una respuesta en curso no se corta.
+ * Asistente general, global en /workspace/*. Panel a la derecha que se abre sólo
+ * cuando se pide (menú, tecla `C` o una pregunta sembrada desde otra pantalla):
+ * el espacio es de las cifras, no del chat. Sigue montado cerrado, así que una
+ * respuesta en curso no se corta. En pantallas angostas se superpone.
  *
- * Responsabilidades:
- *   - Mini-chat siempre accesible, independiente del área/página activa.
- *   - Conversación persistida en localStorage bajo `utopia_conversations`
- *     (misma key que ChatWorkspace para continuidad cruzada).
- *   - SSE streaming contra `/api/chat` con el mismo patrón que ChatWorkspace.
- *   - En pantallas angostas (<lg) se superpone al contenido.
- *
- * Decisiones clave:
- *   - NO reutiliza `ChatWorkspace.tsx` (chat full-screen) — ese componente
- *     sigue vivo e invocable desde páginas (p.ej. workspace/page.tsx). Aquí
- *     creamos una versión compacta y adaptada al sidebar.
- *   - NO toca `WorkspaceContext` — para no romper contratos con otros agentes.
- *   - `useCase = 'general'` siempre — este es el Chat General transversal.
- *     Si el usuario quiere un caso específico, usa el panel central.
- *
- * Referencias:
- *   - Patrón SSE: ChatWorkspace.tsx líneas 1090-1195
- *   - Storage: src/lib/storage/conversation-history.ts
+ * La conversación se guarda en localStorage con la misma llave que
+ * `ChatWorkspace`, que es la vista completa de un caso.
  */
 import {
   useCallback,
@@ -33,26 +17,8 @@ import {
   useState,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { AnimatePresence, motion } from 'motion/react';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import rehypeSanitize from 'rehype-sanitize';
-import { MARKDOWN_SANITIZE_SCHEMA } from '@/lib/security/markdown-sanitize-schema';
-import {
-  ArrowRight,
-  BookOpen,
-  History,
-  MessageSquare,
-  Paperclip,
-  Plus,
-  Search,
-  Send,
-  Square,
-  Trash2,
-  X,
-} from 'lucide-react';
-import Link from 'next/link';
+import { PaperclipIcon, XIcon } from '@/components/ui/icons';
+import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/context/LanguageContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import {
@@ -69,12 +35,11 @@ import { consumeSSE } from '@/lib/sse/consume';
 import { resolveFinalAnswer, uploadErrorText } from '@/components/workspace/chat/utils';
 import type { SuggestedRoute } from '@/lib/agents/types';
 import { uploadDocument } from '@/lib/upload/blob-client';
-import { SkeletonText } from '@/components/ui/SkeletonText';
+import { Answer, CitedNorms, Composer, IconButton, Question, Turn, Working } from './chat/Conversation';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const ACTIVE_CONV_STORAGE_KEY = 'utopia.chatSidebar.activeConvId';
-const SPRING = { type: 'spring', stiffness: 400, damping: 30 } as const;
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -175,8 +140,8 @@ function initialWelcome(language: 'es' | 'en'): ChatMessage {
     role: 'assistant',
     content:
       language === 'es'
-        ? 'Soy su asistente 1+1. Pregúnteme lo que necesite — contabilidad, impuestos, NIIF, estrategia. Estoy siempre aquí, a la izquierda.'
-        : 'I am your 1+1 assistant. Ask me anything — accounting, tax, IFRS, strategy. I am always here on the left.',
+        ? 'Escriba su consulta sobre contabilidad, impuestos, NIIF o finanzas. También puede adjuntar un documento y preguntar por su contenido.'
+        : 'Write your question about accounting, taxes, IFRS or finance. You can also attach a document and ask about its contents.',
     timestamp: new Date().toISOString(),
   };
 }
@@ -187,7 +152,6 @@ function HistoryPanel({
   conversations,
   activeId,
   onSelect,
-  onNew,
   searchQuery,
   onSearchChange,
   language,
@@ -195,7 +159,6 @@ function HistoryPanel({
   conversations: Conversation[];
   activeId: string | null;
   onSelect: (id: string) => void;
-  onNew: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   language: 'es' | 'en';
@@ -211,270 +174,107 @@ function HistoryPanel({
     [filtered, language],
   );
 
+  const es = language === 'es';
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="p-3 border-b border-gold-500/15 shrink-0 space-y-2">
-        <button
-          type="button"
-          onClick={onNew}
-          className={cn(
-            'w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md',
-            'bg-gold-500/10 border border-gold-500/30',
-            'text-n-900 text-xs font-medium',
-            'hover:bg-gold-500/20 transition-colors',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-          )}
-        >
-          <Plus className="w-3.5 h-3.5 text-gold-500" />
-          {language === 'es' ? 'Nuevo chat' : 'New chat'}
-        </button>
-        <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-n-600" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={language === 'es' ? 'Buscar…' : 'Search…'}
-            aria-label={language === 'es' ? 'Buscar conversaciones' : 'Search conversations'}
-            className={cn(
-              'w-full pl-8 pr-2 py-1.5 rounded-md text-xs',
-              'bg-n-0/60 border border-gold-500/15',
-              'text-n-900 placeholder-n-400',
-              'focus:outline-none focus:border-gold-500/40',
-            )}
-          />
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 px-4 py-3">
+        <label htmlFor="chat-history-search" className="text-sm text-n-700">
+          {es ? 'Buscar por título' : 'Search by title'}
+        </label>
+        <input
+          id="chat-history-search"
+          type="search"
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="mt-1 h-10 w-full rounded-md border border-n-500 bg-n-0 px-3 text-sm text-n-1000 focus-visible:border-gold-500 focus-visible:outline-1 focus-visible:outline-gold-500"
+        />
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto styled-scrollbar">
+      <div data-lenis-prevent className="styled-scrollbar min-h-0 flex-1 overflow-y-auto pb-4">
         {filtered.length === 0 ? (
-          <p className="text-center text-xs text-n-600 py-6 px-3">
-            {language === 'es'
-              ? searchQuery.trim()
-                ? 'Sin resultados'
-                : 'Aún no hay conversaciones.'
-              : searchQuery.trim()
-                ? 'No matches'
-                : 'No conversations yet.'}
+          <p className="px-4 py-3 text-sm text-n-700">
+            {searchQuery.trim()
+              ? es ? 'Ninguna conversación tiene ese título.' : 'No conversation has that title.'
+              : es ? 'Todavía no hay conversaciones guardadas en este navegador.' : 'There are no conversations saved in this browser yet.'}
           </p>
         ) : (
-          <div className="py-1">
-            {groups.map((group) => (
-              <section key={group.bucket} aria-label={group.label}>
-                <h3 className="text-xs-mono text-n-600 font-medium px-4 py-2">
-                  {group.label}
-                </h3>
-                <ul>
-                  {group.items.map((c) => (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        onClick={() => onSelect(c.id)}
-                        aria-current={activeId === c.id ? 'page' : undefined}
-                        className={cn(
-                          'w-full px-3 py-2 text-left flex items-start gap-2',
-                          'hover:bg-gold-500/6 transition-colors',
-                          activeId === c.id ? 'bg-gold-500/10' : '',
-                        )}
-                      >
-                        <MessageSquare
-                          className={cn(
-                            'w-3.5 h-3.5 mt-0.5 shrink-0',
-                            activeId === c.id ? 'text-gold-700' : 'text-n-600',
-                          )}
-                        />
-                        <span className="flex-1 min-w-0">
-                          <span
-                            className={cn(
-                              'block text-xs font-medium truncate',
-                              activeId === c.id ? 'text-n-900' : 'text-n-800',
-                            )}
-                          >
-                            {c.title || (language === 'es' ? 'Sin título' : 'Untitled')}
-                          </span>
-                          <span className="block text-2xs text-n-700 truncate mt-0.5 num">
-                            {c.messages.length}{' '}
-                            {language === 'es' ? 'mensajes' : 'messages'}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
+          groups.map((group) => (
+            <section key={group.bucket} aria-label={group.label} className="mt-3">
+              <h3 className="px-4 pb-1 text-xs text-n-600">{group.label}</h3>
+              <ul className="border-t border-n-200">
+                {group.items.map((c) => (
+                  <li key={c.id} className="border-b border-n-200">
+                    <button
+                      type="button"
+                      onClick={() => onSelect(c.id)}
+                      aria-current={activeId === c.id ? 'true' : undefined}
+                      className={cn(
+                        'w-full px-4 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500',
+                        activeId === c.id ? 'bg-selected' : 'hover:bg-n-50',
+                      )}
+                    >
+                      <span className="block truncate text-sm text-n-1000">
+                        {c.title || (es ? 'Sin título' : 'Untitled')}
+                      </span>
+                      <span className="block text-xs text-n-700">
+                        {c.messages.length === 1
+                          ? es ? '1 mensaje' : '1 message'
+                          : `${c.messages.length} ${es ? 'mensajes' : 'messages'}`}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
         )}
       </div>
     </div>
   );
 }
 
-function TypingDots({ language }: { language: 'es' | 'en' }) {
-  return (
-    <div className="flex items-center gap-2 px-3 py-2">
-      <motion.span
-        className="w-1.5 h-1.5 rounded-full bg-gold-500"
-        animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1.1, 0.8] }}
-        transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <motion.span
-        className="w-1.5 h-1.5 rounded-full bg-gold-500"
-        animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1.1, 0.8] }}
-        transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut', delay: 0.2 }}
-      />
-      <motion.span
-        className="w-1.5 h-1.5 rounded-full bg-gold-500"
-        animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1.1, 0.8] }}
-        transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut', delay: 0.4 }}
-      />
-      <span className="text-2xs text-n-700 ml-1">
-        {language === 'es' ? 'Pensando…' : 'Thinking…'}
-      </span>
-    </div>
-  );
-}
-
-function MessageBubble({
+function Message({
   msg,
   language,
+  streaming,
   currentPath,
   onNavigate,
 }: {
   msg: ChatMessage;
   language: 'es' | 'en';
+  streaming: boolean;
   currentPath: string;
   onNavigate: (href: string) => void;
 }) {
-  const isUser = msg.role === 'user';
-  const hasContent = msg.content.trim().length > 0;
-  // Chip solo en respuestas del asistente, cuando hay sugerencia y NO es la
-  // ruta que ya se está viendo (anti-ruido). Un chip por respuesta.
-  const route = !isUser ? msg.suggestedRoute ?? null : null;
-  const showChip = route !== null && route.href !== currentPath;
+  if (msg.role === 'user') {
+    return (
+      <Turn from="user" language={language} className="py-4">
+        <Question className="text-sm">{msg.content}</Question>
+      </Turn>
+    );
+  }
+  if (!msg.content.trim()) return null;
+  // Enlace a la pantalla que sirve para la consulta, salvo que ya esté en ella.
+  const route = msg.suggestedRoute && msg.suggestedRoute.href !== currentPath ? msg.suggestedRoute : null;
+  const goTo = route && `${language === 'es' ? 'Ir a' : 'Go to'} ${route.label}`;
   return (
-    <div
-      className={cn(
-        'px-3 py-2',
-        isUser ? 'bg-gold-500/6' : 'bg-transparent',
-        'border-b border-gold-500/10',
-      )}
-    >
-      <div className="flex items-center gap-2 mb-1">
-        <span
-          className={cn(
-            'text-2xs font-medium',
-            isUser ? 'text-gold-700' : 'text-n-700',
-          )}
-        >
-          {isUser ? (language === 'es' ? 'Usted' : 'You') : '1+1'}
-        </span>
-        {msg.error && (
-          <span className="text-2xs text-danger">
-            · {language === 'es' ? 'error' : 'error'}
-          </span>
-        )}
+    <Turn from="assistant" language={language} className="py-4">
+      <div role={msg.error ? 'alert' : undefined} className={cn(msg.error && 'bg-notice px-3 py-2')}>
+        <Answer className="text-sm">{msg.content}</Answer>
       </div>
-      <div
-        className={cn(
-          'text-sm leading-relaxed',
-          isUser ? 'text-n-900' : 'text-n-800',
-          msg.error ? 'text-danger' : '',
-        )}
-      >
-        {isUser ? (
-          <p className="whitespace-pre-wrap">{msg.content}</p>
-        ) : hasContent ? (
-          // Why: no tailwindcss/typography plugin is installed; we style
-          // each markdown element explicitly via component overrides so
-          // the dark theme reads correctly.
-          <div className="chat-sidebar-markdown">
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              rehypePlugins={[[rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA]]}
-              components={{
-                p: ({ children }) => (
-                  <p className="leading-relaxed my-1.5 text-n-800">{children}</p>
-                ),
-                strong: ({ children }) => (
-                  <strong className="font-semibold text-n-900">{children}</strong>
-                ),
-                em: ({ children }) => <em className="italic text-n-800">{children}</em>,
-                ul: ({ children }) => (
-                  <ul className="list-disc pl-4 space-y-0.5 my-1.5 text-n-800">{children}</ul>
-                ),
-                ol: ({ children }) => (
-                  <ol className="list-decimal pl-4 space-y-0.5 my-1.5 text-n-800">{children}</ol>
-                ),
-                li: ({ children }) => <li className="leading-relaxed">{children}</li>,
-                a: ({ href, children }) => (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-gold-700 hover:text-n-1000 underline underline-offset-2"
-                  >
-                    {children}
-                  </a>
-                ),
-                code: ({ className, children }) => {
-                  const isBlock = className?.includes('language-');
-                  if (isBlock) {
-                    return (
-                      <code className="block bg-n-50 border border-gold-500/15 rounded px-2 py-2 my-1.5 overflow-x-auto text-xs-mono text-gold-700 font-mono">
-                        {children}
-                      </code>
-                    );
-                  }
-                  return (
-                    <code className="bg-n-0/70 text-gold-700 px-1 py-0.5 rounded text-xs-mono font-mono">
-                      {children}
-                    </code>
-                  );
-                },
-                pre: ({ children }) => (
-                  <pre className="bg-n-50 border border-gold-500/15 rounded px-2 py-2 my-1.5 overflow-x-auto text-xs-mono text-gold-700 font-mono">
-                    {children}
-                  </pre>
-                ),
-                h1: ({ children }) => (
-                  <h3 className="text-sm font-semibold text-n-900 mt-2 mb-1">{children}</h3>
-                ),
-                h2: ({ children }) => (
-                  <h4 className="text-xs font-semibold text-n-900 mt-1.5 mb-1">{children}</h4>
-                ),
-                h3: ({ children }) => (
-                  <h5 className="text-xs font-medium text-n-900 mt-1.5 mb-0.5">{children}</h5>
-                ),
-                blockquote: ({ children }) => (
-                  <blockquote className="border-l-2 border-gold-500/30 pl-2 my-1.5 text-n-800 italic">
-                    {children}
-                  </blockquote>
-                ),
-              }}
-            >
-              {msg.content}
-            </ReactMarkdown>
-          </div>
-        ) : null}
-      </div>
-      {showChip && route !== null && (
-        <button
-          type="button"
+      {!streaming && !msg.error && <CitedNorms text={msg.content} language={language} />}
+      {route && goTo && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-3"
           onClick={() => onNavigate(route.href)}
-          className={cn(
-            'mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full',
-            'text-2xs font-medium',
-            'bg-gold-500/10 border border-gold-500/25 text-n-900',
-            'hover:bg-gold-500/15 hover:text-n-1000 transition-colors',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-          )}
-          aria-label={`${language === 'es' ? 'Ir a' : 'Go to'} ${route.label}`}
+          aria-label={goTo}
         >
-          {language === 'es' ? 'Ir a' : 'Go to'} {route.label}
-          <ArrowRight className="w-3 h-3 text-gold-500" />
-        </button>
+          {goTo}
+        </Button>
       )}
-    </div>
+    </Turn>
   );
 }
 
@@ -488,7 +288,6 @@ export interface ChatSidebarProps {
 export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
   const { language } = useLanguage();
   const workspace = useWorkspace();
-  const prefersReduced = useReducedMotion();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -499,17 +298,6 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
     if (pathname?.startsWith('/workspace/futuro')) return 'feasibility-study' as const;
     return 'general' as const;
   }, [pathname]);
-
-  const contextLabel = useMemo(() => {
-    const map: Record<typeof resolvedUseCase, string> = {
-      'dian-defense': language === 'es' ? 'Impuestos' : 'Taxes',
-      'financial-intelligence': language === 'es' ? 'Valoración' : 'Valuation',
-      'due-diligence': language === 'es' ? 'Auditoría' : 'Audit',
-      'feasibility-study': language === 'es' ? 'Proyecciones' : 'Projections',
-      'general': 'General',
-    };
-    return map[resolvedUseCase];
-  }, [resolvedUseCase, language]);
 
   // Tecla `c`: abre o cierra el asistente (si no se está escribiendo)
   useEffect(() => {
@@ -844,8 +632,7 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
   );
 
   const handleSubmit = useCallback(
-    (e?: React.FormEvent) => {
-      e?.preventDefault();
+    () => {
       const trimmed = input.trim();
       if (!trimmed || isStreaming) return;
       const userMsg: ChatMessage = {
@@ -881,7 +668,7 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
       if (!file) return;
       setIsUploading(true);
       try {
-        const data = await uploadDocument(file, file.name);
+        await uploadDocument(file, file.name);
         setMessages((prev) => [
           ...prev,
           {
@@ -889,8 +676,8 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
             role: 'assistant',
             content:
               language === 'es'
-                ? `He procesado **"${file.name}"** (${data.chunks ?? 0} fragmentos). ¿Qué le gustaría saber sobre este documento?`
-                : `I processed **"${file.name}"** (${data.chunks ?? 0} chunks). What would you like to know about this document?`,
+                ? `El documento **"${file.name}"** quedó cargado. Puede preguntar por su contenido.`
+                : `The document **"${file.name}"** was loaded. You can ask about its contents.`,
             timestamp: new Date().toISOString(),
           },
         ]);
@@ -914,23 +701,17 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
   );
 
   // ─── Render ────────────────────────────────────────────────────────────────
-  const labels = {
-    assistant: language === 'es' ? 'Asistente' : 'Assistant',
-    placeholder:
-      language === 'es'
-        ? 'Escriba su pregunta'
-        : 'Type your question',
-    close: language === 'es' ? 'Cerrar asistente' : 'Close assistant',
-    send: language === 'es' ? 'Enviar' : 'Send',
-    stop: language === 'es' ? 'Detener' : 'Stop',
-    attach: language === 'es' ? 'Adjuntar archivo' : 'Attach file',
-    new: language === 'es' ? 'Nuevo chat' : 'New chat',
-    clear: language === 'es' ? 'Limpiar' : 'Clear',
-    chatTab: language === 'es' ? 'Chat' : 'Chat',
-    historyTab: language === 'es' ? 'Historial' : 'History',
-  };
-
   if (!open) return null;
+
+  const es = language === 'es';
+  const name = es ? 'Asistente' : 'Assistant';
+  const close = es ? 'Cerrar asistente' : 'Close assistant';
+  const placeholder = es ? 'Escriba su pregunta' : 'Type your question';
+  const waiting = isStreaming && !messages.find((m) => m.id === streamingId)?.content;
+  const tabs = [
+    { id: 'chat', label: es ? 'Conversación' : 'Conversation' },
+    { id: 'history', label: es ? 'Historial' : 'History' },
+  ] as const;
 
   return (
     <>
@@ -942,211 +723,95 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
 
       <aside
         id="chat-sidebar"
-        aria-label={labels.assistant}
+        aria-label={name}
         className={cn(
           'flex flex-col overflow-hidden border-l border-n-200 bg-n-0',
-          'fixed top-13 right-0 bottom-0 z-40 w-[min(24rem,calc(100vw-2rem))]',
+          'fixed bottom-0 right-0 top-13 z-40 w-[min(24rem,100vw)]',
           'lg:static lg:h-full lg:w-96 lg:shrink-0',
         )}
       >
-            {/* Header */}
-            <div className="flex h-12 shrink-0 items-center gap-2 px-4">
-              <h2 className="flex-1 truncate text-md font-semibold text-n-1000">{labels.assistant}</h2>
-              <button
-                type="button"
-                onClick={() => onOpenChange(false)}
-                className={cn(
-                  'rounded-md p-2 text-n-700 transition-colors hover:bg-n-100 hover:text-n-1000',
-                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-                )}
-                aria-label={labels.close}
-                title={labels.close}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+        <header className="flex shrink-0 items-center gap-1 pl-4 pr-2 pt-2">
+          <h2 className="font-heading flex-1 truncate text-lg text-n-1000">{name}</h2>
+          <Button variant="ghost" className="px-3" onClick={handleNewChat}>
+            {es ? 'Nueva consulta' : 'New question'}
+          </Button>
+          <IconButton label={close} onClick={() => onOpenChange(false)}>
+            <XIcon size={18} />
+          </IconButton>
+        </header>
 
-            {/* Tab bar */}
-            <div
-              role="tablist"
-              aria-label={labels.assistant}
-              className="flex border-b border-gold-500/15 shrink-0"
+        <div role="tablist" aria-label={name} className="flex shrink-0 gap-5 border-b border-n-200 px-4">
+          {tabs.map(({ id, label }) => (
+            <button
+              key={id}
+              role="tab"
+              type="button"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={cn(
+                '-mb-px h-10 border-b-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500',
+                tab === id
+                  ? 'border-gold-500 font-medium text-n-1000'
+                  : 'border-transparent text-n-700 hover:text-n-1000',
+              )}
             >
-              <button
-                role="tab"
-                type="button"
-                aria-selected={tab === 'chat'}
-                onClick={() => setTab('chat')}
-                className={cn(
-                  'flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs-mono font-medium',
-                  'transition-colors relative',
-                  tab === 'chat'
-                    ? 'text-n-900'
-                    : 'text-n-700 hover:text-n-1000',
-                )}
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                {labels.chatTab}
-                {tab === 'chat' && (
-                  <motion.span
-                    layoutId="chat-sidebar-tab-underline"
-                    className="absolute bottom-0 left-2 right-2 h-[2px] bg-gold-500 rounded-full"
-                    transition={prefersReduced ? { duration: 0 } : SPRING}
-                  />
-                )}
-              </button>
-              <button
-                role="tab"
-                type="button"
-                aria-selected={tab === 'history'}
-                onClick={() => setTab('history')}
-                className={cn(
-                  'flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs-mono font-medium',
-                  'transition-colors relative',
-                  tab === 'history'
-                    ? 'text-n-900'
-                    : 'text-n-700 hover:text-n-1000',
-                )}
-              >
-                <History className="w-3.5 h-3.5" />
-                {labels.historyTab}
-                {conversations.length > 0 && (
-                  <span className="text-2xs bg-gold-500/15 text-gold-700 px-1 rounded">
-                    {conversations.length}
-                  </span>
-                )}
-                {tab === 'history' && (
-                  <motion.span
-                    layoutId="chat-sidebar-tab-underline"
-                    className="absolute bottom-0 left-2 right-2 h-[2px] bg-gold-500 rounded-full"
-                    transition={prefersReduced ? { duration: 0 } : SPRING}
-                  />
-                )}
-              </button>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'history' ? (
+          <HistoryPanel
+            conversations={conversations}
+            activeId={conversationId}
+            onSelect={handleSelectConversation}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            language={language}
+          />
+        ) : (
+          <>
+            <div
+              ref={scrollRef}
+              data-lenis-prevent
+              className="styled-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions"
+            >
+              {messages.map((m) => (
+                <Message
+                  key={m.id}
+                  msg={m}
+                  language={language}
+                  streaming={m.id === streamingId || m.id === 'welcome'}
+                  currentPath={pathname ?? ''}
+                  onNavigate={(href) => router.push(href)}
+                />
+              ))}
+              {waiting && (
+                <Working className="py-4">
+                  {es ? 'Preparando la respuesta' : 'Preparing the answer'}
+                </Working>
+              )}
             </div>
 
-            {/* Body */}
-            {tab === 'history' ? (
-              <HistoryPanel
-                conversations={conversations}
-                activeId={conversationId}
-                onSelect={handleSelectConversation}
-                onNew={handleNewChat}
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                language={language}
-              />
-            ) : (
-              <>
-                {/* Actions strip */}
-                <div className="flex items-center justify-between px-3 py-1.5 border-b border-gold-500/10 shrink-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <button
-                      type="button"
-                      onClick={handleNewChat}
-                      className={cn(
-                        'flex items-center justify-center w-7 h-7 rounded shrink-0',
-                        'text-n-700 hover:text-n-1000 hover:bg-gold-500/6',
-                        'transition-colors',
-                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-                      )}
-                      aria-label={labels.new}
-                      title={labels.new}
-                    >
-                      <Plus className="w-3.5 h-3.5 text-gold-500" />
-                    </button>
-                    <Link
-                      href="/workspace/contabilidad"
-                      prefetch={false}
-                      className={cn(
-                        'flex items-center justify-center w-7 h-7 rounded shrink-0',
-                        'text-n-700 hover:text-n-1000 hover:bg-gold-500/6',
-                        'transition-colors',
-                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-                      )}
-                      aria-label={language === 'es' ? 'Contabilidad' : 'Accounting'}
-                      title={language === 'es' ? 'Contabilidad' : 'Accounting'}
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-gold-500" />
-                    </Link>
-                    <span
-                      className="shrink-0 text-[10px] font-mono text-n-700 px-2 py-0.5 rounded-full border border-gold-500/15 truncate"
-                      aria-label={`Contexto ${contextLabel}`}
-                      title={contextLabel}
-                    >
-                      {contextLabel}
-                    </span>
-                  </div>
-                  {messages.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={handleNewChat}
-                      className={cn(
-                        'flex items-center justify-center w-7 h-7 rounded shrink-0 ml-2',
-                        'text-n-700 hover:text-n-1000 hover:bg-gold-500/6',
-                        'transition-colors',
-                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-                      )}
-                      aria-label={labels.clear}
-                      title={labels.clear}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Messages */}
-                <div
-                  ref={scrollRef}
-                  data-lenis-prevent
-                  className="flex-1 min-h-0 overflow-y-auto styled-scrollbar"
-                  style={{ overscrollBehavior: 'contain' }}
-                  role="log"
-                  aria-live="polite"
-                  aria-relevant="additions"
-                >
-                  {messages.map((m) => (
-                    <MessageBubble
-                      key={m.id}
-                      msg={m}
-                      language={language}
-                      currentPath={pathname ?? ''}
-                      onNavigate={(href) => router.push(href)}
-                    />
-                  ))}
-                  <AnimatePresence>
-                    {isStreaming && streamingId && messages.find((m) => m.id === streamingId)?.content.length === 0 && (
-                      <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="flex flex-col gap-2"
-                      >
-                        <TypingDots language={language} />
-                        {/* Skeleton body hint while the SSE pipeline is still handshaking. */}
-                        <div className="mr-auto max-w-[80%] rounded-2xl rounded-tl-sm border border-gold-500/15 bg-n-50/60 px-3 py-2">
-                          <SkeletonText lines={2} size="sm" />
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {/* Composer */}
-                <form
-                  onSubmit={handleSubmit}
-                  className={cn(
-                    'p-3 border-t border-gold-500/15 shrink-0',
-                    'bg-n-0/50',
-                  )}
-                >
-                  <div
-                    className={cn(
-                      'flex items-end gap-1.5 rounded-lg p-1',
-                      'bg-n-50/90 border border-gold-500/20',
-                      'focus-within:border-gold-500/45 transition-colors',
-                    )}
-                  >
+            <div className="shrink-0 border-t border-n-200 p-3">
+              <Composer
+                textareaRef={textareaRef}
+                rows={2}
+                value={input}
+                onValueChange={setInput}
+                onKeyDown={handleKeyDown}
+                onSubmit={handleSubmit}
+                onStop={handleStop}
+                busy={isStreaming}
+                sendLabel={es ? 'Enviar' : 'Send'}
+                stopLabel={es ? 'Detener' : 'Stop'}
+                placeholder={placeholder}
+                aria-label={placeholder}
+                tools={
+                  <>
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -1154,72 +819,24 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
                       onChange={handleFileSelect}
                       className="hidden"
                     />
-                    <button
-                      type="button"
+                    <IconButton
+                      label={es ? 'Adjuntar archivo' : 'Attach file'}
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isUploading || isStreaming}
-                      className={cn(
-                        'p-1.5 rounded text-n-600 hover:text-gold-500 shrink-0',
-                        'hover:bg-gold-500/6 transition-colors',
-                        'disabled:opacity-40 disabled:cursor-not-allowed',
-                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
-                      )}
-                      aria-label={labels.attach}
-                      title={labels.attach}
                     >
-                      <Paperclip className="w-3.5 h-3.5" />
-                    </button>
-                    <textarea
-                      ref={textareaRef}
-                      rows={1}
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={handleKeyDown}
-                      placeholder={labels.placeholder}
-                      disabled={isStreaming}
-                      aria-label={labels.placeholder}
-                      className={cn(
-                        'flex-1 bg-transparent border-none focus:ring-0 outline-none',
-                        'text-xs text-n-900 placeholder:text-n-400',
-                        'resize-none py-2 px-1 max-h-[100px] min-h-[36px] leading-relaxed',
-                        'disabled:opacity-50',
-                      )}
-                    />
-                    {isStreaming ? (
-                      <button
-                        type="button"
-                        onClick={handleStop}
-                        className={cn(
-                          'p-1.5 rounded bg-gold-500 text-black shrink-0',
-                          'hover:bg-gold-600 transition-colors',
-                          'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
-                        )}
-                        aria-label={labels.stop}
-                        title={labels.stop}
-                      >
-                        <Square className="w-3.5 h-3.5 fill-current" />
-                      </button>
-                    ) : (
-                      <button
-                        type="submit"
-                        disabled={!input.trim()}
-                        className={cn(
-                          'p-1.5 rounded shrink-0 transition-colors',
-                          'bg-gold-500 text-black',
-                          'hover:bg-gold-600',
-                          'disabled:cursor-not-allowed disabled:bg-gold-500/20 disabled:text-n-700',
-                          'focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
-                        )}
-                        aria-label={labels.send}
-                        title={labels.send}
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                      </button>
+                      <PaperclipIcon size={18} />
+                    </IconButton>
+                    {isUploading && (
+                      <Working className="text-xs">
+                        {es ? 'Leyendo el archivo' : 'Reading the file'}
+                      </Working>
                     )}
-                  </div>
-                </form>
-              </>
-            )}
+                  </>
+                }
+              />
+            </div>
+          </>
+        )}
       </aside>
     </>
   );

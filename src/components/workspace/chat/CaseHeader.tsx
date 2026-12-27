@@ -1,51 +1,31 @@
-'use client';
+import { dict } from '@/lib/i18n/dictionaries';
 
-export function CaseHeader({
-  useCase,
-  caseId,
-}: {
-  useCase: string;
-  caseId: string;
-  language: 'es' | 'en';
-}) {
-  const labels: Record<string, string> = {
-    'general': 'Chat General',
-    'dian-defense': 'Defensa DIAN',
-    'tax-refund': 'Devoluciones',
-    'due-diligence': 'Due Diligence',
-    'financial-intelligence': 'Inteligencia Financiera',
-    'tax-planning': 'Planeación Tributaria',
-    'transfer-pricing': 'Precios de Transferencia',
-    'business-valuation': 'Valoración Empresarial',
-    'fiscal-audit-opinion': 'Dictamen Rev. Fiscal',
-    'tax-reconciliation': 'Conciliación Fiscal',
-    'feasibility-study': 'Estudio de Factibilidad',
-  };
-  const icons: Record<string, string> = {
-    'general': '💬',
-    'dian-defense': '⚖️',
-    'tax-refund': '🔄',
-    'due-diligence': '🔍',
-    'financial-intelligence': '📊',
-    'tax-planning': '🧮',
-    'transfer-pricing': '🌐',
-    'business-valuation': '💰',
-    'fiscal-audit-opinion': '📋',
-    'tax-reconciliation': '🔀',
-    'feasibility-study': '💡',
-  };
+type CaseLabels = (typeof dict)['es']['intake']['preview']['caseLabels'];
 
+const CASE_BY_USE_CASE: Record<string, keyof CaseLabels> = {
+  general: 'general_chat',
+  'dian-defense': 'dian_defense',
+  'tax-refund': 'tax_refund',
+  'due-diligence': 'due_diligence',
+  'financial-intelligence': 'financial_intel',
+  'tax-planning': 'tax_planning',
+  'transfer-pricing': 'transfer_pricing',
+  'business-valuation': 'business_valuation',
+  'fiscal-audit-opinion': 'fiscal_audit_opinion',
+  'tax-reconciliation': 'tax_reconciliation',
+  'feasibility-study': 'feasibility_study',
+};
+
+/** Nombre del caso, igual al de la pantalla «Caso nuevo». */
+export function caseName(useCase: string, language: 'es' | 'en'): string {
+  const key = CASE_BY_USE_CASE[useCase];
+  return key ? dict[language].intake.preview.caseLabels[key] : useCase;
+}
+
+export function CaseHeader({ useCase, language }: { useCase: string; language: 'es' | 'en' }) {
   return (
-    <div className="px-6 py-3 border-b border-n-200 bg-n-50/60 backdrop-blur-sm flex items-center gap-3 sticky top-0 z-10">
-      <span className="text-lg">{icons[useCase] ?? '📋'}</span>
-      <div className="flex-1 min-w-0">
-        <span className="text-sm font-semibold text-n-900">
-          {labels[useCase] ?? useCase}
-        </span>
-      </div>
-      <span className="text-xs-mono text-n-600 font-mono num">
-        TC-{caseId.slice(5, 13)}
-      </span>
-    </div>
+    <h1 className="font-heading leading-display text-3xl text-n-1000 md:text-4xl">
+      {caseName(useCase, language)}
+    </h1>
   );
 }

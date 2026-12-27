@@ -1,23 +1,23 @@
-/** Textos de las pantallas de error y de ruta inexistente del workspace. */
+/** Textos de las pantallas de error y de ruta inexistente. */
 export const STATUS_MESSAGES = {
   es: {
-    errorTitle: 'No pudimos mostrar esta sección',
+    errorTitle: 'No se pudo mostrar esta pantalla',
     errorBody:
-      'Ocurrió un error al cargarla. El resto del workspace sigue disponible y sus conversaciones guardadas no se modifican.',
-    retry: 'Reintentar',
-    home: 'Ir al inicio del workspace',
+      'Hubo un error al cargarla. Las demás pantallas siguen disponibles y sus conversaciones guardadas no cambiaron.',
+    retry: 'Volver a intentar',
+    home: 'Ir al inicio',
     reference: 'Referencia para soporte:',
     notFoundTitle: 'Esta página no existe',
-    notFoundBody: 'El enlace puede estar incompleto o la sección cambió de lugar.',
+    notFoundBody: 'El enlace puede estar incompleto o la pantalla cambió de lugar. Búsquela en el menú o vuelva al inicio.',
   },
   en: {
-    errorTitle: 'We could not display this section',
+    errorTitle: 'This screen could not be displayed',
     errorBody:
-      'It failed to load. The rest of the workspace is still available and your saved conversations are unchanged.',
+      'It failed to load. The other screens are still available and your saved conversations are unchanged.',
     retry: 'Try again',
-    home: 'Go to the workspace home',
+    home: 'Go to the home page',
     reference: 'Support reference:',
     notFoundTitle: 'This page does not exist',
-    notFoundBody: 'The link may be incomplete, or the section has moved.',
+    notFoundBody: 'The link may be incomplete, or the screen has moved. Look for it in the menu or go back home.',
   },
 } as const;

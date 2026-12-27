@@ -24,12 +24,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
-      url: `${SITE_URL}/dashboard`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
       url: `${SITE_URL}/privacidad`,
       lastModified: now,
       changeFrequency: 'monthly',
@@ -40,12 +34,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: now,
       changeFrequency: 'monthly',
       priority: 0.5,
-    },
-    {
-      url: `${SITE_URL}/workspace/settings`,
-      lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.3,
     },
   ];
 }

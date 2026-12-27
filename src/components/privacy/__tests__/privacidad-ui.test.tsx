@@ -12,12 +12,12 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/auth/client', () => ({ authClient: { signIn: {}, signUp: {} } }));
 vi.mock('@/context/LanguageContext', () => ({
-  useLanguage: () => ({ language: idioma.valor, setLanguage: () => {}, t: {} }),
+  useLanguage: () => ({ language: idioma.valor, setLanguage: () => {}, t: dict[idioma.valor] }),
 }));
 
 import LoginPage from '@/app/login/page';
-import { FAQ } from '@/components/sections/FAQ';
-import { Trust } from '@/components/sections/Trust';
+import Home from '@/app/page';
+import { dict } from '@/lib/i18n/dictionaries';
 import { leerResponsable, VARIABLES_RESPONSABLE } from '@/lib/privacy/responsable';
 import { PasoAutorizacion } from '../PasoAutorizacion';
 import { PoliticaPrivacidad } from '../PoliticaPrivacidad';
@@ -90,11 +90,18 @@ describe('página de la política', () => {
 });
 
 describe('afirmaciones públicas', () => {
-  it('no prometen cifrado extremo a extremo, exclusividad de fuentes ni cumplimiento no demostrado', () => {
-    const html = renderToStaticMarkup(<><FAQ /><Trust /></>);
-    expect(html).not.toMatch(/extremo a extremo/);
-    expect(html).not.toMatch(/exclusivamente a partir de fuentes oficiales/);
+  it.each(['es', 'en'] as const)('%s: la portada no promete lo que no se ha demostrado', (l) => {
+    idioma.valor = l;
+    const html = renderToStaticMarkup(<Home />);
+    expect(html).not.toMatch(/extremo a extremo|end-to-end/i);
+    expect(html).not.toMatch(/exclusivamente a partir de|exclusively from/i);
     expect(html).not.toMatch(/Cumplimos con la Ley 1581/);
     expect(html).toContain('href="/privacidad"');
+  });
+
+  it('la tabla de la portada se rotula como ejemplo ficticio y sus totales suman', () => {
+    const html = renderToStaticMarkup(<Home />);
+    expect(html).toContain('Ejemplo con datos ficticios');
+    for (const cifra of ['70.600.000', '40.700.000', '29.900.000', '7.700.000']) expect(html).toContain(cifra);
   });
 });

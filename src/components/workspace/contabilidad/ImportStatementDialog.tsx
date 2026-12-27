@@ -1,208 +1,108 @@
 'use client';
 
-// ---------------------------------------------------------------------------
-// ImportStatementDialog — modal de importación de extracto bancario (WS3).
-//
-// Acepta un CSV via drag-and-drop o selector de archivo.
-// POST → /api/accounting/banking/imports (JSON + base64)
-//
-// Estados: idle → loading → success | error
-// ---------------------------------------------------------------------------
+/**
+ * ImportStatementDialog — importa el extracto de una cuenta bancaria en CSV
+ * (`POST /api/accounting/banking/imports`, JSON con el archivo en base64).
+ * Se monta al abrirlo: cada apertura empieza limpia.
+ */
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import {
-  X,
-  FileText,
-  Upload,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  RefreshCw,
-} from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { useLanguage } from '@/context/LanguageContext';
 import { trapTabKey } from '@/hooks/useFocusTrap';
-import { cn } from '@/lib/utils';
 import type { BankAccountRow } from '@/lib/accounting/banking/types';
-
-// ---------------------------------------------------------------------------
-// Tipos
-// ---------------------------------------------------------------------------
-
-interface ImportResult {
-  transactionCount: number;
-  duplicatesSkipped: number;
-  filename: string;
-}
-
-type DialogState = 'idle' | 'loading' | 'success' | 'error';
+import { cn } from '@/lib/utils';
+import { Notice } from '../accounting/ui';
 
 interface Props {
   bankAccount: BankAccountRow;
-  open: boolean;
   onClose: () => void;
-  /** Llamado cuando la importación termina con éxito */
-  onImported: (result: ImportResult) => void;
+  /** Tras una importación correcta, al cerrar el diálogo. */
+  onImported: () => void;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+interface ImportResult {
+  /** `null` = el servidor no lo informó. */
+  imported: number | null;
+  duplicates: number | null;
+}
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      const dataUrl = reader.result as string;
-      // Quitar el prefijo "data:...;base64,"
-      const base64 = dataUrl.split(',')[1];
-      if (!base64) reject(new Error('No se pudo leer el archivo.'));
+      // Quitar el prefijo «data:…;base64,»
+      const base64 = (reader.result as string).split(',')[1];
+      if (!base64) reject(new Error('empty_file'));
       else resolve(base64);
     };
-    reader.onerror = () => reject(new Error('Error al leer el archivo.'));
+    reader.onerror = () => reject(new Error('read_failed'));
     reader.readAsDataURL(file);
   });
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
-export function ImportStatementDialog({
-  bankAccount,
-  open,
-  onClose,
-  onImported,
-}: Props) {
+export function ImportStatementDialog({ bankAccount, onClose, onImported }: Props) {
+  const { t, language } = useLanguage();
+  const es = language === 'es';
   const [file, setFile] = useState<File | null>(null);
-  const [state, setState] = useState<DialogState>('idle');
+  const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
-  function handleRetry() {
-    setState('idle');
-    setErrorMsg(null);
-    setResult(null);
-    setFile(null);
-  }
-
-  // Abrir/cerrar el <dialog> nativo en sync con la prop `open`
   useEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
-    if (open) {
-      if (!el.open) el.showModal();
-    } else if (el.open) {
-      el.close();
+    if (!el.open) el.showModal();
+    return () => el.close();
+  }, []);
+
+  // Tras importar, cualquier forma de cerrar refresca la tabla.
+  const close = result ? onImported : onClose;
+
+  function pickFile(incoming: File | null) {
+    if (!incoming) return;
+    if (!incoming.name.toLowerCase().endsWith('.csv')) {
+      setError(
+        es
+          ? 'El extracto debe ser un archivo CSV. Descárguelo del banco en ese formato.'
+          : 'The statement must be a CSV file. Download it from the bank in that format.',
+      );
+      return;
     }
-  }, [open]);
-
-  // Al cerrar se descarta el archivo y el resultado, para que la próxima
-  // apertura empiece limpia.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (!open) handleRetry();
-  }
-
-  // Cierre con Escape nativo — sincronizar estado
-  useEffect(() => {
-    const el = dialogRef.current;
-    if (!el) return;
-    const handleCancel = (e: Event) => {
-      e.preventDefault();
-      onClose();
-    };
-    el.addEventListener('cancel', handleCancel);
-    return () => el.removeEventListener('cancel', handleCancel);
-  }, [onClose]);
-
-  const handleFileChange = useCallback(
-    (incoming: File | null) => {
-      if (!incoming) return;
-      if (!incoming.name.toLowerCase().endsWith('.csv')) {
-        setErrorMsg('Solo se aceptan archivos CSV.');
-        return;
-      }
-      setErrorMsg(null);
-      setFile(incoming);
-      setState('idle');
-      setResult(null);
-    },
-    [],
-  );
-
-  // Drag-and-drop handlers
-  function handleDragOver(e: React.DragEvent) {
-    e.preventDefault();
-    setDragging(true);
-  }
-  function handleDragLeave() {
-    setDragging(false);
-  }
-  function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setDragging(false);
-    const dropped = e.dataTransfer.files[0] ?? null;
-    handleFileChange(dropped);
+    setError(null);
+    setFile(incoming);
   }
 
   async function handleSubmit() {
     if (!file) return;
-    setState('loading');
-    setErrorMsg(null);
+    setLoading(true);
+    setError(null);
     try {
       const contentBase64 = await readFileAsBase64(file);
       const res = await fetch('/api/accounting/banking/imports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          bankAccountId: bankAccount.id,
-          filename: file.name,
-          contentBase64,
-        }),
+        body: JSON.stringify({ bankAccountId: bankAccount.id, filename: file.name, contentBase64 }),
       });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as {
-          message?: string;
-          error?: string;
-        };
-        throw new Error(
-          body.message ?? body.error ?? `Error ${res.status} al importar.`,
-        );
-      }
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         transactionCount?: number;
         duplicatesSkipped?: number;
-        filename?: string;
+        message?: string;
+        error?: string;
       };
-      const importResult: ImportResult = {
-        transactionCount: data.transactionCount ?? 0,
-        duplicatesSkipped: data.duplicatesSkipped ?? 0,
-        filename: data.filename ?? file.name,
-      };
-      setResult(importResult);
-      setState('success');
+      if (!res.ok) throw new Error(data.message ?? data.error ?? `Error ${res.status}`);
+      setResult({ imported: data.transactionCount ?? null, duplicates: data.duplicatesSkipped ?? null });
     } catch (err) {
-      setErrorMsg((err as Error).message ?? 'Error desconocido al importar.');
-      setState('error');
+      const reason = err instanceof Error ? err.message : '';
+      setError(es ? `No se importó el extracto. ${reason}` : `The statement was not imported. ${reason}`);
+    } finally {
+      setLoading(false);
     }
   }
-
-  function handleSuccessClose() {
-    if (result) onImported(result);
-    else onClose();
-  }
-
-  // ── Render ───────────────────────────────────────────────────────────────
 
   return (
     <dialog
@@ -212,219 +112,86 @@ export function ImportStatementDialog({
       onKeyDown={(e) => {
         if (e.key === 'Tab') trapTabKey(e, e.currentTarget);
       }}
-      className={cn(
-        'fixed inset-0 m-auto w-full max-w-md rounded-xl',
-        'border border-n-300 bg-n-0 p-0 shadow-2xl',
-        'backdrop:bg-black/70 backdrop:backdrop-blur-sm',
-        'open:flex open:flex-col',
-      )}
-      style={{ maxHeight: '90vh' }}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!loading) close();
+      }}
+      className="fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg rounded-md border border-n-400 bg-n-0 p-0 text-n-1000 shadow-e3 backdrop:bg-black/60"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-n-200 px-6 py-4 shrink-0">
-        <div>
-          <p className="text-xs font-mono text-n-700">
-            Conciliación bancaria
-          </p>
-          <h2 id={titleId} className="mt-0.5 text-base font-semibold text-n-1000">
-            Importar extracto bancario
-          </h2>
-        </div>
-        <button
-          onClick={onClose}
-          className="rounded-lg p-1.5 text-n-700 hover:bg-n-100 hover:text-n-1000 transition"
-          aria-label="Cerrar"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Cuenta destino */}
-      <div className="border-b border-n-200 bg-n-50 px-6 py-3 shrink-0">
-        <p className="text-xs text-n-700">
-          Cuenta:{' '}
-          <span className="text-n-800 font-medium">{bankAccount.bankName}</span>
-          {' · '}
-          <span className="font-mono text-n-700">{bankAccount.accountNumber}</span>
+      <div className="px-6 pt-5">
+        <h2 id={titleId} className="font-heading text-xl text-n-1000">
+          {es ? 'Importar extracto' : 'Import statement'}
+        </h2>
+        <p className="mt-1 text-sm text-n-700">
+          {bankAccount.bankName}, {es ? 'cuenta' : 'account'} {bankAccount.accountNumber}
         </p>
       </div>
 
-      {/* Body */}
-      <div className="flex-1 overflow-y-auto px-6 py-5">
-        {/* ── Estado: idle / error (sin archivo previo) ── */}
-        {(state === 'idle' || state === 'error') && (
+      <div className="px-6 py-5 text-sm">
+        {result ? (
+          <p role="status" className="leading-body">
+            {result.imported === null
+              ? es ? 'Extracto importado.' : 'Statement imported.'
+              : es
+                ? `Se importaron ${result.imported} movimientos.`
+                : `${result.imported} movements imported.`}
+            {result.duplicates !== null && result.duplicates > 0 &&
+              (es
+                ? ` Se omitieron ${result.duplicates} que ya estaban.`
+                : ` ${result.duplicates} already present were skipped.`)}
+          </p>
+        ) : (
           <>
-            {/* Drop zone */}
-            <button
-              type="button"
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                pickFile(e.dataTransfer.files[0] ?? null);
+              }}
               className={cn(
-                'block w-full cursor-pointer rounded-xl border-2 border-dashed px-6 py-10 text-center transition select-none',
-                dragging
-                  ? 'border-gold-500/60 bg-gold-500/5'
-                  : 'border-n-300 hover:border-n-400 hover:bg-n-100',
+                'flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md border border-dashed px-4 py-5',
+                dragging ? 'border-gold-500 bg-selected' : 'border-n-400',
               )}
             >
-              <Upload
-                className={cn(
-                  'mx-auto h-8 w-8 mb-3',
-                  dragging ? 'text-gold-700' : 'text-n-600',
-                )}
-                aria-hidden="true"
+              <Button variant="secondary" disabled={loading} onClick={() => fileInputRef.current?.click()}>
+                {file ? (es ? 'Cambiar archivo' : 'Change file') : es ? 'Elegir archivo' : 'Choose file'}
+              </Button>
+              <p className={cn('min-w-0 break-words', file ? 'text-n-1000' : 'text-n-700')}>
+                {file ? file.name : es ? 'CSV, o arrástrelo hasta aquí' : 'CSV, or drag it here'}
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv"
+                aria-label={es ? 'Extracto bancario en CSV' : 'Bank statement as CSV'}
+                className="hidden"
+                onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
-              <span className="block text-sm text-n-700">
-                Arrastra el CSV aquí o{' '}
-                <span className="text-gold-700 underline underline-offset-2">
-                  selecciona un archivo
-                </span>
-              </span>
-              <span className="mt-1 block text-xs text-n-600">Solo archivos .csv</span>
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".csv"
-              aria-label="Extracto bancario en CSV"
-              className="hidden"
-              onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
-            />
-
-            {/* Archivo seleccionado */}
-            {file && state === 'idle' && (
-              <div className="mt-4 flex items-center gap-3 rounded-lg border border-n-300 bg-n-50 px-4 py-3">
-                <FileText className="h-5 w-5 text-gold-700 shrink-0" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-n-1000 truncate">{file.name}</p>
-                  <p className="text-xs text-n-700">{formatBytes(file.size)}</p>
-                </div>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setFile(null);
-                  }}
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-n-600 hover:text-n-1000 transition"
-                  aria-label="Quitar archivo"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-
-            {/* Error message */}
-            {errorMsg && (
-              <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs text-danger">
-                <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                <span>{errorMsg}</span>
+            </div>
+            {error && (
+              <div className="mt-4">
+                <Notice alert>{error}</Notice>
               </div>
             )}
           </>
-        )}
-
-        {/* ── Estado: loading ── */}
-        {state === 'loading' && (
-          <div role="status" className="flex flex-col items-center justify-center py-12 gap-4">
-            <Loader2 className="h-8 w-8 animate-spin text-gold-700" aria-hidden="true" />
-            <p className="text-sm text-n-700">
-              Importando extracto, por favor espera…
-            </p>
-            {file && (
-              <p className="text-xs text-n-600 font-mono">{file.name}</p>
-            )}
-          </div>
-        )}
-
-        {/* ── Estado: success ── */}
-        {state === 'success' && result && (
-          <div role="status" className="flex flex-col items-center text-center py-8 gap-4">
-            <CheckCircle2 className="h-10 w-10 text-success" aria-hidden="true" />
-            <div>
-              <p className="text-base font-semibold text-n-1000">
-                Extracto importado exitosamente
-              </p>
-              <p className="mt-1 text-sm text-n-700">
-                <span className="font-medium text-n-1000">{result.transactionCount}</span>{' '}
-                transacciones importadas
-                {result.duplicatesSkipped > 0 && (
-                  <>
-                    ,{' '}
-                    <span className="font-medium text-n-700">
-                      {result.duplicatesSkipped}
-                    </span>{' '}
-                    duplicadas omitidas
-                  </>
-                )}
-                .
-              </p>
-              <p className="mt-2 text-xs text-n-600 font-mono">{result.filename}</p>
-            </div>
-          </div>
         )}
       </div>
 
-      {/* Footer acciones */}
-      <div className="border-t border-n-200 px-6 py-4 flex justify-end gap-3 shrink-0">
-        {state === 'idle' && (
+      <div className="flex justify-end gap-2 border-t border-n-200 px-6 py-4">
+        {result ? (
+          <Button onClick={close}>{es ? 'Ver la conciliación' : 'See the reconciliation'}</Button>
+        ) : (
           <>
-            <button
-              onClick={onClose}
-              className="rounded-lg border border-n-300 px-4 py-2 text-sm text-n-700 hover:bg-n-100 transition"
-            >
-              Cancelar
-            </button>
-            <button
-              onClick={() => void handleSubmit()}
-              disabled={!file}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition',
-                'bg-gold-500 text-black hover:bg-gold-600',
-                'disabled:opacity-40 disabled:cursor-not-allowed',
-              )}
-            >
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              Subir e importar
-            </button>
+            <Button variant="secondary" onClick={onClose} disabled={loading}>{t.accounting.cancel}</Button>
+            <Button onClick={() => void handleSubmit()} loading={loading} disabled={!file}>
+              {es ? 'Importar extracto' : 'Import statement'}
+            </Button>
           </>
-        )}
-
-        {state === 'error' && (
-          <>
-            <button
-              onClick={onClose}
-              className="rounded-lg border border-n-300 px-4 py-2 text-sm text-n-700 hover:bg-n-100 transition"
-            >
-              Cancelar
-            </button>
-            <button
-              onClick={handleRetry}
-              className="inline-flex items-center gap-2 rounded-lg bg-n-100 px-4 py-2 text-sm font-medium text-n-1000 hover:bg-n-200 transition"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Reintentar
-            </button>
-          </>
-        )}
-
-        {state === 'success' && (
-          <button
-            onClick={handleSuccessClose}
-            className="inline-flex items-center gap-2 rounded-lg bg-gold-500 px-4 py-2 text-sm font-medium text-black hover:bg-gold-600 transition"
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            Cerrar y reconciliar
-          </button>
-        )}
-
-        {state === 'loading' && (
-          <button
-            disabled
-            className="inline-flex items-center gap-2 rounded-lg bg-n-200 px-4 py-2 text-sm font-medium text-n-700 cursor-not-allowed"
-          >
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Importando…
-          </button>
         )}
       </div>
     </dialog>

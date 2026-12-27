@@ -1,8 +1,6 @@
 // Textos de la página pública /verificar (es/en).
 
 const es = {
-  brand: '1+1',
-  languageLabel: 'Idioma',
   title: 'Verificar un informe',
   intro:
     'Compruebe si el PDF o el Excel que recibió es idéntico al que emitió la plataforma, o si un código corresponde a una versión firmada. No necesita una cuenta.',
@@ -89,8 +87,6 @@ const es = {
 };
 
 const en: typeof es = {
-  brand: '1+1',
-  languageLabel: 'Language',
   title: 'Verify a report',
   intro:
     'Check whether the PDF or Excel file you received is identical to the one the platform issued, or whether a code corresponds to a signed version. No account needed.',

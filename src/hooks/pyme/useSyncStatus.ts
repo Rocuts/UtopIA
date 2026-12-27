@@ -1,75 +1,89 @@
 'use client';
 
 /**
- * useSyncStatus — estado de conexión + cola offline de Contabilidad Pyme.
+ * useSyncStatus — conexión y cola de anotaciones sin enviar de «Mi negocio».
  *
- * Devuelve:
- *  - isOnline: bool (navigator.onLine actualizado en tiempo real)
- *  - pending: número de entradas pendientes de sync
- *  - syncing: bool durante la sincronización activa
- *  - sync(): dispara sync manual
- *  - label: string listo para mostrar al usuario
+ * Envía lo pendiente al montar con conexión, al recuperarla y cada 5 minutos
+ * mientras quede algo. `readable` distingue «no hay nada» de «no se pudo leer».
  */
 
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { countPending } from '@/lib/pyme/localDB';
-import { syncPendingEntries } from '@/lib/pyme/syncService';
+import { getUnsentEntries, onQueueChange, type OfflineEntry } from '@/lib/pyme/localDB';
+import { retryRejected, syncPendingEntries } from '@/lib/pyme/syncService';
 
-export function useSyncStatus() {
+const RETRY_MS = 5 * 60 * 1000;
+
+export interface SyncStatus {
+  isOnline: boolean;
+  /** `null` hasta la primera lectura; `false` si el equipo no dejó leer la cola. */
+  readable: boolean | null;
+  /** Anotaciones que se enviarán solas. */
+  pending: number;
+  /** Anotaciones que el servidor no aceptó. */
+  rejected: OfflineEntry[];
+  syncing: boolean;
+  /** Reintenta también lo rechazado. */
+  retry: () => Promise<void>;
+}
+
+const NO_ENTRIES: OfflineEntry[] = [];
+
+export function useSyncStatus(): SyncStatus {
   const isOnline = useOnlineStatus();
-  const [pending, setPending] = useState(0);
+  const [queue, setQueue] = useState<OfflineEntry[]>(NO_ENTRIES);
+  const [readable, setReadable] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
 
-  const refreshPending = useCallback(
+  const refresh = useCallback(
     () =>
-      countPending().then(setPending, () => {
-        /* idb not available (SSR) */
-      }),
+      getUnsentEntries().then(
+        (entries) => {
+          setQueue(entries);
+          setReadable(true);
+        },
+        () => setReadable(false),
+      ),
     [],
   );
 
-  const sync = useCallback(async () => {
-    if (!navigator.onLine || syncing) return;
-    setSyncing(true);
-    try {
-      await syncPendingEntries();
-      await refreshPending();
-    } finally {
-      setSyncing(false);
-    }
-  }, [syncing, refreshPending]);
+  const run = useCallback(
+    async (send: () => Promise<unknown>) => {
+      setSyncing(true);
+      try {
+        await send();
+      } catch {
+        // `refresh` deja a la vista lo que siga sin enviar.
+      } finally {
+        await refresh();
+        setSyncing(false);
+      }
+    },
+    [refresh],
+  );
 
   useEffect(() => {
-    void refreshPending();
-  }, [refreshPending]);
+    void refresh();
+    return onQueueChange(() => void refresh());
+  }, [refresh]);
 
-  // Al recuperar la señal, sincroniza. Lee siempre el `sync` vigente: antes se
-  // capturaba el del primer render y, si la página abría sin señal, la
-  // reconexión nunca disparaba el envío.
-  const onReconnect = useEffectEvent(() => {
-    void sync();
-  });
+  const rejected = queue.filter((e) => e.rejected);
+  const pending = queue.length - rejected.length;
+  const hasPending = pending > 0;
+
+  // Corre al montar, al volver la señal y cuando entra algo nuevo a la cola.
   useEffect(() => {
-    const handler = () => onReconnect();
-    window.addEventListener('online', handler);
-    return () => window.removeEventListener('online', handler);
-  }, []);
+    if (!isOnline || !hasPending) return;
+    const send = () => void run(syncPendingEntries);
+    const first = setTimeout(send, 0);
+    const again = setInterval(send, RETRY_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(again);
+    };
+  }, [isOnline, hasPending, run]);
 
-  // Auto-sync every 5 min when online + items pending
-  useEffect(() => {
-    if (!isOnline || pending === 0) return;
-    const t = setInterval(() => { void sync(); }, 5 * 60 * 1000);
-    return () => clearInterval(t);
-  }, [isOnline, pending, sync]);
+  const retry = useCallback(() => run(retryRejected), [run]);
 
-  const label = (): string => {
-    if (syncing) return 'Sincronizando…';
-    if (!isOnline && pending > 0) return `Sin señal — ${pending} guardados`;
-    if (!isOnline) return 'Sin señal';
-    if (pending > 0) return `Sincronizando ${pending}…`;
-    return 'Sincronizado';
-  };
-
-  return { isOnline, pending, syncing, sync, label };
+  return { isOnline, readable, pending, rejected, syncing, retry };
 }

@@ -67,7 +67,7 @@ describe('collectMissingRequired', () => {
       { ...empresaCompleta, company: { ...empresaCompleta.company, name: '  ', nit: '' } },
       '',
     );
-    expect(missing).toEqual(['Razón Social', 'NIT', RAW_DATA_LABEL]);
+    expect(missing).toEqual(['Razón social', 'NIT', RAW_DATA_LABEL]);
   });
 
   it('no bloquea cuando el balance llegó por OCR', () => {

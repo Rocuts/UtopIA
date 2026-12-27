@@ -3,9 +3,8 @@
  * Periodo — selector del mes que se liquida y aviso de los cambios que vienen.
  * Las cifras de cada pantalla salen del periodo elegido, nunca de un año fijo.
  */
-import React from 'react';
-import { PYME, RADIUS, rgba } from '../design/tokens';
-import { Alert, FieldLabel, monoFont } from '../design/primitives';
+import { Aviso, CAMPO } from '@/components/workspace/pyme/ui';
+import { Campo } from '../design/primitives';
 import { aniosTabulados } from '@/lib/normativa/parametros-anuales';
 import { cambiosLaboralesProximos, fechaISO } from '@/lib/payroll/normativa-laboral';
 
@@ -32,23 +31,10 @@ function periodoConNorma(fecha: string): boolean {
   return aniosTabulados('SMMLV').includes(Number(fecha.slice(0, 4)));
 }
 
-const campo: React.CSSProperties = {
-  ...monoFont,
-  width: '100%',
-  boxSizing: 'border-box',
-  background: PYME.card,
-  border: `1.5px solid ${rgba(PYME.greenDark, 0.15)}`,
-  borderRadius: RADIUS.md,
-  color: PYME.navy,
-  fontSize: 14,
-  fontWeight: 600,
-  padding: '0.6rem 10px',
-};
-
 export function SelectorPeriodo({
   fecha,
   onChange,
-  label = '¿De qué mes?',
+  label = 'Mes',
 }: {
   fecha: string;
   /** Recibe el último día del mes elegido: la franja vigente al cierre. */
@@ -57,24 +43,25 @@ export function SelectorPeriodo({
 }) {
   const anios = aniosTabulados('SMMLV');
   return (
-    <div>
-      <FieldLabel>{label}</FieldLabel>
-      <input
-        type="month"
-        aria-label={label}
-        value={fecha.slice(0, 7)}
-        min={`${anios[0]}-01`}
-        max={`${anios[anios.length - 1]}-12`}
-        onChange={(e) => {
-          const mes = e.target.value;
-          if (!/^\d{4}-\d{2}$/.test(mes) || !periodoConNorma(mes)) return;
-          const [y, m] = mes.split('-').map(Number);
-          const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
-          onChange(`${mes}-${ultimo}`);
-        }}
-        style={campo}
-      />
-    </div>
+    <Campo rotulo={label}>
+      {(id) => (
+        <input
+          id={id}
+          type="month"
+          value={fecha.slice(0, 7)}
+          min={`${anios[0]}-01`}
+          max={`${anios[anios.length - 1]}-12`}
+          onChange={(e) => {
+            const mes = e.target.value;
+            if (!/^\d{4}-\d{2}$/.test(mes) || !periodoConNorma(mes)) return;
+            const [y, m] = mes.split('-').map(Number);
+            const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+            onChange(`${mes}-${ultimo}`);
+          }}
+          className={CAMPO}
+        />
+      )}
+    </Campo>
   );
 }
 
@@ -90,19 +77,20 @@ export function CampoFecha({
   max?: string;
 }) {
   return (
-    <div>
-      <FieldLabel>{label}</FieldLabel>
-      <input
-        type="date"
-        aria-label={label}
-        value={fecha}
-        max={max}
-        onChange={(e) => {
-          if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) onChange(e.target.value);
-        }}
-        style={campo}
-      />
-    </div>
+    <Campo rotulo={label}>
+      {(id) => (
+        <input
+          id={id}
+          type="date"
+          value={fecha}
+          max={max}
+          onChange={(e) => {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) onChange(e.target.value);
+          }}
+          className={CAMPO}
+        />
+      )}
+    </Campo>
   );
 }
 
@@ -111,16 +99,16 @@ export function CambiosProximos({ fecha }: { fecha: string }) {
   const cambios = cambiosLaboralesProximos(fecha);
   if (cambios.length === 0) return null;
   return (
-    <Alert variant="amber" icon="📌" title="Cambios que vienen">
-      {cambios.map((c) => (
-        <span key={c.desde} style={{ display: 'block', marginTop: 4 }}>
-          <strong>
-            {Number(c.desde.slice(8))} de {nombrePeriodo(c.desde)}:
-          </strong>{' '}
-          {c.es}
-        </span>
-      ))}
-    </Alert>
+    <Aviso>
+      <p className="font-semibold">Cambios que vienen</p>
+      <ul className="mt-1 space-y-1">
+        {cambios.map((c) => (
+          <li key={c.desde}>
+            Desde el {Number(c.desde.slice(8))} de {nombrePeriodo(c.desde)}: {c.es}
+          </li>
+        ))}
+      </ul>
+    </Aviso>
   );
 }
 
@@ -128,12 +116,13 @@ export function CambiosProximos({ fecha }: { fecha: string }) {
 export function NotasCalculo({ notas }: { notas: string[] }) {
   if (notas.length === 0) return null;
   return (
-    <Alert variant="amber" icon="⚠️" title="Tenga en cuenta">
-      {notas.map((n) => (
-        <span key={n} style={{ display: 'block', marginTop: 4 }}>
-          {n}
-        </span>
-      ))}
-    </Alert>
+    <Aviso>
+      <p className="font-semibold">Tenga en cuenta</p>
+      <ul className="mt-1 list-disc space-y-1 pl-5">
+        {notas.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+    </Aviso>
   );
 }

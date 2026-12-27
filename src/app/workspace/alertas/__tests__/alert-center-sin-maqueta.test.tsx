@@ -18,14 +18,15 @@ vi.mock('@/context/LanguageContext', async () => {
 });
 
 import AlertasPage from '../page';
-import { AlertCenterView, type AlertCenterItem } from '../AlertCenterView';
+import { AlertCenterView } from '../AlertCenterView';
+import { sortAlerts, toAlerts, type AlertItem } from '@/components/notifications/alerts';
 
 const text = (html: string) =>
   html.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ');
 
 const CIFRAS_MAQUETA = [/1\.240M/, /28,4\s?%/, /4\.300/, /NIT dígito 7/, /detectados por la IA/i, /28 a 24 meses/];
 
-const ALERTA: AlertCenterItem = {
+const ALERTA: AlertItem = {
   id: 'a-1',
   pillar: 'escudo',
   severity: 'informativo',
@@ -37,16 +38,22 @@ const ALERTA: AlertCenterItem = {
 
 describe('/workspace/alertas — sin alertas de maqueta', () => {
   it('el código de la página no contiene las cifras literales de la maqueta', () => {
-    const src = readFileSync(join(__dirname, '..', 'page.tsx'), 'utf-8');
+    const src = [
+      join(__dirname, '..', 'page.tsx'),
+      join(process.cwd(), 'src/components/notifications/alerts.ts'),
+      join(process.cwd(), 'src/components/notifications/useAlerts.ts'),
+    ]
+      .map((file) => readFileSync(file, 'utf-8'))
+      .join('\n');
     for (const re of CIFRAS_MAQUETA) expect(src).not.toMatch(re);
-    expect(src).toContain('/api/sentinel/alerts');
+    expect(src).toContain("fetch('/api/sentinel/alerts?status=pending,snoozed,escalated'");
   });
 
   it('render inicial (cargando): ninguna alerta fija ni cifra de maqueta; suscripciones rotuladas en preparación', () => {
     state.lang = 'es';
     const html = text(renderToStaticMarkup(<AlertasPage />));
     for (const re of CIFRAS_MAQUETA) expect(html).not.toMatch(re);
-    expect(html).toContain('Centro de Alertas');
+    expect(html).toContain('Alertas');
     expect(html).toContain('Módulo en preparación');
     expect(html).not.toMatch(/Renta Grandes Contribuyentes|Saldo a favor IVA sin radicar/);
   });
@@ -84,8 +91,35 @@ describe('/workspace/alertas — sin alertas de maqueta', () => {
     const html = text(
       renderToStaticMarkup(<AlertCenterView status="ready" alerts={[]} filter="todas" onFilter={() => {}} />),
     );
-    expect(html).toContain('Alert Center');
+    expect(html).toContain('Alerts');
     expect(html).toContain('No active alerts');
     state.lang = 'es';
+  });
+
+  it('ordena por gravedad y, dentro de ella, de la más reciente a la más antigua', () => {
+    const a = (id: string, severity: AlertItem['severity'], createdAt: string) => ({ ...ALERTA, id, severity, createdAt });
+    const ids = sortAlerts([
+      a('info', 'informativo', '2026-12-31T00:00:00Z'),
+      a('critica-vieja', 'critico', '2026-01-01T00:00:00Z'),
+      a('advertencia', 'advertencia', '2026-12-30T00:00:00Z'),
+      a('critica-nueva', 'critico', '2026-06-01T00:00:00Z'),
+    ]).map((x) => x.id);
+    expect(ids).toEqual(['critica-nueva', 'critica-vieja', 'advertencia', 'info']);
+  });
+
+  it('descarta filas incompletas y sólo enlaza a rutas internas', () => {
+    expect(toAlerts({ alerts: [{ id: 'x' }, ALERTA] }).map((x) => x.id)).toEqual(['a-1']);
+    const render = (href: string) =>
+      renderToStaticMarkup(
+        <AlertCenterView
+          status="ready"
+          alerts={[{ ...ALERTA, accionRecomendada: { label: 'Revisar', href } }]}
+          filter="todas"
+          onFilter={() => {}}
+        />,
+      );
+    expect(render('/workspace/escudo')).toContain('href="/workspace/escudo"');
+    expect(render('https://ejemplo.test')).not.toContain('Revisar');
+    expect(render('//ejemplo.test')).not.toContain('Revisar');
   });
 });

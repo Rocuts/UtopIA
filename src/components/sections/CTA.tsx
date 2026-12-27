@@ -1,44 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ENLACE_PRIMARIO, ENLACE_SECUNDARIO } from '@/components/privacy/estilos';
+import { useLanguage } from '@/context/LanguageContext';
 
 export function CTA() {
+  const { cta, hero } = useLanguage().t;
   return (
-    <section
-      className="border-t border-n-200 text-center"
-      style={{ padding: '84px clamp(22px, 5vw, 56px)' }}
-    >
-      <div className="max-w-[48rem] mx-auto">
-        <h2
-          className="font-serif-elite font-medium text-n-1000 mx-auto"
-          style={{
-            fontSize: 'clamp(2.2rem, 4.6vw, 3.6rem)',
-            letterSpacing: '-0.02em',
-            lineHeight: 1.05,
-            maxWidth: '18ch',
-          }}
-        >
-          La claridad financiera empieza con una conversación.
-        </h2>
-        <p className="text-n-600 mt-4 mb-8 mx-auto" style={{ fontSize: '1.0625rem', maxWidth: '50ch' }}>
-          Acceda al workspace y deje que la inteligencia financiera trabaje por usted.
-        </p>
-        <div className="flex gap-3.5 justify-center flex-wrap">
-          <Link href="/workspace">
-            <button className="inline-flex items-center gap-2 h-12 px-7 rounded-lg text-[0.9375rem] font-semibold bg-gold-500 hover:bg-gold-600 text-n-0 border border-black/10 transition-all duration-200 hover:-translate-y-px hover:shadow-[0_0_22px_rgb(184_147_74_/_0.18)] active:scale-[0.98]">
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              Acceder al workspace
-            </button>
-          </Link>
-          <Link href="/login">
-            <button
-              className="inline-flex items-center h-12 px-7 rounded-lg text-[0.9375rem] font-medium bg-transparent text-gold-500 border transition-all duration-200 hover:text-gold-600 hover:bg-gold-500/10 hover:-translate-y-px active:scale-[0.98]"
-              style={{ borderColor: 'rgb(212 184 118 / .4)' }}
-            >
-              Crear cuenta
-            </button>
-          </Link>
+    <section className="mx-auto max-w-[1240px] px-5 pb-24 md:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 border-t border-n-900 pt-8">
+        <div>
+          <h2 className="font-heading text-3xl leading-tight text-n-1000">{cta.title}</h2>
+          <p className="mt-2 text-lg leading-normal text-n-700">{cta.desc}</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/workspace/intake" className={ENLACE_PRIMARIO}>{hero.upload}</Link>
+          <Link href="/login?mode=signup" className={ENLACE_SECUNDARIO}>{cta.signUp}</Link>
         </div>
       </div>
     </section>

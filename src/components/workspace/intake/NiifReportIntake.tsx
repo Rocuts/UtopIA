@@ -1,21 +1,8 @@
 'use client';
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import {
-  Building2,
-  Info,
-  FileSpreadsheet,
-  CheckCircle,
-  AlertTriangle,
-  Settings2,
-  Upload,
-  Sparkles,
-  SkipForward,
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
-import { StepWizard, FileUploadZone } from '@/design-system';
-import type { WizardStep } from '@/design-system';
+import { StepWizard, type WizardStep } from '@/design-system/components/StepWizard';
 import type {
   NiifReportIntake as NiifReportIntakeType,
   CompanyMetadata,
@@ -41,73 +28,51 @@ import {
 import { RegimenTributarioSelector } from './RegimenTributarioSelector';
 import { UnitConfirmationPanel } from './UnitConfirmationPanel';
 import { MaturityOverridesEditor } from './MaturityOverridesEditor';
+import {
+  ChoiceList,
+  FIELD,
+  FoundNote,
+  Hint,
+  IntakeUploadStep,
+  LABEL,
+  Options,
+  SourceNote,
+  StepHeading,
+  TEXTAREA,
+} from './pieces';
 import type { UnidadMonetaria, Vencimiento } from '@/lib/upload/ingest-directives';
 
-// ─── Constants ───────────────────────────────────────────────────────────────
+/** 'otro' es la única forma societaria cuyo nombre se traduce. */
+const ENTITY_VALUES: Array<CompanyMetadata['entityType']> = ['SAS', 'SA', 'LTDA', 'SCS', 'otro'];
 
-const ENTITY_TYPES: Array<{ value: CompanyMetadata['entityType']; label: string }> = [
-  { value: 'SAS', label: 'SAS' },
-  { value: 'SA', label: 'SA' },
-  { value: 'LTDA', label: 'LTDA' },
-  { value: 'SCS', label: 'SCS' },
-  { value: 'otro', label: 'Otro' },
+/** Se guarda el valor en español; el segundo texto es sólo para la interfaz en inglés. */
+const SECTORS: ReadonlyArray<readonly [value: string, en: string]> = [
+  ['Comercio', 'Retail and wholesale'],
+  ['Servicios', 'Services'],
+  ['Manufactura', 'Manufacturing'],
+  ['Tecnología', 'Technology'],
+  ['Construcción', 'Construction'],
+  ['Salud', 'Health care'],
+  ['Educación', 'Education'],
+  ['Agropecuario', 'Agriculture'],
+  ['Transporte', 'Transport'],
+  ['Financiero', 'Financial'],
+  ['Minero-energético', 'Mining and energy'],
+  ['Inmobiliario', 'Real estate'],
+  ['Otro', 'Other'],
 ];
 
-const SECTORS = [
-  'Comercio',
-  'Servicios',
-  'Manufactura',
-  'Tecnología',
-  'Construcción',
-  'Salud',
-  'Educación',
-  'Agropecuario',
-  'Transporte',
-  'Financiero',
-  'Minero-energético',
-  'Inmobiliario',
-  'Otro',
-];
-
-const NIIF_GROUPS = [
-  {
-    value: 1 as const,
-    label: 'Grupo 1 -- NIIF Plenas',
-    description:
-      'Emisores de valores, entidades de interés público, entidades con activos > 30.000 SMLMV o empleados > 200.',
-    badge: null,
-  },
-  {
-    value: 2 as const,
-    label: 'Grupo 2 -- NIIF para PYMES',
-    description:
-      'Empresas que no son emisores ni de interés público, con activos entre 500 y 30.000 SMLMV o 11-200 empleados.',
-    badge: 'RECOMENDADO',
-  },
-  {
-    value: 3 as const,
-    label: 'Grupo 3 -- Microempresas',
-    description:
-      'Microempresas con activos < 500 SMLMV y empleados <= 10. Contabilidad simplificada.',
-    badge: null,
-  },
-];
-
-const OUTPUT_OPTIONS: Array<{
-  key: keyof NiifOutputOptions;
-  label: string;
-  description: string;
-}> = [
-  { key: 'financialStatements', label: 'Estados Financieros NIIF', description: 'Balance, P&L, Cambios en patrimonio, Flujo de efectivo' },
-  { key: 'kpiDashboard', label: 'Dashboard Estratégico', description: 'KPIs clave: liquidez, rentabilidad, endeudamiento' },
-  { key: 'cashFlowProjection', label: 'Flujo de Caja Proyectado', description: 'Proyección a 12 meses con escenarios' },
-  { key: 'breakevenAnalysis', label: 'Punto de Equilibrio', description: 'Cálculo de punto de equilibrio operativo' },
-  { key: 'notesToFinancialStatements', label: '13 Notas a los EEFF', description: 'Notas completas según NIIF/NIC 1' },
-  { key: 'shareholdersMinutes', label: 'Acta de Asamblea', description: 'Borrador del acta para aprobación de estados financieros' },
-  { key: 'auditPipeline', label: 'Auditoría Especializada', description: '4 auditores paralelos: NIIF, Tributario, Legal, Fiscal' },
-  { key: 'metaAudit', label: 'Meta-auditoría de Calidad', description: '12 dimensiones: ISO 25012, ISO 42001, IASB' },
-  { key: 'excelExport', label: 'Exportación Excel', description: 'Archivo .xlsx con multiples hojas y formato corporativo' },
-  { key: 'comparativeAnalysis', label: 'Análisis Comparativo', description: 'Variaciones interperiodo con análisis de tendencias' },
+const OUTPUT_KEYS: Array<keyof NiifOutputOptions> = [
+  'financialStatements',
+  'kpiDashboard',
+  'cashFlowProjection',
+  'breakevenAnalysis',
+  'notesToFinancialStatements',
+  'shareholdersMinutes',
+  'auditPipeline',
+  'metaAudit',
+  'excelExport',
+  'comparativeAnalysis',
 ];
 
 const DEFAULT_COMPANY: CompanyMetadata = {
@@ -147,217 +112,27 @@ const DEFAULT_VALUES: NiifReportIntakeType = {
   specialInstructions: '',
 };
 
-// ─── Field label mapping for confidence tracking ────────────────────────────
-
-const FIELD_LABELS: Record<string, string> = {
-  name: 'Razón Social',
-  nit: 'NIT',
-  entityType: 'Tipo de Sociedad',
-  sector: 'Sector',
-  city: 'Ciudad',
-  legalRepresentative: 'Representante Legal',
-  accountant: 'Contador',
-  fiscalAuditor: 'Revisor Fiscal',
-  fiscalPeriod: 'Periodo Fiscal',
-  niifGroup: 'Grupo NIIF',
-};
-
-const ALL_TRACKED_FIELDS = Object.keys(FIELD_LABELS);
-
-// ─── NIT Formatter ───────────────────────────────────────────────────────────
+/** Datos que se buscan en el documento. */
+const TRACKED_FIELDS = [
+  'name',
+  'nit',
+  'entityType',
+  'sector',
+  'city',
+  'legalRepresentative',
+  'accountant',
+  'fiscalAuditor',
+  'fiscalPeriod',
+  'niifGroup',
+];
 
 function formatNIT(raw: string): string {
   const digits = raw.replace(/\D/g, '');
   if (digits.length <= 3) return digits;
   if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
-  if (digits.length <= 9)
-    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 10)}`;
 }
-
-// ─── Confidence Dot ─────────────────────────────────────────────────────────
-
-function ConfidenceDot({ level }: { level: FieldConfidence }) {
-  if (level === 'high') {
-    return (
-      <span
-        className="inline-block w-2 h-2 rounded-full bg-success shrink-0"
-        title="Auto-detectado (alta confianza)"
-      />
-    );
-  }
-  if (level === 'medium') {
-    return (
-      <span
-        className="inline-block w-2 h-2 rounded-full bg-warning shrink-0"
-        title="Inferido (confianza media)"
-      />
-    );
-  }
-  return null;
-}
-
-// ─── Extraction Progress Display ────────────────────────────────────────────
-
-function ExtractionProgress({
-  progress,
-  status,
-  fileName,
-}: {
-  progress: number;
-  status: string;
-  fileName: string;
-}) {
-  const stages = [
-    { label: 'Subiendo archivo', threshold: 30 },
-    { label: 'Extrayendo texto', threshold: 60 },
-    { label: 'Detectando campos', threshold: 85 },
-    { label: 'Validando datos', threshold: 100 },
-  ];
-
-  const currentStage = stages.find((s) => progress <= s.threshold) ?? stages[stages.length - 1];
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1.2, repeat: Infinity, ease: 'linear' }}
-        >
-          <Sparkles className="w-5 h-5 text-gold-500" />
-        </motion.div>
-        <div>
-          <div className="text-sm font-medium text-n-900">{currentStage.label}...</div>
-          <div className="text-xs text-n-600">{fileName}</div>
-        </div>
-      </div>
-
-      <div className="w-full h-2 bg-n-100 rounded-full overflow-hidden">
-        <motion.div
-          className="h-full bg-gold-500 rounded-full"
-          animate={{ width: `${progress}%` }}
-          transition={{ duration: 0.3 }}
-        />
-      </div>
-
-      {/* Animated field reveal */}
-      <div className="grid grid-cols-2 gap-1.5">
-        {stages.map((stage, i) => {
-          const reached = progress >= stage.threshold;
-          const active = currentStage === stage;
-          return (
-            <motion.div
-              key={stage.label}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.15 }}
-              className={cn(
-                'flex items-center gap-1.5 text-xs px-2 py-1 rounded',
-                reached
-                  ? 'text-success'
-                  : active
-                    ? 'text-gold-700'
-                    // n-600 y no n-400: la etapa pendiente sigue siendo texto que
-                    // el usuario lee para saber qué falta (n-400 da 2.2:1).
-                    : 'text-n-600',
-              )}
-            >
-              {reached ? (
-                <CheckCircle className="w-3 h-3" />
-              ) : active ? (
-                <motion.div
-                  animate={{ opacity: [0.4, 1, 0.4] }}
-                  transition={{ duration: 1.2, repeat: Infinity }}
-                  className="w-3 h-3 rounded-full bg-gold-500"
-                />
-              ) : (
-                <div className="w-3 h-3 rounded-full border border-n-200" />
-              )}
-              {stage.label}
-            </motion.div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ─── Validation Card (Trial Balance) ────────────────────────────────────────
-
-function ValidationCard({
-  accountsDetected,
-  pucClasses,
-  equationValid,
-}: {
-  accountsDetected: number;
-  pucClasses: number;
-  equationValid: boolean;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.2 }}
-      className="rounded-lg border border-n-200 bg-n-50 p-4 space-y-3"
-    >
-      <div className="flex items-center gap-2">
-        <CheckCircle className="w-4 h-4 text-success" />
-        <span className="text-sm font-semibold text-n-900">Balance de Prueba Detectado</span>
-      </div>
-
-      <div className="grid grid-cols-3 gap-3">
-        <div className="text-center">
-          <div className="text-lg font-bold text-n-900">{accountsDetected}</div>
-          <div className="text-2xs text-n-600">Cuentas detectadas</div>
-        </div>
-        <div className="text-center">
-          <div className="text-lg font-bold text-n-900">{pucClasses}</div>
-          <div className="text-2xs text-n-600">Clases PUC</div>
-        </div>
-        <div className="text-center">
-          <div
-            className={cn(
-              'text-lg font-bold',
-              equationValid ? 'text-success' : 'text-danger',
-            )}
-          >
-            {equationValid ? 'OK' : 'ERROR'}
-          </div>
-          <div className="text-2xs text-n-600">Ecuación Patrimonial</div>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-// ─── Detection Summary Banner ───────────────────────────────────────────────
-
-function DetectionSummary({
-  confidence,
-}: {
-  confidence: Record<string, FieldConfidence>;
-}) {
-  const detected = ALL_TRACKED_FIELDS.filter(
-    (f) => confidence[f] === 'high' || confidence[f] === 'medium',
-  ).length;
-  const total = ALL_TRACKED_FIELDS.length;
-
-  return (
-    <div className="rounded-lg border border-n-200 bg-gold-500/10 px-4 py-3 flex items-center gap-3">
-      <Sparkles className="w-4 h-4 text-gold-500 shrink-0" />
-      <div>
-        <span className="text-sm font-semibold text-n-900">
-          {detected} de {total} campos auto-detectados
-        </span>
-        <p className="text-xs text-n-700">
-          Revise y complete los campos faltantes marcados en rojo.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-// ─── Component ───────────────────────────────────────────────────────────────
 
 export function NiifReportIntake() {
   const {
@@ -370,18 +145,15 @@ export function NiifReportIntake() {
   } = useWorkspace();
   const { language } = useLanguage();
   const t = dict[language].niifIntake;
+  const c = dict[language].intake.common;
+  const preview = dict[language].intake.preview;
   const [step, setStep] = useState(0);
   const [values, setValues] = useIntakePersistence('niif_report', DEFAULT_VALUES);
-  const [sectorOpen, setSectorOpen] = useState(false);
   const [skippedUpload, setSkippedUpload] = useState(false);
   // Hechos del negocio EXCLUIDOS de esta corrida (confirmación pre-reporte). Efímero.
   const [excludedFactIds, setExcludedFactIds] = useState<string[]>([]);
-  const {
-    state: extractionState,
-    uploadAndExtract,
-    confirmUnit,
-    reset: resetExtraction,
-  } = useDocumentExtraction();
+  const extraction = useDocumentExtraction();
+  const { state: extractionState, confirmUnit } = extraction;
   // P4-b: excepciones de vencimiento por cuenta (opcionales). Efímeras como
   // `excludedFactIds`: viajan como directiva en `rawData` al enviar.
   const [maturityOverrides, setMaturityOverrides] = useState<Record<string, Vencimiento>>({});
@@ -421,11 +193,7 @@ export function NiifReportIntake() {
     if (extractionStatus === 'uploading' || extractionStatus === 'extracting') {
       stepAtUploadRef.current = step;
     }
-    if (
-      extractionStatus === 'done' &&
-      extracted &&
-      !hasAutoAdvancedRef.current
-    ) {
+    if (extractionStatus === 'done' && extracted && !hasAutoAdvancedRef.current) {
       hasAutoAdvancedRef.current = true;
 
       // Pre-fill values from extraction — but never overwrite a field the
@@ -506,13 +274,6 @@ export function NiifReportIntake() {
     [setValues],
   );
 
-  const handleUpload = useCallback(
-    async (file: File) => {
-      await uploadAndExtract(file);
-    },
-    [uploadAndExtract],
-  );
-
   const handleSkipUpload = useCallback(() => {
     setSkippedUpload(true);
     setStep(1);
@@ -526,7 +287,9 @@ export function NiifReportIntake() {
   const resolvedRawData = resolveNiifRawData(extractedRawText, values.rawData);
   // P4-a: unidad declarada por el archivo subido y su confirmación.
   const unitInfo =
-    extractionState.status === 'done' && !skippedUpload ? extractionState.extracted?.unit ?? null : null;
+    extractionState.status === 'done' && !skippedUpload
+      ? (extractionState.extracted?.unit ?? null)
+      : null;
   // ICU-04: también mientras una (re)confirmación está en vuelo o falló: el
   // texto aún lleva la unidad anterior.
   const unitPending = !skippedUpload && isUnitPending(extractionState);
@@ -595,23 +358,6 @@ export function NiifReportIntake() {
       ? [...baseYears, selectedYear].sort((a, b) => b - a)
       : baseYears;
 
-  // Helper: border class based on confidence + required-state.
-  // Required fields with no value always render in danger color so the user
-  // sees what's missing regardless of how they reached step 2 (upload or skip).
-  const fieldBorderClass = useCallback(
-    (field: string, hasValue: boolean, isRequired = false): string => {
-      if (isRequired && !hasValue) {
-        return 'border-danger focus:border-danger focus:ring-danger';
-      }
-      const conf = getFieldConfidence(field);
-      if (conf === 'none' && !hasValue && extractionState.status === 'done' && !skippedUpload) {
-        return 'border-danger focus:border-danger focus:ring-danger';
-      }
-      return 'border-n-200 focus:border-gold-500 focus:ring-gold-500';
-    },
-    [getFieldConfidence, extractionState.status, skippedUpload],
-  );
-
   // Required fields missing in step 2. Drives the red banner and aria-invalid hints.
   const missingRequired = useMemo(
     () =>
@@ -627,132 +373,42 @@ export function NiifReportIntake() {
     [values.company, values.fiscalPeriod, values.niifGroup, resolvedRawData, unitPending, t],
   );
 
-  // ─── Step 1: Upload Document ──────────────────────────────────────────────
+  const found = TRACKED_FIELDS.filter((field) => {
+    const level = getFieldConfidence(field);
+    return level === 'high' || level === 'medium';
+  }).length;
+  const sector = values.company.sector ?? '';
 
-  const step1Upload = (
-    <div className="space-y-5">
-      <div className="text-center">
-        <div className="flex items-center justify-center gap-2 mb-2">
-          <Upload className="w-5 h-5 text-gold-500" />
-          <h3 className="text-base font-semibold text-n-900">
-            Cargue su balance de prueba o estados financieros
-          </h3>
-        </div>
-        <p className="text-sm text-n-700">
-          1+1 extrae automáticamente los datos de su archivo
-        </p>
-      </div>
+  // ─── Datos ────────────────────────────────────────────────────────────────
 
-      {extractionState.status === 'idle' || extractionState.status === 'error' ? (
-        <>
-          <FileUploadZone
-            onUpload={handleUpload}
-            label="Arrastre su archivo aquí o haga clic para seleccionar"
-            sublabel="CSV, XLSX, XLS, PDF, DOCX -- Max 100MB"
-            accept=".csv,.xlsx,.xls,.pdf,.docx"
-            maxSizeMB={100}
-            className="min-h-[260px]"
-          />
-
-          {extractionState.status === 'error' && extractionState.error && (
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-lg border border-danger bg-danger/10 px-4 py-3 flex items-center gap-2"
-            >
-              <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
-              <div>
-                <span className="text-sm font-medium text-danger">Error al procesar</span>
-                <p className="text-xs text-n-700">{extractionState.error}</p>
-              </div>
-            </motion.div>
-          )}
-        </>
-      ) : (
-        <div className="min-h-[260px] rounded-lg border-2 border-dashed border-gold-500 bg-gold-500/5 p-8 flex items-center justify-center">
-          <ExtractionProgress
-            progress={extractionState.progress}
-            status={extractionState.status}
-            fileName={extractionState.fileName}
-          />
-        </div>
-      )}
-
-      {/* Extraction complete: show validation card for trial balances */}
-      {extractionState.status === 'done' &&
-        extractionState.extracted?.isTrialBalance &&
-        extractionState.extracted.accountsDetected != null &&
-        extractionState.extracted.pucClasses != null && (
-          <ValidationCard
-            accountsDetected={extractionState.extracted.accountsDetected}
-            pucClasses={extractionState.extracted.pucClasses}
-            equationValid={extractionState.extracted.equationValid ?? false}
-          />
-        )}
-
-      {/* Skip link */}
-      {(extractionState.status === 'idle' || extractionState.status === 'error') && (
-        <div className="text-center">
-          <button
-            type="button"
-            onClick={handleSkipUpload}
-            className="inline-flex items-center gap-1.5 text-xs text-n-600 hover:text-n-600 transition-colors"
-          >
-            <SkipForward className="w-3.5 h-3.5" />
-            Llenar manualmente
-          </button>
-        </div>
-      )}
-    </div>
-  );
-
-  // ─── Step 2: Review Extracted Data + Complete Manual Fields ─────────────────
-
-  const hasExtraction = extractionState.status === 'done' && extractionState.extracted && !skippedUpload;
-
-  const step2Review = (
-    <div className="space-y-5">
-      {/* Missing-required banner: surfaces blockers regardless of upload path. */}
+  const stepData = (
+    <div className="max-w-2xl space-y-10">
+      {/* Lo que falta, sin importar si hubo documento o no. */}
       {missingRequired.length > 0 && (
         <div
           id="niif-required-errors"
           role="alert"
-          className="rounded-2xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
+          className="bg-notice px-4 py-3 text-sm text-n-1000"
         >
-          <p className="font-semibold mb-1">
+          <p className="font-medium">
             {t.missingBanner.replace('{n}', String(missingRequired.length))}
           </p>
-          <ul className="list-disc list-inside space-y-0.5">
+          <ul className="mt-1 list-disc pl-5">
             {missingRequired.map((label) => (
               <li key={label}>{label}</li>
             ))}
           </ul>
         </div>
       )}
+      <FoundNote found={found} total={TRACKED_FIELDS.length} c={c} />
 
-      {/* Detection summary banner */}
-      {hasExtraction && (
-        <DetectionSummary confidence={confidenceMap ?? {}} />
-      )}
-
-      {/* Balance de prueba.
-          POR QUÉ vive en el paso 2: la ruta "Llenar manualmente" saltaba el
-          upload y ningún paso posterior pedía datos contables, así que el
-          usuario completaba los 4 pasos y solo entonces el backend respondía
-          HTTP 400 (`rawData` es obligatorio). Aquí el bloqueo aparece donde
-          todavía se puede corregir. */}
-      <div className="border-t border-n-200 pt-5">
-        <div className="flex items-center gap-2 mb-1">
-          <FileSpreadsheet className="w-4 h-4 text-gold-500" />
-          <h3 className="text-sm font-semibold text-n-900">{t.rawDataTitle}</h3>
-          <span className="text-danger">*</span>
-        </div>
+      {/* El balance se pide aquí, donde todavía se puede corregir: el servidor
+          rechaza una corrida sin datos contables. */}
+      <section className="space-y-4">
+        <StepHeading title={t.rawDataTitle} />
         {extractedRawText ? (
-          <div className="space-y-3">
-            <p className="text-xs text-n-600 flex items-center gap-1.5">
-              <CheckCircle className="w-3.5 h-3.5 text-success shrink-0" />
-              {t.rawDataFromFile}
-            </p>
+          <>
+            <p className="text-md text-n-1000">{t.rawDataFromFile}</p>
             {/* P4-a: el archivo declara "en miles / millones" → confirmación explícita. */}
             {unitInfo && (unitInfo.declared || unitInfo.confirmed) && (
               <UnitConfirmationPanel
@@ -763,42 +419,35 @@ export function NiifReportIntake() {
                 t={t}
               />
             )}
-          </div>
+          </>
         ) : (
           <>
-            <label htmlFor="niif-raw-data" className="block text-xs text-n-600 mb-1.5">
-              {t.rawDataHint}
-            </label>
-            <textarea
-              id="niif-raw-data"
-              value={values.rawData ?? ''}
-              onChange={(e) => updateField('rawData', e.target.value)}
-              placeholder={t.rawDataPlaceholder}
-              rows={6}
-              aria-invalid={!resolvedRawData}
-              aria-describedby={
-                !resolvedRawData && missingRequired.length > 0
-                  ? 'niif-required-errors'
-                  : undefined
-              }
-              className={cn(
-                'w-full px-3 py-2 rounded-lg border text-sm text-n-900 font-mono resize-y focus:outline-none focus:ring-1',
-                fieldBorderClass('rawData', !!resolvedRawData, true),
-              )}
-            />
-            {!resolvedRawData && (
-              <p className="text-2xs text-danger mt-1">{t.rawDataMissing}</p>
-            )}
+            <div>
+              <label htmlFor="niif-raw-data" className={LABEL}>
+                {t.rawDataHint}
+              </label>
+              <textarea
+                id="niif-raw-data"
+                value={values.rawData ?? ''}
+                onChange={(e) => updateField('rawData', e.target.value)}
+                placeholder={t.rawDataPlaceholder}
+                rows={7}
+                aria-invalid={!resolvedRawData}
+                aria-describedby={!resolvedRawData ? 'niif-required-errors' : undefined}
+                className={cn(TEXTAREA, 'font-code text-sm')}
+              />
+              {!resolvedRawData && <p className="mt-1 text-sm text-danger">{t.rawDataMissing}</p>}
+            </div>
             {/* P4-a: unidad de los importes pegados; sin elección = pesos. */}
-            <div className="mt-2">
-              <label htmlFor="niif-manual-unit" className="block text-xs text-n-700 mb-1">
+            <div>
+              <label htmlFor="niif-manual-unit" className={LABEL}>
                 {t.unitManualLabel}
               </label>
               <select
                 id="niif-manual-unit"
                 value={manualUnit}
                 onChange={(e) => setManualUnit(e.target.value as UnidadMonetaria | '')}
-                className="px-3 py-2 rounded-lg border border-n-200 text-sm text-n-900 bg-n-0 focus:outline-none focus:border-gold-500 focus:ring-1 focus:ring-gold-500"
+                className={FIELD}
               >
                 <option value="">{t.unitManualNone}</option>
                 <option value="pesos">{t.unitPesos}</option>
@@ -808,291 +457,17 @@ export function NiifReportIntake() {
             </div>
           </>
         )}
-      </div>
+        {/* P4-b: excepciones de vencimiento por cuenta (opcional). */}
+        <MaturityOverridesEditor value={maturityOverrides} onChange={setMaturityOverrides} t={t} />
+      </section>
 
-      {/* P4-b: excepciones de vencimiento por cuenta (opcional). */}
-      <MaturityOverridesEditor value={maturityOverrides} onChange={setMaturityOverrides} t={t} />
-
-      {/* Company data section */}
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <Building2 className="w-4 h-4 text-gold-500" />
-          <h3 className="text-sm font-semibold text-n-900">Datos de la Empresa</h3>
-        </div>
-        <p className="text-xs text-n-700">Información de la entidad reportante.</p>
-      </div>
-
-      {/* Razon Social -- full width */}
-      <div>
-        <label
-          htmlFor="niif-company-name"
-          className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-1.5"
-        >
-          Razón Social <span className="text-danger">*</span>
-          <ConfidenceDot level={getFieldConfidence('name')} />
-        </label>
-        <input
-          id="niif-company-name"
-          type="text"
-          value={values.company.name}
-          onChange={(e) => updateCompany('name', e.target.value)}
-          placeholder="Ej: Inversiones Colombia S.A.S."
-          aria-invalid={!values.company.name?.trim()}
-          aria-describedby={
-            !values.company.name?.trim() && missingRequired.length > 0
-              ? 'niif-required-errors'
-              : undefined
-          }
-          className={cn(
-            'w-full px-3 py-2 rounded-lg border text-sm text-n-900 focus:outline-none focus:ring-1',
-            fieldBorderClass('name', !!values.company.name, true),
-          )}
-        />
-      </div>
-
-      {/* 2-column grid: NIT + Sector */}
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label
-            htmlFor="niif-company-nit"
-            className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-1.5"
-          >
-            NIT <span className="text-danger">*</span>
-            <ConfidenceDot level={getFieldConfidence('nit')} />
-          </label>
-          <input
-            id="niif-company-nit"
-            type="text"
-            value={values.company.nit}
-            onChange={(e) => updateCompany('nit', formatNIT(e.target.value))}
-            placeholder="XXX.XXX.XXX-X"
-            maxLength={13}
-            aria-invalid={!values.company.nit?.trim()}
-            aria-describedby={
-              !values.company.nit?.trim() && missingRequired.length > 0
-                ? 'niif-required-errors'
-                : undefined
-            }
-            className={cn(
-              'w-full px-3 py-2 rounded-lg border text-sm text-n-900 font-mono focus:outline-none focus:ring-1',
-              fieldBorderClass('nit', !!values.company.nit, true),
-            )}
-          />
-        </div>
-
-        <div className="relative">
-          {/* Combobox: un <label htmlFor> no nombra a un <button>, por eso el
-              control se apoya en aria-labelledby contra el id del label. */}
-          <label
-            id="niif-sector-label"
-            className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-1.5"
-          >
-            Sector
-            <ConfidenceDot level={getFieldConfidence('sector')} />
-          </label>
-          <button
-            type="button"
-            id="niif-sector"
-            aria-labelledby="niif-sector-label niif-sector"
-            aria-haspopup="listbox"
-            aria-expanded={sectorOpen}
-            onClick={() => setSectorOpen(!sectorOpen)}
-            className={cn(
-              'w-full px-3 py-2 rounded-lg border text-sm text-left bg-n-0 focus:outline-none focus:ring-1',
-              fieldBorderClass('sector', !!values.company.sector),
-            )}
-          >
-            {/* n-600 y no n-400: "Seleccionar sector" es la etiqueta visible de
-                un control interactivo, no un placeholder de campo de texto. */}
-            <span className={values.company.sector ? 'text-n-900' : 'text-n-600'}>
-              {values.company.sector || 'Seleccionar sector'}
-            </span>
-          </button>
-          {sectorOpen && (
-            <div
-              role="listbox"
-              aria-labelledby="niif-sector-label"
-              data-lenis-prevent
-              className="absolute z-20 top-full mt-1 left-0 right-0 bg-n-0 border border-n-200 rounded-lg shadow-lg max-h-48 overflow-y-auto styled-scrollbar"
-            >
-              {SECTORS.map((sector) => (
-                <button
-                  key={sector}
-                  type="button"
-                  role="option"
-                  aria-selected={values.company.sector === sector}
-                  onClick={() => {
-                    updateCompany('sector', sector);
-                    setSectorOpen(false);
-                  }}
-                  className={cn(
-                    'w-full text-left px-3 py-1.5 text-xs hover:bg-gold-500/10 transition-colors',
-                    values.company.sector === sector
-                      ? 'bg-gold-500/10 text-gold-700 font-medium'
-                      : 'text-n-600',
-                  )}
-                >
-                  {sector}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Entity Type */}
-      <div>
-        <label
-          id="niif-entity-type-label"
-          className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-2"
-        >
-          Tipo de Sociedad
-          <ConfidenceDot level={getFieldConfidence('entityType')} />
-        </label>
-        <div
-          role="radiogroup"
-          aria-labelledby="niif-entity-type-label"
-          className="flex flex-wrap gap-2"
-        >
-          {ENTITY_TYPES.map((et) => {
-            const active = values.company.entityType === et.value;
-            return (
-              <button
-                key={et.value}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => updateCompany('entityType', et.value)}
-                className={cn(
-                  'px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors',
-                  active
-                    ? 'bg-n-900 text-n-0 border-n-900'
-                    : 'bg-n-0 text-n-600 border-n-200 hover:border-n-400',
-                )}
-              >
-                {et.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Régimen de renta (auditoria-calidad-31): SIMPLE no exige V10 */}
-      <RegimenTributarioSelector
-        value={normalizeRegimenTributario(values.company.regimenTributario)}
-        onChange={(next) => updateCompany('regimenTributario', next)}
-        t={t}
-      />
-
-      {/* 2-column: city + representante legal */}
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label
-            htmlFor="niif-company-city"
-            className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-1.5"
-          >
-            Ciudad
-            <ConfidenceDot level={getFieldConfidence('city')} />
-          </label>
-          <input
-            id="niif-company-city"
-            type="text"
-            value={values.company.city ?? ''}
-            onChange={(e) => updateCompany('city', e.target.value)}
-            placeholder="Ej: Bogotá D.C."
-            className={cn(
-              'w-full px-3 py-2 rounded-lg border text-sm text-n-900 focus:outline-none focus:ring-1',
-              fieldBorderClass('city', !!values.company.city),
-            )}
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="niif-company-legal-rep"
-            className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-1.5"
-          >
-            Representante Legal
-            <ConfidenceDot level={getFieldConfidence('legalRepresentative')} />
-          </label>
-          <input
-            id="niif-company-legal-rep"
-            type="text"
-            value={values.company.legalRepresentative ?? ''}
-            onChange={(e) => updateCompany('legalRepresentative', e.target.value)}
-            placeholder="Nombre completo"
-            className={cn(
-              'w-full px-3 py-2 rounded-lg border text-sm text-n-900 focus:outline-none focus:ring-1',
-              fieldBorderClass('legalRepresentative', !!values.company.legalRepresentative),
-            )}
-          />
-        </div>
-      </div>
-
-      {/* Contador + Revisor Fiscal */}
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label
-            htmlFor="niif-company-accountant"
-            className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-1.5"
-          >
-            Contador
-            <ConfidenceDot level={getFieldConfidence('accountant')} />
-          </label>
-          <input
-            id="niif-company-accountant"
-            type="text"
-            value={values.company.accountant ?? ''}
-            onChange={(e) => updateCompany('accountant', e.target.value)}
-            placeholder="Nombre completo"
-            className={cn(
-              'w-full px-3 py-2 rounded-lg border text-sm text-n-900 focus:outline-none focus:ring-1',
-              fieldBorderClass('accountant', !!values.company.accountant),
-            )}
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="niif-company-fiscal-auditor"
-            className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-1.5"
-          >
-            Revisor Fiscal{' '}
-            <span className="text-n-600 font-normal">-- opcional</span>
-            <ConfidenceDot level={getFieldConfidence('fiscalAuditor')} />
-            <span className="inline-block relative group">
-              <Info className="w-3 h-3 text-n-600 inline" />
-              <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-1 bg-n-900 text-n-0 text-2xs rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                Obligatorio para sociedades con activos brutos &gt; 5.000 SMLMV o ingresos &gt;
-                3.000 SMLMV (Art. 203 Cod. Comercio)
-              </span>
-            </span>
-          </label>
-          <input
-            id="niif-company-fiscal-auditor"
-            type="text"
-            value={values.company.fiscalAuditor ?? ''}
-            onChange={(e) => updateCompany('fiscalAuditor', e.target.value)}
-            placeholder="Nombre completo"
-            className={cn(
-              'w-full px-3 py-2 rounded-lg border text-sm text-n-900 focus:outline-none focus:ring-1',
-              fieldBorderClass('fiscalAuditor', !!values.company.fiscalAuditor),
-            )}
-          />
-        </div>
-      </div>
-
-      {/* Period and NIIF group -- merged from old Step 2 */}
-      <div className="border-t border-n-200 pt-5 mt-2">
-        <h3 className="text-sm font-semibold text-n-900 mb-1">Periodo y Estandares</h3>
-        <p className="text-xs text-n-700 mb-4">Periodo fiscal y marco normativo aplicable.</p>
-
-        <div className="grid grid-cols-2 gap-4 mb-4">
+      <section className="space-y-6">
+        <StepHeading title={t.periodTitle}>{t.periodHint}</StepHeading>
+        <div className="grid gap-6 sm:grid-cols-2">
           <div>
-            <label
-              htmlFor="niif-fiscal-period"
-              className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-1.5"
-            >
-              Periodo Fiscal <span className="text-danger">*</span>
-              <ConfidenceDot level={getFieldConfidence('fiscalPeriod')} />
+            <label htmlFor="niif-fiscal-period" className={LABEL}>
+              {t.missingFiscalPeriod} <Hint>{c.required}</Hint>
+              <SourceNote level={getFieldConfidence('fiscalPeriod')} c={c} />
             </label>
             <select
               id="niif-fiscal-period"
@@ -1102,17 +477,10 @@ export function NiifReportIntake() {
                 updateField('fiscalPeriod', e.target.value);
               }}
               aria-invalid={!values.fiscalPeriod}
-              aria-describedby={
-                !values.fiscalPeriod && missingRequired.length > 0
-                  ? 'niif-required-errors'
-                  : undefined
-              }
-              className={cn(
-                'w-full px-3 py-2 rounded-lg border text-sm text-n-900 bg-n-0 focus:outline-none focus:ring-1',
-                fieldBorderClass('fiscalPeriod', !!values.fiscalPeriod, true),
-              )}
+              aria-describedby={!values.fiscalPeriod ? 'niif-required-errors' : undefined}
+              className={FIELD}
             >
-              <option value="">Seleccionar año</option>
+              <option value="">{t.chooseYear}</option>
               {years.map((y) => (
                 <option key={y} value={String(y)}>
                   {y}
@@ -1121,11 +489,8 @@ export function NiifReportIntake() {
             </select>
           </div>
           <div>
-            <label
-              htmlFor="niif-comparative-period"
-              className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-1.5"
-            >
-              Periodo Comparativo <span className="text-n-600 font-normal">-- opcional</span>
+            <label htmlFor="niif-comparative-period" className={LABEL}>
+              {preview.rowComparativePeriod} <Hint>{c.optional}</Hint>
             </label>
             <select
               id="niif-comparative-period"
@@ -1137,9 +502,9 @@ export function NiifReportIntake() {
                   toggleOutput('comparativeAnalysis');
                 }
               }}
-              className="w-full px-3 py-2 rounded-lg border border-n-200 text-sm text-n-900 bg-n-0 focus:outline-none focus:border-gold-500 focus:ring-1 focus:ring-gold-500"
+              className={FIELD}
             >
-              <option value="">Sin comparativo</option>
+              <option value="">{t.noComparative}</option>
               {years.map((y) => (
                 <option key={y} value={String(y)}>
                   {y}
@@ -1149,193 +514,278 @@ export function NiifReportIntake() {
           </div>
         </div>
 
-        {/* Grupo NIIF */}
         <div>
-          <label
-            id="niif-group-label"
-            className="flex items-center gap-1.5 text-xs font-medium text-n-600 mb-2"
-          >
-            Grupo NIIF <span className="text-danger">*</span>
-            <ConfidenceDot level={getFieldConfidence('niifGroup')} />
-          </label>
-          <div
-            role="radiogroup"
-            aria-labelledby="niif-group-label"
-            aria-required="true"
-            aria-invalid={!values.niifGroup}
-            aria-describedby={
-              !values.niifGroup && missingRequired.length > 0
-                ? 'niif-required-errors'
-                : undefined
-            }
-            className="space-y-2"
-          >
-            {NIIF_GROUPS.map((group) => {
-              const selected = values.niifGroup === group.value;
-              return (
-                <button
-                  key={group.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => updateField('niifGroup', group.value)}
-                  className={cn(
-                    'w-full text-left p-4 rounded-lg border-l-4 transition-all',
-                    selected
-                      ? 'border-l-n-900 bg-n-50 border border-n-900'
-                      : 'border-l-n-200 bg-n-0 border border-n-200 hover:border-n-300',
-                  )}
-                >
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-sm font-semibold text-n-900">{group.label}</span>
-                    {group.badge && (
-                      <span className="px-2 py-0.5 text-2xs font-bold bg-n-100 text-n-700 rounded-full">
-                        {group.badge}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-n-700 leading-relaxed">{group.description}</p>
-                </button>
-              );
-            })}
-          </div>
+          <span id="niif-group-label" className={LABEL}>
+            {c.niifGroup} <Hint>{c.required}</Hint>
+            <SourceNote level={getFieldConfidence('niifGroup')} c={c} />
+          </span>
+          <ChoiceList
+            labelledBy="niif-group-label"
+            options={([1, 2, 3] as const).map((value) => ({
+              value,
+              label: t.groups[`g${value}`].label,
+              detail: t.groups[`g${value}`].description,
+            }))}
+            isActive={(value) => values.niifGroup === value}
+            onPick={(value) => updateField('niifGroup', value)}
+          />
         </div>
-      </div>
+      </section>
+
+      <section className="space-y-6">
+        <StepHeading title={t.companyTitle}>{t.companyHint}</StepHeading>
+        <div>
+          <label htmlFor="niif-company-name" className={LABEL}>
+            {c.companyName} <Hint>{c.required}</Hint>
+            <SourceNote level={getFieldConfidence('name')} c={c} />
+          </label>
+          <input
+            id="niif-company-name"
+            type="text"
+            value={values.company.name}
+            onChange={(e) => updateCompany('name', e.target.value)}
+            aria-invalid={!values.company.name?.trim()}
+            aria-describedby={!values.company.name?.trim() ? 'niif-required-errors' : undefined}
+            placeholder={t.companyNamePlaceholder}
+            className={FIELD}
+          />
+        </div>
+        <div>
+          <label htmlFor="niif-company-nit" className={LABEL}>
+            {c.nit} <Hint>{c.required}</Hint>
+            <SourceNote level={getFieldConfidence('nit')} c={c} />
+          </label>
+          <input
+            id="niif-company-nit"
+            type="text"
+            value={values.company.nit}
+            onChange={(e) => updateCompany('nit', formatNIT(e.target.value))}
+            inputMode="numeric"
+            maxLength={13}
+            aria-invalid={!values.company.nit?.trim()}
+            aria-describedby={!values.company.nit?.trim() ? 'niif-required-errors' : undefined}
+            placeholder={c.nitPlaceholder}
+            className={FIELD}
+          />
+        </div>
+        <div>
+          <span id="niif-entity-type-label" className={LABEL}>
+            {c.entityType}
+            <SourceNote level={getFieldConfidence('entityType')} c={c} />
+          </span>
+          <Options
+            labelledBy="niif-entity-type-label"
+            options={ENTITY_VALUES.map((value) => ({
+              value,
+              label: value === 'otro' ? c.other : value,
+            }))}
+            isActive={(value) => values.company.entityType === value}
+            onPick={(value) => updateCompany('entityType', value)}
+          />
+        </div>
+
+        {/* Régimen de renta (auditoria-calidad-31): SIMPLE no exige V10 */}
+        <RegimenTributarioSelector
+          value={normalizeRegimenTributario(values.company.regimenTributario)}
+          onChange={(next) => updateCompany('regimenTributario', next)}
+          t={t}
+        />
+
+        <div>
+          <label htmlFor="niif-sector" className={LABEL}>
+            {c.sector}
+            <SourceNote level={getFieldConfidence('sector')} c={c} />
+          </label>
+          <select
+            id="niif-sector"
+            value={sector}
+            onChange={(e) => updateCompany('sector', e.target.value)}
+            className={FIELD}
+          >
+            <option value="">{t.chooseSector}</option>
+            {/* El sector leído del documento puede no estar en la lista. */}
+            {sector && !SECTORS.some(([value]) => value === sector) && (
+              <option value={sector}>{sector}</option>
+            )}
+            {SECTORS.map(([value, en]) => (
+              <option key={value} value={value}>
+                {language === 'es' ? value : en}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="niif-company-city" className={LABEL}>
+            {c.city}
+            <SourceNote level={getFieldConfidence('city')} c={c} />
+          </label>
+          <input
+            id="niif-company-city"
+            type="text"
+            value={values.company.city ?? ''}
+            onChange={(e) => updateCompany('city', e.target.value)}
+            placeholder={t.cityPlaceholder}
+            className={FIELD}
+          />
+        </div>
+        <div>
+          <label htmlFor="niif-company-legal-rep" className={LABEL}>
+            {t.legalRepresentative}
+            <SourceNote level={getFieldConfidence('legalRepresentative')} c={c} />
+          </label>
+          <input
+            id="niif-company-legal-rep"
+            type="text"
+            value={values.company.legalRepresentative ?? ''}
+            onChange={(e) => updateCompany('legalRepresentative', e.target.value)}
+            placeholder={t.fullName}
+            className={FIELD}
+          />
+        </div>
+        <div>
+          <label htmlFor="niif-company-accountant" className={LABEL}>
+            {t.accountant}
+            <SourceNote level={getFieldConfidence('accountant')} c={c} />
+          </label>
+          <input
+            id="niif-company-accountant"
+            type="text"
+            value={values.company.accountant ?? ''}
+            onChange={(e) => updateCompany('accountant', e.target.value)}
+            placeholder={t.fullName}
+            className={FIELD}
+          />
+        </div>
+        <div>
+          <label htmlFor="niif-company-fiscal-auditor" className={LABEL}>
+            {t.fiscalAuditor} <Hint>{c.optional}</Hint>
+            <SourceNote level={getFieldConfidence('fiscalAuditor')} c={c} />
+          </label>
+          <input
+            id="niif-company-fiscal-auditor"
+            type="text"
+            value={values.company.fiscalAuditor ?? ''}
+            onChange={(e) => updateCompany('fiscalAuditor', e.target.value)}
+            aria-describedby="niif-company-fiscal-auditor-hint"
+            placeholder={t.fullName}
+            className={FIELD}
+          />
+          <p
+            id="niif-company-fiscal-auditor-hint"
+            className="mt-1.5 text-sm leading-body text-n-700"
+          >
+            {t.fiscalAuditorHint}
+          </p>
+        </div>
+      </section>
     </div>
   );
 
-  // ─── Step 3: Configuracion del Reporte ─────────────────────────────────────
+  // ─── Entregables ──────────────────────────────────────────────────────────
 
-  const step3Config = (
-    <div className="space-y-5">
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <Settings2 className="w-4 h-4 text-gold-500" />
-          <h3 className="text-sm font-semibold text-n-900">Configuración del Reporte</h3>
-        </div>
-        <p className="text-xs text-n-700">
-          Seleccione los entregables que desea generar. Todos estan habilitados por defecto.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        {OUTPUT_OPTIONS.map((opt) => {
-          const enabled = values.outputOptions[opt.key];
-          const isComparative = opt.key === 'comparativeAnalysis';
-          const hasComparativePeriod = !!values.comparativePeriod;
-
+  const stepOutputs = (
+    <div className="max-w-2xl space-y-6">
+      <StepHeading title={t.outputsTitle}>{t.outputsHint}</StepHeading>
+      <fieldset className="border-t border-n-900">
+        <legend className="sr-only">{t.outputsTitle}</legend>
+        {OUTPUT_KEYS.map((key) => {
+          const blocked = key === 'comparativeAnalysis' && !values.comparativePeriod;
           return (
-            <button
-              key={opt.key}
-              type="button"
-              onClick={() => toggleOutput(opt.key)}
-              disabled={isComparative && !hasComparativePeriod}
+            <label
+              key={key}
+              htmlFor={`niif-output-${key}`}
               className={cn(
-                'flex items-start gap-3 p-3 rounded-lg border-2 text-left transition-all',
-                enabled
-                  ? 'border-gold-500 bg-gold-500/10'
-                  : 'border-n-200 bg-n-0',
-                isComparative && !hasComparativePeriod && 'opacity-40 cursor-not-allowed',
-                !isComparative && !enabled && 'hover:border-n-300',
+                'flex items-start gap-3 border-b border-n-200 px-2 py-3',
+                blocked ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-n-50',
               )}
             >
-              <div
-                className={cn(
-                  'w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 mt-0.5 transition-colors',
-                  enabled ? 'bg-gold-500 border-gold-500' : 'border-n-300',
-                )}
-              >
-                {enabled && <CheckCircle className="w-3.5 h-3.5 text-n-0" />}
-              </div>
-              <div className="flex-1 min-w-0">
-                <span className="text-xs font-medium text-n-900 block">{opt.label}</span>
-                <p className="text-2xs text-n-700 leading-relaxed">{opt.description}</p>
-                {isComparative && !hasComparativePeriod && (
-                  <p className="text-2xs text-warning mt-0.5">
-                    Requiere periodo comparativo en paso 2
-                  </p>
-                )}
-              </div>
-            </button>
+              <input
+                id={`niif-output-${key}`}
+                type="checkbox"
+                checked={values.outputOptions[key] && !blocked}
+                disabled={blocked}
+                onChange={() => toggleOutput(key)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-n-900"
+              />
+              <span className="grid min-w-0 flex-1 gap-x-6 gap-y-0.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <span className={cn('text-md', blocked ? 'text-n-700' : 'text-n-1000')}>
+                  {preview.outputLabels[key]}
+                </span>
+                <span className="text-sm leading-body text-n-700">
+                  {blocked ? t.needsComparative : t.outputDetails[key]}
+                </span>
+              </span>
+            </label>
           );
         })}
-      </div>
+      </fieldset>
 
-      {/* Instrucciones especiales */}
       <div>
-        <label
-          htmlFor="niif-special-instructions"
-          className="block text-xs font-medium text-n-600 mb-1.5"
-        >
-          Instrucciones especiales{' '}
-          <span className="text-n-600 font-normal">-- opcional</span>
+        <label htmlFor="niif-special-instructions" className={LABEL}>
+          {t.instructionsLabel} <Hint>{c.optional}</Hint>
         </label>
         <textarea
           id="niif-special-instructions"
           value={values.specialInstructions ?? ''}
           onChange={(e) => updateField('specialInstructions', e.target.value)}
-          placeholder="Ej: Enfatizar el análisis de cartera morosa, incluir simulación de provisión..."
+          placeholder={t.instructionsPlaceholder}
           rows={3}
-          className="w-full px-3 py-2 rounded-lg border border-n-200 text-sm text-n-900 resize-none focus:outline-none focus:border-gold-500 focus:ring-1 focus:ring-gold-500"
+          className={TEXTAREA}
         />
       </div>
     </div>
   );
 
-  // ─── Step 4: Preview ───────────────────────────────────────────────────────
-
-  const step4Preview = (
-    <div className="space-y-4">
-      <HechosEmpresaConfirm
-        fiscalPeriod={values.fiscalPeriod}
-        excludedIds={excludedFactIds}
-        onToggle={(id) =>
-          setExcludedFactIds((prev) =>
-            prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-          )
-        }
-        language={language}
-      />
-      <IntakePreview
-        caseType="niif_report"
-        data={values}
-        onBack={() => setStep(2)}
-        onSubmit={handleSubmit}
-      />
-    </div>
-  );
-
-  // ─── Wizard Steps ──────────────────────────────────────────────────────────
-
-  const uploadStepValid =
-    extractionState.status === 'done' || skippedUpload;
-
   const steps: WizardStep[] = [
     {
       id: 'upload',
-      label: 'Cargar',
-      isValid: uploadStepValid,
-      component: step1Upload,
+      label: c.stepDocument,
+      isValid: extractionState.status === 'done' || skippedUpload,
+      component: (
+        <IntakeUploadStep
+          extraction={extraction}
+          subtitle={t.uploadSubtitle}
+          sublabel={t.uploadTypes}
+          found={found}
+          total={TRACKED_FIELDS.length}
+          c={c}
+          onSkip={handleSkipUpload}
+          accept=".csv,.xlsx,.xls,.pdf,.docx"
+        />
+      ),
     },
     {
       id: 'review',
-      label: 'Revisar',
-      // Misma lista que alimenta el banner rojo: si falta algo (incluido el
-      // balance) el wizard no deja avanzar, en vez de fallar 2 pasos después.
+      label: c.stepDetails,
+      // La misma lista del aviso: si falta algo, incluido el balance, no se avanza.
       isValid: missingRequired.length === 0,
-      component: step2Review,
+      component: stepData,
     },
     {
       id: 'config',
-      label: 'Configuración',
+      label: preview.deliverablesTitle,
       isValid: Object.values(values.outputOptions).some(Boolean),
-      component: step3Config,
+      component: stepOutputs,
     },
     {
       id: 'preview',
-      label: 'Vista Previa',
+      label: c.stepPreview,
       isValid: true,
-      component: step4Preview,
+      component: (
+        <div className="space-y-6">
+          <IntakePreview caseType="niif_report" data={values} />
+          <HechosEmpresaConfirm
+            fiscalPeriod={values.fiscalPeriod}
+            excludedIds={excludedFactIds}
+            onToggle={(id) =>
+              setExcludedFactIds((prev) =>
+                prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+              )
+            }
+            language={language}
+          />
+        </div>
+      ),
     },
   ];
 
@@ -1346,7 +796,7 @@ export function NiifReportIntake() {
       onNext={() => setStep((s) => Math.min(s + 1, steps.length - 1))}
       onBack={() => setStep((s) => Math.max(s - 1, 0))}
       onSubmit={handleSubmit}
-      submitLabel="Generar Reporte NIIF"
+      submitLabel={t.submitLabel}
       className="h-full"
     />
   );

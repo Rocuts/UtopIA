@@ -17,7 +17,6 @@ const TEXTOS = {
   es: {
     titulo: 'Política de tratamiento de datos personales',
     vigencia: (f: string, v: string) => `Vigente desde el ${f}. Versión ${v}.`,
-    cambiarIdioma: 'Read in English',
     contenido: 'Contenido',
     responsable: 'Quién responde por sus datos',
     pendiente: 'Pendiente de configurar',
@@ -47,7 +46,6 @@ const TEXTOS = {
   en: {
     titulo: 'Personal data processing policy',
     vigencia: (f: string, v: string) => `In force since ${f}. Version ${v}.`,
-    cambiarIdioma: 'Leer en español',
     contenido: 'Contents',
     responsable: 'Who is accountable for your data',
     pendiente: 'Not configured yet',
@@ -76,7 +74,7 @@ const TEXTOS = {
   },
 } as const;
 
-const H2 = 'font-serif-elite text-2xl font-medium text-n-1000 scroll-mt-28';
+const H2 = 'font-heading text-xl leading-snug text-n-1000 scroll-mt-6';
 const P = 'mt-3 leading-relaxed text-n-800';
 
 export function PoliticaPrivacidad({
@@ -86,7 +84,7 @@ export function PoliticaPrivacidad({
   responsable: ResponsableTratamiento;
   version: string;
 }) {
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
   const idioma: Idioma = language;
   const tx = TEXTOS[idioma];
   const secciones = seccionesPolitica(idioma);
@@ -102,26 +100,18 @@ export function PoliticaPrivacidad({
   ];
 
   return (
-    <main lang={idioma} className="min-h-screen bg-n-0 px-6 pb-20 pt-32">
+    <main lang={idioma} className="min-h-screen bg-n-0 px-5 pt-10 pb-20 md:pt-16">
       <div className="mx-auto max-w-[72ch]">
-        <h1 className="font-serif-elite text-4xl font-medium leading-tight tracking-tight text-n-1000">
+        <h1 className="font-heading text-4xl leading-tight text-balance text-n-1000">
           {tx.titulo}
         </h1>
         <p className="mt-3 text-sm text-n-700">{tx.vigencia(vigencia, version)}</p>
-        <button
-          type="button"
-          lang={idioma === 'es' ? 'en' : 'es'}
-          onClick={() => setLanguage(idioma === 'es' ? 'en' : 'es')}
-          className={`mt-2 text-sm ${ENLACE}`}
-        >
-          {tx.cambiarIdioma}
-        </button>
 
         <nav aria-label={tx.contenido} className="mt-8 border-y border-n-200 py-5">
-          <ol className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+          <ol className="grid gap-x-8 text-sm sm:grid-cols-2">
             {indice.map((s) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} className={`text-n-800 hover:text-n-1000 hover:underline ${FOCO}`}>
+                <a href={`#${s.id}`} className={`inline-flex min-h-10 items-center text-n-800 underline-offset-4 hover:text-n-1000 hover:underline md:min-h-8 ${FOCO}`}>
                   {s.titulo}
                 </a>
               </li>
@@ -134,7 +124,7 @@ export function PoliticaPrivacidad({
             {tx.responsable}
           </h2>
           {!responsableCompleto(responsable) && (
-            <p className="mt-3 rounded-lg border border-n-300 bg-n-50 px-4 py-3 text-sm text-n-800">
+            <p className="mt-3 rounded-md bg-notice px-4 py-3 text-sm text-n-1000">
               {tx.incompleto}
             </p>
           )}
@@ -144,7 +134,7 @@ export function PoliticaPrivacidad({
                 <dt className="font-medium text-n-1000">{tx.campos[campo]}</dt>
                 <dd className="mb-2 text-n-800 sm:mb-0">
                   {responsable[campo] === null ? (
-                    <span className="italic text-n-700">{tx.pendiente}</span>
+                    <span className="text-n-700">{tx.pendiente}</span>
                   ) : campo === 'correo' ? (
                     <a href={`mailto:${responsable.correo}`} className={ENLACE}>
                       {responsable.correo}
@@ -175,23 +165,23 @@ export function PoliticaPrivacidad({
           </h2>
           <p className={P}>{tx.encargadosIntro}</p>
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
+            <table className="tabla min-w-[34rem]">
               <thead>
-                <tr className="border-b border-n-300 text-n-1000">
-                  <th scope="col" className="py-2 pr-4 font-semibold">{tx.proveedor}</th>
-                  <th scope="col" className="py-2 pr-4 font-semibold">{tx.pais}</th>
-                  <th scope="col" className="py-2 font-semibold">{tx.uso}</th>
+                <tr>
+                  <th scope="col">{tx.proveedor}</th>
+                  <th scope="col">{tx.pais}</th>
+                  <th scope="col">{tx.uso}</th>
                 </tr>
               </thead>
               <tbody>
                 {ENCARGADOS.map((e) => (
-                  <tr key={e.nombre} className="border-b border-n-200 align-top text-n-800">
-                    <th scope="row" className="py-3 pr-4 font-medium text-n-1000">
-                      {e.nombre}
-                      {!e.siempre && <span className="block text-xs font-normal text-n-700">{tx.segunUso}</span>}
+                  <tr key={e.nombre}>
+                    <th scope="row">
+                      <span className="font-medium">{e.nombre}</span>
+                      {!e.siempre && <span className="block text-xs text-n-700">{tx.segunUso}</span>}
                     </th>
-                    <td className="py-3 pr-4">{e.pais[idioma]}</td>
-                    <td className="py-3">{e.uso[idioma]}</td>
+                    <td>{e.pais[idioma]}</td>
+                    <td>{e.uso[idioma]}</td>
                   </tr>
                 ))}
               </tbody>

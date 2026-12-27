@@ -1,15 +1,13 @@
 'use client';
 
 /**
- * Skeleton — base skeleton primitive for the 1+1 Centro de Comando.
+ * Skeleton — base skeleton primitive.
  *
  * Design notes:
  *   - Uses tokenized colors (`bg-n-200/60`) so it renders correctly in both
  *     light and dark themes via Tailwind v4 @theme variables in globals.css.
  *   - Respects `prefers-reduced-motion` by dropping the pulse animation and
  *     rendering a static semi-opaque block (WCAG 2.3.3).
- *   - For the heavier gold-shimmer aesthetic see `ShimmerLoader`; this
- *     primitive is the quieter, workspace-level skeleton.
  *
  * Accessibility:
  *   - `role="status"`, `aria-busy`, `aria-live="polite"` so screen readers

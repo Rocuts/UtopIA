@@ -41,7 +41,7 @@ describe('buildIntakeMessage', () => {
   it('lleva los datos del caso DIAN y sobreviven al filtro de datos personales', () => {
     const enviado = redactPII(buildIntakeMessage(DIAN, 'es'));
     for (const dato of [
-      'Requerimiento Especial',
+      'Requerimiento especial',
       'IVA, Renta',
       '2025-01 – 2025-12',
       '$3.500.000.000 COP',
@@ -57,9 +57,9 @@ describe('buildIntakeMessage', () => {
       { ...DIAN, disputedAmount: undefined, expedienteNumber: '' },
       'es',
     );
-    expect(sinMonto).toContain('Monto en Disputa: No indicado');
+    expect(sinMonto).toContain('Monto en disputa: No indicado');
     expect(sinMonto).toContain('Expediente: No indicado');
-    expect(buildIntakeMessage({ ...DIAN, disputedAmount: 0 }, 'es')).toContain('Monto en Disputa: $0 COP');
+    expect(buildIntakeMessage({ ...DIAN, disputedAmount: 0 }, 'es')).toContain('Monto en disputa: $0 COP');
   });
 
   it('el servidor oculta el NIT y conserva el dígito para los vencimientos', () => {
@@ -74,7 +74,7 @@ describe('buildIntakeMessage', () => {
       { caseType: 'financial_intel', analyses: ['cash_flow', 'breakeven'], period: '2025', specificQuestion: '¿Cuánto debo vender?' },
       'es',
     );
-    expect(mensaje).toContain('Flujo de Caja, Punto de Equilibrio');
+    expect(mensaje).toContain('Flujo de caja, Punto de equilibrio');
     expect(mensaje).toContain('¿Cuánto debo vender?');
   });
 

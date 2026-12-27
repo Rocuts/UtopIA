@@ -1,41 +1,20 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
-import {
-  Download,
-  FileText,
-  Copy,
-  RotateCcw,
-  ChevronRight,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  CheckCircle,
-  Loader2,
-  AlertTriangle,
-  Check,
-  Stethoscope,
-  GitCompare,
-  Globe,
-  Scale,
-} from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import rehypeSanitize from 'rehype-sanitize';
-import { MARKDOWN_SANITIZE_SCHEMA } from '@/lib/security/markdown-sanitize-schema';
+import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
+import { Button } from '@/components/ui/Button';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { StreamingText } from '@/design-system/components/StreamingText';
-import { DSBadge } from '@/design-system/components/Badge';
-import { ProgressRing } from '@/design-system/components/ProgressRing';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { ReportFollowUpChat } from './ReportFollowUpChat';
 import { RepairChat } from './repair/RepairChat';
 import { ReportDiff } from './ReportDiff';
 import { HtmlReportViewer } from './HtmlReportViewer';
 import { AuditReuseNotice } from './AuditReuseNotice';
+import { PipelineProgress } from './PipelineProgress';
+import { ReportChecks } from './ReportChecks';
+import { ReportMarkdown } from './ReportMarkdown';
 import { AvisoIA } from '@/components/privacy/AvisoIA';
 import type {
   ProvisionalFlag,
@@ -43,7 +22,6 @@ import type {
   AdjustmentLedger,
 } from '@/lib/agents/repair/types';
 import type {
-  PipelineState,
   FinancialReport,
   ReportSection,
   QualityGrade,
@@ -177,46 +155,12 @@ export function buildFiscalContextBlock(
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SPRING = { stiffness: 400, damping: 25 };
-
-// ─── i18n de la superficie del pipeline ─────────────────────────────────────
-// El monitor del pipeline y los mensajes de fase estaban hardcodeados en
-// español mientras el resto del producto respetaba el toggle ES/EN. Un usuario
-// en inglés veía el flujo estrella a medio traducir.
-const STAGE_LABELS_BY_LANG = {
-  es: [
-    { label: 'Analista NIIF', sublabel: 'Estados financieros y notas' },
-    { label: 'Director de Estrategia', sublabel: 'KPIs y proyecciones' },
-    { label: 'Gobierno Corporativo', sublabel: 'Acta y cumplimiento' },
-  ],
-  en: [
-    { label: 'IFRS Analyst', sublabel: 'Financial statements and notes' },
-    { label: 'Strategy Director', sublabel: 'KPIs and projections' },
-    { label: 'Corporate Governance', sublabel: 'Minutes and compliance' },
-  ],
-} as const;
-
 /** Etiqueta de sub-fase usada en los mensajes de error de `runSSEPhase`. */
 const PHASE_LABELS: Record<'niif' | 'strategy' | 'governance', { es: string; en: string }> = {
-  niif: { es: 'Analista NIIF', en: 'IFRS Analyst' },
-  strategy: { es: 'Director de Estrategia', en: 'Strategy Director' },
-  governance: { es: 'Gobierno Corporativo', en: 'Corporate Governance' },
+  niif: { es: 'La etapa de estados financieros', en: 'The financial statements stage' },
+  strategy: { es: 'La etapa de indicadores y proyecciones', en: 'The ratios and projections stage' },
+  governance: { es: 'La etapa de acta y cumplimiento', en: 'The minutes and compliance stage' },
 };
-
-const AUDITOR_LABELS_BY_LANG = {
-  es: {
-    niif: 'NIIF/Contable',
-    tributario: 'Tributario',
-    legal: 'Legal/Societario',
-    revisoria: 'Rev. Fiscal',
-  },
-  en: {
-    niif: 'IFRS/Accounting',
-    tributario: 'Tax',
-    legal: 'Legal/Corporate',
-    revisoria: 'Statutory Audit',
-  },
-} as const;
 
 // ─── Registro de la corrida a nivel de MÓDULO ───────────────────────────────
 // Auditoría 2026-08. La corrida vivía atada al ciclo de vida del componente:
@@ -1717,221 +1661,6 @@ function splitReportIntoSections(markdown: string): ReportSection[] {
   return sections.filter((s) => s.content.length > 0);
 }
 
-function StageNode({ index, state, label, sublabel, language }: {
-  index: number;
-  state: PipelineState;
-  label: string;
-  sublabel: string;
-  language: 'es' | 'en';
-}) {
-  const prefersReduced = useReducedMotion();
-  const stageNum = (index + 1) as 1 | 2 | 3;
-  const isComplete = state.completedStages.includes(stageNum);
-  const isActive = state.currentStage === stageNum && state.mode === 'running';
-  const isPending = !isComplete && !isActive;
-
-  return (
-    <div className={cn(
-      'rounded-xl border-2 px-5 py-4 min-w-[150px] text-center transition-colors',
-      isComplete && 'bg-success/10 border-success',
-      isActive && 'bg-gold-300/10 border-gold-500',
-      isPending && 'bg-n-50 border-n-200',
-    )}>
-      <div className="flex items-center justify-center gap-1.5 mb-1">
-        {isComplete && <CheckCircle className="w-3.5 h-3.5 text-success" />}
-        {isActive && (
-          <motion.div
-            animate={prefersReduced ? {} : { rotate: 360 }}
-            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-          >
-            <Loader2 className="w-3.5 h-3.5 text-gold-500" />
-          </motion.div>
-        )}
-        {isPending && <div className="w-3.5 h-3.5 rounded-full border border-n-300" />}
-        <span className={cn(
-          'text-2xs font-bold font-mono',
-          isComplete && 'text-success',
-          isActive && 'text-gold-700',
-          isPending && 'text-n-600',
-        )}>
-          {language === 'es' ? `Agente ${stageNum}` : `Agent ${stageNum}`}
-        </span>
-      </div>
-      <p className={cn(
-        'text-xs font-semibold',
-        isComplete && 'text-success',
-        isActive && 'text-gold-700',
-        isPending && 'text-n-700',
-      )}>
-        {label}
-      </p>
-      <p className="text-2xs text-n-600 mt-0.5">{sublabel}</p>
-    </div>
-  );
-}
-
-function PipelineMonitor({ state, language }: { state: PipelineState; language: 'es' | 'en' }) {
-  /* eslint-disable react-hooks/purity */
-  const elapsed = state.startedAt
-    ? Math.round((Date.now() - new Date(state.startedAt).getTime()) / 1000)
-    : 0;
-  /* eslint-enable react-hooks/purity */
-  const [elapsedDisplay, setElapsedDisplay] = useState(elapsed);
-
-  useEffect(() => {
-    if (state.mode === 'complete') return;
-    const interval = setInterval(() => {
-      if (state.startedAt) {
-        setElapsedDisplay(Math.round((Date.now() - new Date(state.startedAt).getTime()) / 1000));
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [state.mode, state.startedAt]);
-
-  const minutes = Math.floor(elapsedDisplay / 60);
-  const seconds = elapsedDisplay % 60;
-  const timeStr = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-
-  const overallProgress = (() => {
-    const stageProgress = state.completedStages.length * 20;
-    const auditProgress = state.auditorsComplete.length * 7.5;
-    const qualityProgress = state.qualityGrade ? 10 : 0;
-    return Math.min(stageProgress + auditProgress + qualityProgress, 100);
-  })();
-
-  const stages = STAGE_LABELS_BY_LANG[language];
-  const auditorLabels = AUDITOR_LABELS_BY_LANG[language];
-  // Texto que anuncia el avance a lectores de pantalla. El pipeline tarda
-  // minutos; sin esto la corrida entera transcurre en silencio para quien no
-  // ve la pantalla (auditoría 2026-08 `pipeline-errors-not-announced`). Sin el
-  // cronómetro: cambiaría cada segundo y la región se releería sin parar.
-  const activeStageLabel = stages[Math.max(0, state.currentStage - 1)]?.label ?? '';
-  const liveStatus =
-    state.mode === 'complete'
-      ? language === 'es'
-        ? 'Reporte completo.'
-        : 'Report complete.'
-      : language === 'es'
-        ? `Fase ${state.currentStage} de 3 en curso: ${activeStageLabel}.`
-        : `Phase ${state.currentStage} of 3 in progress: ${activeStageLabel}.`;
-
-  return (
-    <div className="w-full">
-      {/*
-        Región viva: `aria-live="polite"` anuncia los cambios de fase sin
-        interrumpir al usuario. Se mantiene fuera del árbol visual (sr-only)
-        porque los nodos de fase ya comunican lo mismo visualmente.
-      */}
-      <p role="status" aria-live="polite" className="sr-only">
-        {liveStatus}
-      </p>
-
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-n-200">
-        <div>
-          <h2 className="text-sm font-bold text-n-900 flex items-center gap-2">
-            <Loader2
-              className={cn('w-4 h-4', state.mode !== 'complete' && 'animate-spin')}
-              aria-hidden="true"
-            />
-            {state.mode === 'complete'
-              ? language === 'es' ? 'REPORTE COMPLETO' : 'REPORT COMPLETE'
-              : language === 'es' ? 'GENERANDO REPORTE NIIF ELITE' : 'GENERATING ELITE IFRS REPORT'}
-          </h2>
-          <p className="text-xs text-n-600 mt-0.5 font-mono">
-            <Clock className="w-3 h-3 inline mr-1" aria-hidden="true" />
-            {timeStr}
-            {language === 'es' ? ' · Tiempo estimado: 3-5 min' : ' · Estimated time: 3-5 min'}
-          </p>
-        </div>
-        <ProgressRing progress={overallProgress} size={48} strokeWidth={4} />
-      </div>
-
-      {/* Phase 1: Agents */}
-      <div className="px-6 py-4">
-        <h3 className="text-2xs font-bold text-n-700 mb-3 font-mono">
-          {language === 'es' ? 'Fase 1 — Generacion de Reporte' : 'Phase 1 — Report Generation'}
-        </h3>
-        <div className="flex items-center gap-2 overflow-x-auto styled-scrollbar pb-2">
-          {stages.map((s, i) => (
-            <div key={i} className="flex items-center">
-              <StageNode
-                index={i}
-                state={state}
-                label={s.label}
-                sublabel={s.sublabel}
-                language={language}
-              />
-              {i < stages.length - 1 && (
-                <ChevronRight className="w-5 h-5 text-n-500 mx-1 shrink-0" aria-hidden="true" />
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Phase 2: Auditors */}
-      <div className="px-6 py-4 border-t border-n-100">
-        <h3 className="text-2xs font-bold text-n-700 mb-3 font-mono">
-          {language === 'es'
-            ? 'Fase 2 — Auditoria (4 en paralelo)'
-            : 'Phase 2 — Audit (4 in parallel)'}
-        </h3>
-        <div className="flex items-center gap-3 flex-wrap">
-          {Object.entries(auditorLabels).map(([key, label]) => {
-            const started = state.auditorsStarted.includes(key);
-            const complete = state.auditorsComplete.includes(key);
-            const findingCount = state.auditFindings[key];
-            return (
-              <div
-                key={key}
-                className={cn(
-                  'flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition-colors',
-                  complete && 'bg-success/10 border-success/30 text-success',
-                  started && !complete && 'bg-gold-300/10 border-warning/30 text-warning',
-                  !started && 'bg-n-50 border-n-200 text-n-600',
-                )}
-              >
-                {complete ? <CheckCircle className="w-3 h-3" /> : started ? <Loader2 className="w-3 h-3 animate-spin" /> : <div className="w-3 h-3 rounded-full border border-current" />}
-                {label}
-                {findingCount !== undefined && (
-                  <span className="text-2xs font-mono">
-                    ({findingCount})
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Phase 3: Quality */}
-      <div className="px-6 py-4 border-t border-n-100">
-        <h3 className="text-2xs font-bold text-n-700 mb-2 font-mono">
-          {language === 'es'
-            ? 'Fase 3 — Meta-Auditoria de Calidad'
-            : 'Phase 3 — Quality Meta-Audit'}
-        </h3>
-        {state.qualityGrade ? (
-          <div className="flex items-center gap-2">
-            <DSBadge variant="grade" grade={state.qualityGrade} label={state.qualityGrade} size="md" />
-            <span className="text-xs text-n-600 font-mono">
-              {state.qualityScore}/100
-            </span>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 text-xs text-n-600">
-            <div className="w-3 h-3 rounded-full border border-n-400" aria-hidden="true" />
-            {state.mode === 'quality'
-              ? language === 'es' ? 'Evaluando calidad...' : 'Assessing quality...'
-              : language === 'es' ? 'Esperando auditoria completa' : 'Waiting for audit to finish'}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ─── ReportViewer ───────────────────────────────────────────────────────────
 // Props:
 // - content / sections: prosa renderizable (existente).
@@ -2005,6 +1734,8 @@ interface ReportViewerProps {
   htmlError?: string | null;
   /** Pide el dictamen de revisoría fiscal; `null` si este informe no lo admite. */
   onFiscalOpinion?: (() => void) | null;
+  /** Comprobaciones del informe, debajo del título. */
+  checks: ReactNode;
 }
 
 function ReportViewer({
@@ -2033,14 +1764,15 @@ function ReportViewer({
   onShowHtml,
   htmlError,
   onFiscalOpinion,
+  checks,
 }: ReportViewerProps) {
+  const reducedMotion = useReducedMotion();
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'done' | 'error'>('idle');
   const [showDiff, setShowDiff] = useState(false);
-  const contentRef = useRef<HTMLDivElement>(null);
   // Solo se ofrece el diff si el host capturo un reporte original distinto
   // del actual. Trim guard cubre el caso de tabs en blanco / saltos triviales.
   const hasDiff =
@@ -2051,8 +1783,8 @@ function ReportViewer({
   const scrollToSection = useCallback((sectionId: string) => {
     setActiveSection(sectionId);
     const el = document.getElementById(`report-section-${sectionId}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+    if (el) el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  }, [reducedMotion]);
 
   // ─── Descargar Excel ─────────────────────────────────────────────────────
   // POST /api/financial-report/export con { report, rawData } — el endpoint
@@ -2071,13 +1803,6 @@ function ReportViewer({
   // post-render del servidor (validation / emittability de /consolidate).
   const exportBlock = resolveReportExportBlock(report);
   const downloadsBlocked = exportBlock !== null;
-  const downloadBlockCopy = exportBlock
-    ? reportExportBlockCopy(exportBlock, language, 'download')
-    : null;
-  const generateBlockCopy = exportBlock
-    ? reportExportBlockCopy(exportBlock, language, 'generate')
-    : null;
-
   const handleDownloadExcel = useCallback(async () => {
     if (!report || isExportingExcel || downloadsBlocked) return;
     setIsExportingExcel(true);
@@ -2258,17 +1983,40 @@ function ReportViewer({
     onReset?.();
   }, [onReset]);
 
+  const es = language === 'es';
   const copyLabel =
     copyState === 'done'
-      ? language === 'es' ? 'Copiado' : 'Copied'
+      ? es ? 'Texto copiado' : 'Text copied'
       : copyState === 'error'
-        ? language === 'es' ? 'No se pudo copiar' : 'Copy failed'
-        : language === 'es' ? 'Copiar' : 'Copy';
+        ? es ? 'No se pudo copiar' : 'Copy failed'
+        : es ? 'Copiar texto' : 'Copy text';
+  const auditNotice = auditDownloadNotice({ report, auditReport, qualityReport, language });
+  const editNotice = userEditNotice(report, language);
+  const version = report ? readServerVersion(report) : null;
+  const provenance = dict[language].reportProvenance;
+  const notes = [
+    ...(report
+      ? [
+          {
+            'data-provenance': version ? 'verified' : 'unverified',
+            text: version
+              ? provenance.uiVerified.replace('{reportId}', version.reportId)
+              : provenance.uiUnverified,
+          },
+        ]
+      : []),
+    ...(editNotice ? [{ 'data-user-edited': 'true', text: editNotice }] : []),
+    ...(auditNotice.included
+      ? [{ 'data-audit-download': 'included', text: auditNotice.included }]
+      : []),
+    ...(auditNotice.excluded
+      ? [{ 'data-audit-download': 'excluded', text: auditNotice.excluded }]
+      : []),
+  ];
 
   return (
-    <div className="flex h-full report-viewer-root">
-      {/* Print stylesheet — oculta cromos (sidebar, statusbar, nav, action bar,
-          follow-up panel) y deja solo la prosa del reporte al imprimir/PDF. */}
+    <div data-lenis-prevent className="report-viewer-root styled-scrollbar h-full overflow-y-auto">
+      {/* Al imprimir queda sólo el texto del informe. */}
       <style jsx global>{`
         @media print {
           @page {
@@ -2304,216 +2052,127 @@ function ReportViewer({
         }
       `}</style>
 
-      {/* Document navigation */}
-      {sections.length > 0 && (
-        <nav className="report-toc w-[200px] shrink-0 border-r border-n-200 overflow-y-auto styled-scrollbar py-4 hidden lg:block">
-          <h3 className="px-4 text-2xs font-bold text-n-700 mb-2 font-mono">
-            {language === 'es' ? 'Contenido' : 'Contents'}
-          </h3>
-          <ul className="space-y-0.5">
-            {sections.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection(s.id)}
-                  className={cn(
-                    'w-full text-left px-4 py-1.5 text-xs transition-colors',
-                    activeSection === s.id
-                      ? 'text-gold-700 bg-gold-300/10 font-medium border-l-2 border-gold-500'
-                      : 'text-n-600 hover:bg-n-50',
-                  )}
-                >
-                  {s.title}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
+      <div className="mx-auto w-full max-w-[1240px] px-5 pb-20 pt-8 md:px-9">
+        <SectionHeader
+          titleAs="h1"
+          title={es ? 'Informe NIIF' : 'IFRS report'}
+          subtitle={
+            company
+              ? es
+                ? `${company.name}, periodo ${company.fiscalPeriod || 'N/D'}`
+                : `${company.name}, period ${company.fiscalPeriod || 'N/D'}`
+              : undefined
+          }
+          className="no-print"
+        />
 
-      {/* Document content */}
-      <div ref={contentRef} className="flex-1 overflow-y-auto styled-scrollbar">
-        {/* Action bar */}
-        <div className="report-action-bar sticky top-0 z-10 bg-n-0 border-b border-n-200 px-6 py-3 flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={handleDownloadExcel}
-            disabled={isExportingExcel || !report || downloadsBlocked}
-            aria-label={
-              downloadBlockCopy
-                ? downloadBlockCopy.ariaLabel
-                : language === 'es'
-                  ? 'Descargar Excel'
-                  : 'Download Excel'
-            }
-            title={downloadBlockCopy?.title}
-            className={cn(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors',
-              // `text-n-600` es el mínimo WCAG AA para estado deshabilitado
-              // (3:1). `text-n-400` colapsa por debajo de 2:1 en modo claro.
-              isExportingExcel || !report || downloadsBlocked
-                ? 'bg-n-100 text-n-600 cursor-not-allowed'
-                : 'bg-gold-500 text-black hover:bg-gold-600',
-            )}
-          >
-            {isExportingExcel ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Download className="w-3.5 h-3.5" />
-            )}
-            {isExportingExcel
-              ? language === 'es' ? 'Generando...' : 'Generating...'
-              : language === 'es' ? 'Descargar Excel .xlsx' : 'Download Excel .xlsx'}
-          </button>
-          <button
-            type="button"
+        <div className="no-print">{checks}</div>
+
+        <div className="report-action-bar mt-6 flex flex-wrap items-center gap-2">
+          <Button
             onClick={handleExportPdf}
-            disabled={isExportingPdf || !report || downloadsBlocked}
-            aria-label={
-              downloadBlockCopy
-                ? downloadBlockCopy.ariaLabel
-                : language === 'es'
-                  ? 'Exportar a PDF editorial'
-                  : 'Export to editorial PDF'
-            }
-            title={downloadBlockCopy?.title}
-            className={cn(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition-colors',
-              // `text-n-600` es el mínimo WCAG AA para estado deshabilitado
-              // (3:1); `text-n-400` es nivel superficie y colapsa bajo 2:1.
-              isExportingPdf || !report || downloadsBlocked
-                ? 'border-n-200 text-n-600 cursor-not-allowed'
-                : 'border-n-200 text-n-700 hover:bg-n-50 hover:text-n-1000',
-            )}
+            loading={isExportingPdf}
+            disabled={!report || downloadsBlocked}
           >
-            {isExportingPdf ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <FileText className="w-3.5 h-3.5" />
-            )}
             {isExportingPdf
-              ? language === 'es' ? 'Generando PDF...' : 'Generating PDF...'
-              : language === 'es' ? 'Exportar PDF' : 'Export PDF'}
-          </button>
-          <button
-            type="button"
-            onClick={handleCopy}
-            aria-label={language === 'es' ? 'Copiar reporte como Markdown' : 'Copy report as Markdown'}
-            className={cn(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition-colors',
-              copyState === 'done'
-                ? 'border-success/30 bg-success/10 text-success'
-                : copyState === 'error'
-                  ? 'border-danger/30 bg-danger/10 text-danger'
-                  : 'border-n-200 text-n-600 hover:bg-n-50',
-            )}
+              ? es ? 'Preparando PDF…' : 'Preparing PDF…'
+              : es ? 'Descargar PDF' : 'Download PDF'}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={handleDownloadExcel}
+            loading={isExportingExcel}
+            disabled={!report || downloadsBlocked}
           >
-            {copyState === 'done' ? (
-              <Check className="w-3.5 h-3.5" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
-            )}
-            {copyLabel}
-          </button>
-          {/* Wave 4.F8 — Editor Jefe HTML (cap-stone visual). El botón aparece
-              sólo si el host expone el handler `onGenerateHtml` (= reporte
-              completado). Cambia su label cuando el HTML ya existe — el
-              usuario puede ver el HTML pre-generado sin re-disparar el agente. */}
+            {isExportingExcel
+              ? es ? 'Preparando Excel…' : 'Preparing Excel…'
+              : es ? 'Descargar Excel' : 'Download Excel'}
+          </Button>
+          {/* El HTML editorial reproduce las mismas cifras que el Excel y el
+              PDF: un informe con bloqueos no se emite en ningún formato. */}
           {onGenerateHtml && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={htmlReady && onShowHtml ? onShowHtml : onGenerateHtml}
-              // El HTML editorial es un entregable como el .xlsx y el .pdf:
-              // reproduce las mismas cifras que la reconciliación no cuadró.
-              // Un informe CON SALVEDADES no se emite en ningún formato.
-              disabled={isGeneratingHtml || !report || downloadsBlocked}
-              aria-label={
-                generateBlockCopy
-                  ? generateBlockCopy.ariaLabel
-                  : htmlReady
-                    ? language === 'es' ? 'Ver reporte HTML' : 'View HTML report'
-                    : language === 'es' ? 'Generar reporte HTML' : 'Generate HTML report'
-              }
-              title={generateBlockCopy?.title}
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition-colors',
-                isGeneratingHtml || !report || downloadsBlocked
-                  ? 'border-n-200 text-n-600 cursor-not-allowed'
-                  : htmlReady
-                    ? 'border-success/30 bg-success/10 text-success hover:bg-success/20'
-                    : 'border-n-200 text-n-700 hover:bg-n-50 hover:text-n-1000',
-              )}
+              loading={isGeneratingHtml}
+              disabled={!report || downloadsBlocked}
             >
-              {isGeneratingHtml ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Globe className="w-3.5 h-3.5" />
-              )}
               {isGeneratingHtml
-                ? language === 'es' ? 'Generando HTML...' : 'Generating HTML...'
+                ? es ? 'Preparando versión HTML…' : 'Preparing HTML version…'
                 : htmlReady
-                  ? language === 'es' ? 'Ver HTML' : 'View HTML'
-                  : language === 'es' ? 'Generar HTML' : 'Generate HTML'}
-            </button>
+                  ? es ? 'Ver versión HTML' : 'View HTML version'
+                  : es ? 'Generar versión HTML' : 'Generate HTML version'}
+            </Button>
           )}
           {onFiscalOpinion !== undefined && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={onFiscalOpinion ?? undefined}
               disabled={!onFiscalOpinion || downloadsBlocked}
-              title={
-                onFiscalOpinion && !downloadsBlocked
-                  ? dict[language].fiscalOpinion.hint
-                  : dict[language].fiscalOpinion.unavailable
-              }
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-n-200 text-n-700 text-xs font-medium hover:bg-n-50 hover:text-n-1000 transition-colors disabled:text-n-600 disabled:cursor-not-allowed"
+              aria-describedby="fiscal-opinion-hint"
             >
-              <Scale className="w-3.5 h-3.5" aria-hidden="true" />
               {dict[language].fiscalOpinion.action}
-            </button>
+            </Button>
           )}
           {hasDiff && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
               onClick={() => setShowDiff((s) => !s)}
               aria-expanded={showDiff}
               aria-controls="report-diff-panel"
-              aria-label={
-                language === 'es'
-                  ? 'Ver cambios respecto al reporte original'
-                  : 'View changes from original report'
-              }
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition-colors',
-                showDiff
-                  ? 'border-gold-500 bg-gold-300/10 text-gold-700'
-                  : 'border-n-200 text-n-600 hover:bg-n-50',
-              )}
             >
-              <GitCompare className="w-3.5 h-3.5" />
               {showDiff
-                ? language === 'es' ? 'Ocultar cambios' : 'Hide changes'
-                : language === 'es' ? 'Ver cambios' : 'View changes'}
-            </button>
+                ? es ? 'Ocultar cambios' : 'Hide changes'
+                : es ? 'Ver cambios' : 'View changes'}
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={handleReset}
-            disabled={!onReset}
-            aria-label={language === 'es' ? 'Crear un nuevo reporte' : 'Create a new report'}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-n-200 text-n-600 text-xs font-medium hover:bg-n-50 transition-colors ml-auto disabled:text-n-600 disabled:cursor-not-allowed"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            {language === 'es' ? 'Nuevo Reporte' : 'New Report'}
-          </button>
+          <Button variant="ghost" onClick={handleCopy}>
+            <span aria-live="polite">{copyLabel}</span>
+          </Button>
+          <Button variant="ghost" onClick={handleReset} disabled={!onReset}>
+            {es ? 'Nuevo informe' : 'New report'}
+          </Button>
+        </div>
+        {onFiscalOpinion !== undefined && (
+          <p id="fiscal-opinion-hint" className="no-print mt-2 max-w-3xl text-xs text-n-700">
+            {dict[language].fiscalOpinion.action}:{' '}
+            {onFiscalOpinion && !downloadsBlocked
+              ? dict[language].fiscalOpinion.hint
+              : dict[language].fiscalOpinion.unavailable}
+          </p>
+        )}
+
+        {[exportError, htmlError].map(
+          (message) =>
+            message && (
+              <p
+                key={message}
+                role="alert"
+                className="no-print mt-4 whitespace-pre-wrap break-words bg-notice px-4 py-3 text-sm text-n-1000"
+              >
+                {message}
+              </p>
+            ),
+        )}
+
+        <DegradedExportNotice report={report} language={language} />
+
+        <div className="no-print mt-4 max-w-3xl space-y-1 text-xs text-n-700">
+          {notes.map(({ text, ...data }) => (
+            <p key={text} {...data}>
+              {text}
+            </p>
+          ))}
+          <AuditReuseNotice
+            auditReport={auditReport}
+            qualityReport={qualityReport}
+            language={language}
+            onRegenerate={onRegenerateAudits}
+          />
         </div>
 
-        {/* Diff panel — visible solo cuando el host capturo un reporte
-            original (regen post-adjustments) y el usuario abre el toggle.
-            Va inmediatamente debajo del action bar para que el contraste
-            antes/cambios/despues sea inmediato visualmente. */}
         {hasDiff && showDiff && (
-          <div id="report-diff-panel" className="mx-6 mt-3 mb-2 no-print">
+          <div id="report-diff-panel" className="no-print mt-6">
             <ReportDiff
               before={originalContent ?? ''}
               after={content}
@@ -2523,111 +2182,66 @@ function ReportViewer({
           </div>
         )}
 
-        {/* pipeline-flujo-15 (cross-dep W3-A): Estrategia o Gobierno
-            completados con razonamiento reducido. Aviso junto a las
-            descargas, sin bloquearlas. */}
-        <DegradedExportNotice report={report} language={language} />
-
-        {/* Procedencia servidor (P1): si la versión está persistida las
-            descargas se piden por referencia; si no, salen rotuladas. */}
-        {report && (
-          <p
-            className="mx-6 mt-2 text-xs text-n-700"
-            data-provenance={readServerVersion(report) ? 'verified' : 'unverified'}
-          >
-            {(() => {
-              const version = readServerVersion(report);
-              const copy = dict[language].reportProvenance;
-              return version
-                ? copy.uiVerified.replace('{reportId}', version.reportId)
-                : copy.uiUnverified;
-            })()}
-          </p>
-        )}
-        {(() => {
-          const notice = userEditNotice(report, language);
-          return notice ? (
-            <p className="mx-6 mt-1 text-xs text-n-800" data-user-edited="true">
-              {notice}
-            </p>
-          ) : null;
-        })()}
-        {(() => {
-          const notice = auditDownloadNotice({ report, auditReport, qualityReport, language });
-          return (
-            <>
-              {notice.included && (
-                <p className="mx-6 mt-1 text-xs text-n-700" data-audit-download="included">
-                  {notice.included}
-                </p>
-              )}
-              {notice.excluded && (
-                <p className="mx-6 mt-1 text-xs text-n-800" data-audit-download="excluded">
-                  {notice.excluded}
-                </p>
-              )}
-            </>
-          );
-        })()}
-
-        <AuditReuseNotice
-          auditReport={auditReport}
-          qualityReport={qualityReport}
-          language={language}
-          onRegenerate={onRegenerateAudits}
-        />
-
-        {exportError && (
-          <div className="mx-6 my-3 rounded border border-danger bg-danger/10 px-3 py-2 flex items-start gap-2 text-xs text-danger">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span className="whitespace-pre-wrap break-words">{exportError}</span>
-          </div>
-        )}
-
-        {/* Wave 4.F8 — error de generación HTML. Banner inline (no destruye el
-            reporte Markdown) para que el usuario reintente con un click. */}
-        {htmlError && (
-          <div className="mx-6 my-3 rounded border border-danger bg-danger/10 px-3 py-2 flex items-start gap-2 text-xs text-danger">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span className="whitespace-pre-wrap break-words">{htmlError}</span>
-          </div>
-        )}
-
-        {/* Report content */}
-        <div className="report-prose-root px-8 py-6 max-w-4xl mx-auto">
-          <AvisoIA idioma={language} />
-          <div className="prose prose-sm max-w-none text-n-900 prose-headings:text-n-900 prose-headings:font-semibold prose-p:leading-relaxed prose-a:text-gold-500 prose-strong:text-n-900 prose-table:border prose-table:border-n-200 prose-th:bg-n-50 prose-th:px-3 prose-th:py-2 prose-th:text-xs prose-th:font-medium prose-td:px-3 prose-td:py-2 prose-td:text-sm prose-td:border-t prose-td:border-n-100">
+        <div className="mt-10 gap-12 border-t border-n-900 pt-8 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]">
+          {sections.length > 0 ? (
+            <nav
+              aria-label={es ? 'Índice del informe' : 'Report contents'}
+              className="report-toc styled-scrollbar mb-8 lg:sticky lg:top-6 lg:mb-0 lg:max-h-[calc(100vh-8rem)] lg:self-start lg:overflow-y-auto"
+            >
+              <h2 className="text-sm font-medium text-n-1000">{es ? 'Índice' : 'Contents'}</h2>
+              <ul className="mt-2 text-sm">
+                {sections.map((s) => (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection(s.id)}
+                      aria-current={activeSection === s.id ? 'location' : undefined}
+                      className={cn(
+                        'w-full rounded-xs px-2 py-1.5 text-left leading-snug transition-colors duration-150 max-lg:min-h-10',
+                        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-500',
+                        activeSection === s.id
+                          ? 'bg-selected text-n-1000'
+                          : 'text-n-700 hover:bg-n-50 hover:text-n-1000',
+                      )}
+                    >
+                      {s.title.replace(/[*_`]/g, '')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : (
+            <span />
+          )}
+          <div className="report-prose-root min-w-0">
+            <AvisoIA idioma={language} />
             {sections.length > 0 ? (
               sections.map((s) => (
-                <div key={s.id} id={`report-section-${s.id}`} className="mb-8">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA]]}>
-                    {s.content}
-                  </ReactMarkdown>
+                <div key={s.id} id={`report-section-${s.id}`} className="scroll-mt-6 pb-4">
+                  <ReportMarkdown>{s.content}</ReportMarkdown>
                 </div>
               ))
             ) : (
-              <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA]]}>
-                {content}
-              </ReactMarkdown>
+              <ReportMarkdown>{content}</ReportMarkdown>
+            )}
+
+            {/* Preguntas sobre el informe: sólo con el informe, su balance y la empresa. */}
+            {report && rawData !== undefined && company && (
+              <div className="report-followup mt-12">
+                <ReportFollowUpChat
+                  report={report}
+                  rawData={rawData}
+                  company={company}
+                  language={language}
+                  conversationId={conversationId}
+                  initialTurns={initialTurns}
+                  onTurnsChange={onTurnsChange}
+                  onPatchReport={onPatchReport}
+                />
+              </div>
             )}
           </div>
         </div>
-
-        {/* Chat de seguimiento — solo si tenemos el reporte backend + data cruda + empresa. */}
-        {report && rawData !== undefined && company && (
-          <div className="report-followup">
-            <ReportFollowUpChat
-              report={report}
-              rawData={rawData}
-              company={company}
-              language={language}
-              conversationId={conversationId}
-              initialTurns={initialTurns}
-              onTurnsChange={onTurnsChange}
-              onPatchReport={onPatchReport}
-            />
-          </div>
-        )}
       </div>
     </div>
   );
@@ -2648,14 +2262,13 @@ export function DegradedExportNotice({
   const notice = reportExportDegradedNotice(report, language);
   if (!notice) return null;
   return (
-    <div
+    <p
       role="status"
       data-testid="degraded-export-notice"
-      className="mx-6 my-3 rounded border border-warning/30 bg-warning/10 px-3 py-2 flex items-start gap-2 text-xs text-n-800 no-print"
+      className="no-print mt-4 whitespace-pre-wrap break-words bg-notice px-4 py-3 text-sm text-n-1000"
     >
-      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warning" aria-hidden="true" />
-      <span className="whitespace-pre-wrap break-words">{notice}</span>
-    </div>
+      {notice}
+    </p>
   );
 }
 
@@ -2674,6 +2287,7 @@ export function PipelineWorkspace() {
     setPendingChatContext,
     startConsultationFromIntake,
     setActiveMode,
+    openIntakeForType,
   } = useWorkspace();
   const [streamedContent, setStreamedContent] = useState('');
   const [report, setReport] = useState<FinancialReport | null>(null);
@@ -4128,9 +3742,8 @@ export function PipelineWorkspace() {
     pipelineInput?.outputOptions ?? pendingRun?.input.outputOptions ?? null;
 
   if (isComplete && report) {
-    const hasWarnings = Boolean(pipelineState.phase2Error || pipelineState.phase3Error);
     // Wave 4.F8 — el HtmlReportViewer toma el área completa cuando el usuario
-    // clic "Generar HTML" y el agente respondió OK. El botón "Cerrar" vuelve
+    // genera la versión HTML y el servidor respondió OK. «Volver al informe» regresa
     // al ReportViewer Markdown. NO desmontamos `<ReportViewer>` (queda en
     // memoria para preservar scroll position + turns del chat de seguimiento)
     // — sólo lo ocultamos vía conditional rendering.
@@ -4152,131 +3765,6 @@ export function PipelineWorkspace() {
       );
     }
     return (
-      <div className="h-full flex flex-col">
-        {/*
-          Reporte INCOMPLETO. Auditoría 2026-08: este es el caso peligroso —
-          Partes II/III vacías presentadas como documento terminado y
-          exportable. El banner es de nivel error (no "advertencia") porque el
-          entregable no está en condiciones de firmarse.
-        */}
-        {missingPhases.length > 0 && (
-          <div
-            role="alert"
-            className="shrink-0 border-b border-danger/40 bg-danger/10 px-6 py-3 flex items-start gap-2"
-          >
-            <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="flex-1 min-w-0 text-xs">
-              <div className="font-medium mb-0.5 text-danger">
-                {language === 'es'
-                  ? 'Reporte INCOMPLETO — no apto para firma'
-                  : 'INCOMPLETE report — not fit for signature'}
-              </div>
-              <p className="text-n-800">
-                {language === 'es'
-                  ? `Faltan por generar: ${missingPhases
-                      .map((p) =>
-                        p === 'strategy'
-                          ? 'Parte II (Análisis Estratégico)'
-                          : 'Parte III (Gobierno Corporativo)',
-                      )
-                      .join(' y ')}. El contenido de esas secciones aparece vacío.`
-                  : `Still missing: ${missingPhases
-                      .map((p) =>
-                        p === 'strategy'
-                          ? 'Part II (Strategic Analysis)'
-                          : 'Part III (Corporate Governance)',
-                      )
-                      .join(' and ')}. Those sections render empty.`}
-              </p>
-              {canResumePhase && (
-                <button
-                  type="button"
-                  onClick={() => handleResumePhase(missingPhases[0])}
-                  className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  {language === 'es'
-                    ? missingPhases[0] === 'strategy'
-                      ? 'Completar reporte (reintentar Estrategia)'
-                      : 'Completar reporte (reintentar Gobierno)'
-                    : missingPhases[0] === 'strategy'
-                      ? 'Complete report (retry Strategy)'
-                      : 'Complete report (retry Governance)'}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-        {hasWarnings && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="shrink-0 border-b border-warning/30 bg-warning/10 px-6 py-3 flex items-start gap-2"
-          >
-            <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="flex-1 min-w-0 text-xs text-warning">
-              <div className="font-medium mb-0.5">
-                {language === 'es'
-                  ? 'Reporte generado con advertencias'
-                  : 'Report generated with warnings'}
-              </div>
-              {pipelineState.phase2Error && (
-                <p className="whitespace-pre-wrap break-words">
-                  {language === 'es'
-                    ? 'Auditoría regulatoria no disponible: '
-                    : 'Regulatory audit unavailable: '}
-                  {pipelineState.phase2Error}
-                </p>
-              )}
-              {pipelineState.phase3Error && (
-                <p className="whitespace-pre-wrap break-words">
-                  {language === 'es'
-                    ? 'Meta-auditoría de calidad no disponible: '
-                    : 'Quality meta-audit unavailable: '}
-                  {pipelineState.phase3Error}
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-        {/*
-          Salvedades del validador contable. También deben verse en la vista de
-          reporte terminado: el caso peligroso es precisamente el reporte que
-          "salió bien" con la ecuación patrimonial rota.
-        */}
-        {validationWarnings.length > 0 && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="shrink-0 border-b border-gold-500/40 bg-gold-500/10 px-6 py-3"
-          >
-            <div className="flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-gold-700 shrink-0 mt-0.5" aria-hidden="true" />
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-medium text-n-1000">
-                  {language === 'es'
-                    ? `Validación contable: ${validationWarnings.length} ${
-                        validationWarnings.length === 1 ? 'salvedad' : 'salvedades'
-                      }`
-                    : `Accounting validation: ${validationWarnings.length} ${
-                        validationWarnings.length === 1 ? 'exception' : 'exceptions'
-                      }`}
-                </div>
-                <ul className="mt-1 space-y-1">
-                  {validationWarnings.map((w, i) => (
-                    <li
-                      key={`${i}-${w.slice(0, 40)}`}
-                      className="text-xs text-n-800 whitespace-pre-wrap break-words"
-                    >
-                      • {w}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        )}
-        <div className="flex-1 min-h-0">
           <ReportViewer
             content={report.content}
             sections={report.sections}
@@ -4303,9 +3791,22 @@ export function PipelineWorkspace() {
             onShowHtml={() => setShowHtmlViewer(true)}
             htmlError={htmlError}
             onFiscalOpinion={handleFiscalOpinion}
+            // Un informe sin sus tres partes, o con la ecuación rota, "sale
+            // bien" en apariencia: por eso las comprobaciones van arriba.
+            checks={
+              <ReportChecks
+                report={backendReport}
+                auditReport={auditReport}
+                qualityReport={qualityReport}
+                language={language}
+                missingPhases={missingPhases}
+                onResume={canResumePhase ? handleResumePhase : null}
+                auditError={pipelineState.phase2Error}
+                qualityError={pipelineState.phase3Error}
+                warnings={validationWarnings}
+              />
+            }
           />
-        </div>
-      </div>
     );
   }
 
@@ -4318,89 +3819,156 @@ export function PipelineWorkspace() {
   const adjustmentCount = adjustmentLedger?.adjustments?.length ?? 0;
   const isRegeneratingWithAdjustments = isRunning && adjustmentCount > 0;
 
+  const es = language === 'es';
+  const company = pipelineInput?.company.name ?? pendingRun?.input.company.name;
+  // Mensajes de avance del servidor, tal como llegaron (`**detalle**` por línea).
+  const messages = streamedContent
+    .split('\n\n')
+    .map((line) =>
+      line
+        .replace(/^\*\*|\*\*$/g, '')
+        .replace(/^Pass \d\/\d — /, '')
+        .trim(),
+    )
+    .filter(Boolean);
+  const outputs = pipelineInput?.outputOptions;
+  const repairLabel = showRepair
+    ? es ? 'Cerrar la revisión' : 'Close the review'
+    : es ? 'Revisar el balance' : 'Review the trial balance';
+
   return (
-    <div className="h-full flex flex-col overflow-y-auto styled-scrollbar">
-      {isRegeneratingWithAdjustments && (
-        <div role="status" className="shrink-0 border-b border-gold-500/30 bg-gold-300/10 px-6 py-2 flex items-center gap-2 text-xs text-gold-700">
-          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-          <span className="font-medium">
-            {language === 'es'
-              ? `Regenerando con ${adjustmentCount} ajuste${adjustmentCount === 1 ? '' : 's'} aplicado${adjustmentCount === 1 ? '' : 's'}`
-              : `Regenerating with ${adjustmentCount} applied adjustment${adjustmentCount === 1 ? '' : 's'}`}
-          </span>
-        </div>
-      )}
-
-      <PipelineMonitor state={pipelineState} language={language} />
-
-      {error && (
-        // `role="alert"` — el pipeline tarda minutos; sin esto un usuario de
-        // lector de pantalla nunca se entera de que la corrida murió.
-        <div
-          role="alert"
-          className="mx-6 my-4 rounded-lg border border-danger bg-danger/10 px-4 py-3"
-        >
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium text-danger">
-                {language === 'es' ? 'Error en el pipeline' : 'Pipeline error'}
+    <div data-lenis-prevent className="styled-scrollbar h-full overflow-y-auto">
+      <div className="mx-auto w-full max-w-[1240px] px-5 pb-20 pt-8 md:px-9">
+        {!pipelineInput && !isRunning ? (
+          <>
+            <SectionHeader
+              titleAs="h1"
+              title={es ? 'Informe NIIF' : 'IFRS report'}
+              subtitle={
+                es
+                  ? 'No hay ningún informe en preparación.'
+                  : 'There is no report in preparation.'
+              }
+              actions={
+                !pendingRun && (
+                  <Button onClick={() => openIntakeForType('niif_report')}>
+                    {es ? 'Preparar informe NIIF' : 'Prepare IFRS report'}
+                  </Button>
+                )
+              }
+            />
+            {/*
+              Reanudación tras recargar o cerrar la pestaña. No se relanza sola:
+              la corrida cuesta minutos y dinero, así que exige un clic.
+            */}
+            {pendingRun && (
+              <div className="mt-8 bg-notice px-4 py-3 text-sm text-n-1000">
+                <h2 className="font-heading text-lg">
+                  {es
+                    ? `Quedó sin terminar el informe de ${pendingRun.input.company.name}`
+                    : `The report for ${pendingRun.input.company.name} was left unfinished`}
+                </h2>
+                <p className="mt-1 max-w-2xl leading-body">
+                  {es
+                    ? 'La página se recargó o se cerró antes de terminar. Puede volver a generarlo con los datos que ya había cargado.'
+                    : 'The page was reloaded or closed before it finished. You can generate it again with the data you had already loaded.'}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button onClick={resumePendingRun}>
+                    {es ? 'Volver a generar' : 'Generate again'}
+                  </Button>
+                  <Button variant="secondary" onClick={clearPendingRun}>
+                    {es ? 'Descartar' : 'Discard'}
+                  </Button>
+                </div>
               </div>
-              <p className="text-xs text-n-700 whitespace-pre-wrap break-words">{error}</p>
+            )}
+          </>
+        ) : (
+          <PipelineProgress
+            state={pipelineState}
+            language={language}
+            company={company}
+            period={pipelineInput?.fiscalPeriod}
+            messages={messages}
+            audit={outputs?.auditPipeline ?? false}
+            quality={outputs?.metaAudit ?? false}
+            stopped={error !== null}
+          >
+            {isRegeneratingWithAdjustments && (
+              <p role="status" className="mt-4 text-sm text-n-1000">
+                {es
+                  ? `Se está volviendo a generar con ${adjustmentCount} ${adjustmentCount === 1 ? 'ajuste' : 'ajustes'} al balance.`
+                  : `It is being generated again with ${adjustmentCount} ${adjustmentCount === 1 ? 'adjustment' : 'adjustments'} to the trial balance.`}
+              </p>
+            )}
 
-              {/* Action footer — repair chat toggle + continue-anyway shortcut. */}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {/*
-                  Reintento por sub-fase: si el NIIF ya está pagado, reintentar
-                  SOLO la sub-fase que falló evita re-ejecutar la fase cara y
-                  evita que el LLM devuelva cifras distintas a las ya vistas.
-                */}
-                {canResumePhase && (
-                  <button
-                    type="button"
-                    onClick={() => handleResumePhase(missingPhases[0])}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                    {language === 'es'
-                      ? missingPhases[0] === 'strategy'
-                        ? 'Reintentar Estrategia'
-                        : 'Reintentar Gobierno'
-                      : missingPhases[0] === 'strategy'
-                        ? 'Retry Strategy'
-                        : 'Retry Governance'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleToggleRepair}
-                  aria-expanded={showRepair}
-                  aria-controls="repair-chat-panel"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
-                >
-                  <Stethoscope className="w-3.5 h-3.5" />
-                  {showRepair
-                    ? language === 'es' ? 'Cerrar chat' : 'Close chat'
-                    : language === 'es' ? 'Hablar con El Doctor' : 'Talk to the Doctor'}
-                  {showRepair ? (
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5" />
+            {error && (
+              // `role="alert"`: la corrida tarda minutos y un lector de pantalla
+              // debe enterarse de que se detuvo.
+              <div role="alert" className="mt-6 bg-notice px-4 py-3 text-sm text-n-1000">
+                <p className="max-w-3xl whitespace-pre-wrap break-words leading-body">{error}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {/*
+                    Reintento por etapa: con los estados financieros ya hechos,
+                    repetir sólo la que falló evita pagar de nuevo la más cara y
+                    que cambien las cifras que la persona ya vio.
+                  */}
+                  {canResumePhase && (
+                    <Button onClick={() => handleResumePhase(missingPhases[0])}>
+                      {missingPhases[0] === 'strategy'
+                        ? es ? 'Reintentar indicadores y proyecciones' : 'Retry ratios and projections'
+                        : es ? 'Reintentar acta y cumplimiento' : 'Retry minutes and compliance'}
+                    </Button>
                   )}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleContinueAnyway}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-n-200 text-n-700 text-xs font-medium hover:bg-n-50 transition-colors"
-                >
-                  {language === 'es' ? 'Continuar de todas formas' : 'Continue anyway'}
-                </button>
+                  <Button
+                    variant={canResumePhase ? 'secondary' : 'primary'}
+                    onClick={handleToggleRepair}
+                    aria-expanded={showRepair}
+                    aria-controls="repair-chat-panel"
+                  >
+                    {repairLabel}
+                  </Button>
+                  <Button variant="secondary" onClick={handleContinueAnyway}>
+                    {es ? 'Continuar de todas formas' : 'Continue anyway'}
+                  </Button>
+                </div>
               </div>
-            </div>
-          </div>
+            )}
 
-          {showRepair && pipelineInput && (
-            <div id="repair-chat-panel" className="mt-3">
+            {/*
+              Diferencias que encontró el validador contable. Se muestran aunque
+              la corrida haya terminado bien, que es precisamente el caso
+              peligroso.
+            */}
+            {validationWarnings.length > 0 && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mt-6 bg-notice px-4 py-3 text-sm text-n-1000"
+              >
+                <h2 className="font-heading text-lg">
+                  {es
+                    ? `La validación contable encontró ${validationWarnings.length} ${validationWarnings.length === 1 ? 'salvedad' : 'salvedades'}`
+                    : `The accounting validation found ${validationWarnings.length} ${validationWarnings.length === 1 ? 'exception' : 'exceptions'}`}
+                </h2>
+                <p className="mt-1 max-w-3xl leading-body">
+                  {es
+                    ? 'Hay diferencias entre el informe y el balance de origen. Revíselas antes de firmar los estados financieros.'
+                    : 'There are differences between the report and the source trial balance. Review them before signing the financial statements.'}
+                </p>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {validationWarnings.map((w, i) => (
+                    <li key={`${i}-${w.slice(0, 40)}`} className="whitespace-pre-wrap break-words">
+                      {w}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {showRepair && pipelineInput && error && (
+              <div id="repair-chat-panel" className="mt-6">
               <RepairChat
                 context={{
                   errorMessage: error,
@@ -4430,146 +3998,11 @@ export function PipelineWorkspace() {
                     ?.provisional ?? null
                 }
               />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/*
-        Advertencias de validación contable. Auditoría 2026-08: hasta esta
-        versión el backend las emitía y el cliente las descartaba, de modo que
-        un reporte con la ecuación patrimonial rota se entregaba con apariencia
-        impecable. Aparecen aunque el pipeline haya terminado "bien", porque
-        precisamente ése es el caso peligroso.
-      */}
-      {validationWarnings.length > 0 && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mx-6 my-4 rounded-lg border border-gold-500 bg-gold-500/10 px-4 py-3"
-        >
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-gold-700 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium text-n-1000">
-                {language === 'es'
-                  ? `Validación contable: ${validationWarnings.length} ${
-                      validationWarnings.length === 1 ? 'salvedad' : 'salvedades'
-                    }`
-                  : `Accounting validation: ${validationWarnings.length} ${
-                      validationWarnings.length === 1 ? 'exception' : 'exceptions'
-                    }`}
               </div>
-              <p className="mt-1 text-xs text-n-700">
-                {language === 'es'
-                  ? 'El validador determinista encontró diferencias entre el reporte y el balance de origen. Revíselas antes de firmar los estados financieros.'
-                  : 'The deterministic validator found differences between the report and the source trial balance. Review them before signing the financial statements.'}
-              </p>
-              <ul className="mt-2 space-y-1">
-                {validationWarnings.map((w, i) => (
-                  <li
-                    key={`${i}-${w.slice(0, 40)}`}
-                    className="text-xs text-n-800 whitespace-pre-wrap break-words"
-                  >
-                    • {w}
-                  </li>
-                ))}
-              </ul>
-              {pipelineInput && (
-                <div className="mt-3">
-                  <button
-                    type="button"
-                    onClick={handleToggleRepair}
-                    aria-expanded={showRepair}
-                    aria-controls="repair-chat-panel"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
-                  >
-                    <Stethoscope className="w-3.5 h-3.5" aria-hidden="true" />
-                    {language === 'es' ? 'Revisar con el Doctor de Datos' : 'Review with Data Doctor'}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!pipelineInput && !isRunning && (
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
-          {/*
-            Reanudación tras F5 / cierre del tab. El intake ya confirmado se
-            persiste al arrancar la corrida; sin esto el usuario tenía que
-            rehacer el wizard entero y volver a subir el balance.
-            NO se relanza sola: la corrida cuesta minutos y dinero, así que
-            exige un click explícito.
-          */}
-          {pendingRun && (
-            <div className="rounded-lg border border-gold-500/40 bg-gold-500/10 px-4 py-3 max-w-md">
-              <p className="text-sm font-medium text-n-1000">
-                {language === 'es'
-                  ? `Hay un reporte sin terminar de ${pendingRun.input.company.name}`
-                  : `There is an unfinished report for ${pendingRun.input.company.name}`}
-              </p>
-              <p className="mt-1 text-xs text-n-700">
-                {language === 'es'
-                  ? 'La corrida se interrumpió (recarga de página o cierre del navegador). Puede relanzarla con los mismos datos ya cargados.'
-                  : 'The run was interrupted (page reload or browser close). You can relaunch it with the same data already loaded.'}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={resumePendingRun}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-gold-500 text-black hover:bg-gold-600 transition-colors"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  {language === 'es' ? 'Reanudar reporte' : 'Resume report'}
-                </button>
-                <button
-                  type="button"
-                  onClick={clearPendingRun}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-n-200 text-n-700 text-xs font-medium hover:bg-n-50 hover:text-n-1000 transition-colors"
-                >
-                  {language === 'es' ? 'Descartar' : 'Discard'}
-                </button>
-              </div>
-            </div>
-          )}
-          <p className="text-sm text-n-600">
-            {language === 'es'
-              ? 'No hay pipeline activo. Inicie un nuevo reporte desde "Nueva Consulta".'
-              : 'No active pipeline. Start a new report from "New Consultation".'}
-          </p>
-        </div>
-      )}
-
-      {/* Live streaming preview */}
-      {streamedContent && (
-        <div className="flex-1 border-t border-n-200 px-8 py-6 overflow-y-auto styled-scrollbar">
-          <h3 className="text-2xs font-bold text-n-700 mb-3 font-mono">
-            {language === 'es' ? 'Vista previa en tiempo real' : 'Live preview'}
-          </h3>
-          <StreamingText isStreaming={isRunning}>
-            <div className="prose prose-sm max-w-none text-n-900">
-              <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA]]}>
-                {streamedContent}
-              </ReactMarkdown>
-            </div>
-          </StreamingText>
-        </div>
-      )}
-
-      {!streamedContent && isRunning && !error && (
-        <div role="status" className="flex-1 flex items-center justify-center text-sm text-n-600">
-          <motion.div
-            animate={{ opacity: [0.5, 1, 0.5] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          >
-            {language === 'es'
-              ? 'Esperando respuesta de los agentes...'
-              : 'Waiting for the agents to respond...'}
-          </motion.div>
-        </div>
-      )}
+            )}
+          </PipelineProgress>
+        )}
+      </div>
     </div>
   );
 }
