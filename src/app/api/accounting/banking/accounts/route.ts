@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { createBankAccount, listBankAccounts } from '@/lib/accounting/banking';
-import { checkEnabled, bankingErrorResponse, badRequestZod, ok } from '../_shared';
+import { assertAccountOwned, checkEnabled, bankingErrorResponse, badRequestZod, ok } from '../_shared';
 import { requireAuthSession } from '@/lib/auth/require-session';
 
 const createSchema = z.object({
@@ -54,6 +54,7 @@ export async function POST(req: Request) {
 
   try {
     const ws = await getOrCreateWorkspace();
+    await assertAccountOwned(ws.id, parsed.data.accountId);
     const account = await createBankAccount({
       workspaceId: ws.id,
       accountId: parsed.data.accountId,

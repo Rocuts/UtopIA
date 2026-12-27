@@ -8,7 +8,7 @@
 import { z } from 'zod';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { getBankAccount, updateBankAccount, softDeleteBankAccount } from '@/lib/accounting/banking';
-import { checkEnabled, bankingErrorResponse, badRequestZod, ok } from '../../_shared';
+import { assertAccountOwned, checkEnabled, bankingErrorResponse, badRequestZod, ok } from '../../_shared';
 import { requireAuthSession } from '@/lib/auth/require-session';
 
 const patchSchema = z.object({
@@ -66,6 +66,7 @@ export async function PATCH(
   try {
     const { id } = await params;
     const ws = await getOrCreateWorkspace();
+    await assertAccountOwned(ws.id, parsed.data.accountId);
     const updated = await updateBankAccount(ws.id, id, parsed.data);
     if (!updated) return ok({ error: 'not_found' }, 404);
     return ok(updated);

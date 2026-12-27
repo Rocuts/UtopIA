@@ -6,10 +6,12 @@
 
 import { NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { getDb } from '@/lib/db/client';
 import { accountingPeriods } from '@/lib/db/schema';
 import { notificationSubscriptions } from '@/lib/db/schema-notifications';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { runSentinelCheck } from '@/lib/workflows/sentinel/orchestrator';
 import {
@@ -21,16 +23,30 @@ import { requireAuthSession } from '@/lib/auth/require-session';
 
 export const maxDuration = 60;
 
+const checkBodySchema = z.object({
+  periodId: z.string().uuid().nullish(),
+  recipient: z.string().max(320).nullish(),
+  dryRun: z.boolean().nullish(),
+});
+
 export async function POST(req: Request) {
   const gate = await requireAuthSession();
   if (!gate.ok) return gate.response;
 
-  let body: { periodId?: string; recipient?: string; dryRun?: boolean } = {};
+  let raw: unknown = {};
   try {
-    body = await req.json();
+    raw = await req.json();
   } catch {
     // body opcional
   }
+  const parsed = checkBodySchema.safeParse(raw ?? {});
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'invalid_body', issues: parsed.error.issues },
+      { status: 400, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+  const body = parsed.data;
 
   try {
     const ws = await getOrCreateWorkspace();
@@ -126,10 +142,12 @@ export async function POST(req: Request) {
       { status: 200, headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     const msg = err instanceof Error ? err.message : 'sentinel_check_failed';
     console.warn('[api/sentinel/check] error:', msg);
     return NextResponse.json(
-      { error: msg },
+      { error: 'sentinel_check_failed' },
       { status: 500, headers: { 'Cache-Control': 'no-store' } },
     );
   }

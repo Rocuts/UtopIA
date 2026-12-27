@@ -7,6 +7,7 @@ import { getDb } from '@/lib/db/client';
 import { erpCredentials } from '@/lib/db/schema';
 import { requireWorkspace } from '@/lib/db/workspace';
 import { assertSafeBaseUrl } from '@/lib/erp/validate-base-url';
+import { assertResolvesToPublic } from '@/lib/security/ssrf-fetch';
 import { requireAuthSession } from '@/lib/auth/require-session';
 
 const connectSchema = z.object({
@@ -65,6 +66,7 @@ export async function POST(req: Request) {
     if (credentials.baseUrl) {
       try {
         assertSafeBaseUrl(credentials.baseUrl);
+        await assertResolvesToPublic(credentials.baseUrl);
       } catch (err) {
         return NextResponse.json(
           { error: err instanceof Error ? err.message : 'baseUrl inválida.' },

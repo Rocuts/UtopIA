@@ -6,7 +6,8 @@ name: CI
 #   - npm run lint:strict-mode (contrato Zod de schemas que viajan al LLM)
 #   - npm test                (vitest unit)
 #   - npm run build           (Next.js production bundle)
-#   + jobs paralelos: coverage (informacional) e integration (gated por
+#   + jobs paralelos: supply-chain (npm audit + SBOM), coverage
+#     (informacional) e integration (gated por
 #     el secret TEST_DATABASE_URL).
 #
 # El smoke (npm run smoke) NO corre aquí: necesita Neon + dev server, lo
@@ -18,6 +19,10 @@ on:
     branches: [main]
   push:
     branches: [main]
+
+# Ningún job escribe en el repositorio: el GITHUB_TOKEN sólo lee.
+permissions:
+  contents: read
 
 # Cancela runs anteriores del mismo branch al hacer un nuevo push: los
 # typechecks corren rápido, no tiene sentido pagar por uno desactualizado.
@@ -77,6 +82,49 @@ jobs:
           UTOPIA_ENABLE_MONTHLY_CLOSE_WORKFLOW: 'false'
           UTOPIA_ENABLE_NOTIFICATIONS: 'false'
           UTOPIA_ENABLE_ANOMALY_DETECTION: 'false'
+
+  # ---------------------------------------------------------------------------
+  # Cadena de suministro — trabaja sobre el lockfile, sin instalar ni ejecutar
+  # código de terceros. Puerta: vulnerabilidades críticas en producción.
+  # ---------------------------------------------------------------------------
+  supply-chain:
+    name: Supply chain (audit + SBOM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: npm audit (críticas en producción)
+        run: npm audit --omit=dev --audit-level=critical
+
+      # `npm sbom` se niega a emitir si el árbol del lockfile no cumple los
+      # rangos declarados. Eso es un aviso sobre el lockfile, no una
+      # vulnerabilidad: se anota y no bloquea el PR.
+      - name: SBOM CycloneDX
+        id: sbom
+        run: |
+          if npm sbom --sbom-format=cyclonedx --omit=dev --package-lock-only > sbom.cdx.json; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::npm sbom no pudo generar el inventario; revise los rangos del lockfile."
+          fi
+
+      - name: Publicar SBOM
+        if: steps.sbom.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 90
 
   # ---------------------------------------------------------------------------
   # Coverage — informacional (artifact + summary). El umbral duro del 70% en

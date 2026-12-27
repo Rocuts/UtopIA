@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import {
   seedPucForWorkspace,
@@ -36,6 +37,8 @@ export async function POST() {
       ...result,
     });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     if (err instanceof AccountConflictError) {
       return NextResponse.json(
         { ok: false, error: 'conflict', message: err.message },

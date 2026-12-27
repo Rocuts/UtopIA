@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme-empleados';
 import { saveTaxCalculationBodySchema } from '@/lib/validation/pyme-schemas';
@@ -25,6 +26,8 @@ export async function GET() {
     const latest = await repo.getLatestTaxCalculation(ws.id);
     return NextResponse.json({ ok: true, latest });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/tax-calculations][GET]');
   }
 }
@@ -58,6 +61,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, saved }, { status: 201 });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/tax-calculations][POST]');
   }
 }

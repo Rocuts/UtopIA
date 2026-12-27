@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import { promoteEntries, isOcrPromoteEnabled } from '@/lib/agents/pyme/promote';
 import { DoubleEntryError } from '@/lib/accounting/types';
@@ -49,7 +50,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const ws = await getOrCreateWorkspace();
     workspaceId = ws.id;
-  } catch {
+  } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return NextResponse.json({ ok: false, error: 'workspace_error' }, { status: 500 });
   }
 
@@ -102,7 +105,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     console.error('[pyme/promote] unexpected error', { workspaceId, message });
 
     return NextResponse.json(
-      { ok: false, error: 'internal_error', message },
+      { ok: false, error: 'internal_error', message: 'Error interno' },
       { status: 500 },
     );
   }

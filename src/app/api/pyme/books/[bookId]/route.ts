@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme';
 import { assertBookOwned, HttpError } from '../../_lib/ownership';
@@ -49,6 +50,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext) {
     const book = await assertBookOwned(bookId, ws.id);
     return NextResponse.json({ ok: true, book });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/books/[bookId]][GET]');
   }
 }
@@ -71,6 +74,8 @@ export async function PATCH(req: NextRequest, ctx: RouteContext) {
     }
     return NextResponse.json({ ok: true, book: updated });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/books/[bookId]][PATCH]');
   }
 }
@@ -88,6 +93,8 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext) {
     }
     return new NextResponse(null, { status: 204 });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/books/[bookId]][DELETE]');
   }
 }

@@ -30,6 +30,9 @@
  */
 const SECRET_VARS = ['BETTER_AUTH_SECRET', 'AUTH_SECRET', 'BETTER_AUTH_SECRETS'] as const;
 
-export function isAuthConfigured(): boolean {
-  return SECRET_VARS.some((name) => Boolean(process.env[name]));
+export type AuthSecretEnv = Partial<Record<(typeof SECRET_VARS)[number], string | undefined>>;
+
+/** `env` sólo se inyecta en tests y en los asserts de arranque. */
+export function isAuthConfigured(env: AuthSecretEnv = process.env as AuthSecretEnv): boolean {
+  return SECRET_VARS.some((name) => Boolean(env[name]));
 }

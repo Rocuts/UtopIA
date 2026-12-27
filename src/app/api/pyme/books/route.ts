@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme';
 import { createBookBodySchema } from '@/lib/validation/pyme-schemas';
@@ -45,6 +46,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, book }, { status: 201 });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/books][POST]');
   }
 }
@@ -58,6 +61,8 @@ export async function GET() {
     const books = await repo.listBooks(ws.id);
     return NextResponse.json({ ok: true, books });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     return handleError(err, '[pyme/books][GET]');
   }
 }

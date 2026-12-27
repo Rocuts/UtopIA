@@ -14,9 +14,15 @@ import { importStatement } from '@/lib/accounting/banking';
 import { checkEnabled, bankingErrorResponse, badRequestZod, ok } from '../_shared';
 import { requireAuthSession } from '@/lib/auth/require-session';
 
+/** Un extracto CSV real pesa kilobytes; mismo tope que el balance de apertura. */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+const tooLarge = () =>
+  ok({ error: 'file_too_large', message: 'El extracto supera el máximo de 5 MB.' }, 413);
+
 const jsonSchema = z.object({
   bankAccountId: z.string().uuid(),
-  filename: z.string().min(1),
+  filename: z.string().min(1).max(255),
   contentBase64: z.string().min(1),
 });
 
@@ -48,6 +54,8 @@ export async function POST(req: Request) {
         return ok({ error: 'invalid_body', message: 'Campo "bankAccountId" requerido' }, 400);
       }
 
+      if ((file as Blob).size > MAX_FILE_BYTES) return tooLarge();
+
       bankAccountId = baId;
       filename = (file as File).name ?? 'extracto.csv';
       const arrayBuffer = await (file as Blob).arrayBuffer();
@@ -66,6 +74,7 @@ export async function POST(req: Request) {
       bankAccountId = parsed.data.bankAccountId;
       filename = parsed.data.filename;
       content = Buffer.from(parsed.data.contentBase64, 'base64');
+      if (content.length > MAX_FILE_BYTES) return tooLarge();
     }
 
     const result = await importStatement({

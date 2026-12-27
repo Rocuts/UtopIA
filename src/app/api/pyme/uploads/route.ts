@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { waitUntil } from '@vercel/functions';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme';
 import { processUpload } from '@/lib/agents/pyme/orchestrator';
 import { assertBookOwned, HttpError } from '../_lib/ownership';
+import { matchesSignature } from '@/lib/upload/file-signature';
 import { requireAuthSession } from '@/lib/auth/require-session';
 
 // ---------------------------------------------------------------------------
@@ -41,26 +43,16 @@ const ALLOWED_MIMES = new Set([
   'image/heif',
 ]);
 
-// Magic-byte signatures por MIME. Defensa contra archivos con extension/MIME
-// falsificado (un .exe renombrado a .jpg pasa el check de file.type pero falla
-// aqui). Para contenedores ISO BMFF (HEIC/HEIF) los bytes 4-7 contienen
-// 'ftyp' como marca generica del formato. WebP usa 'RIFF' al inicio (offset 0)
-// y 'WEBP' en bytes 8-11; verificamos solo RIFF para mantener el check simple.
-const MAGIC_SIGNATURES: Record<string, { offset: number; bytes: number[] }[]> = {
-  'image/jpeg': [{ offset: 0, bytes: [0xff, 0xd8, 0xff] }],
-  'image/png': [{ offset: 0, bytes: [0x89, 0x50, 0x4e, 0x47] }],
-  'image/webp': [{ offset: 0, bytes: [0x52, 0x49, 0x46, 0x46] }],
-  'image/heic': [{ offset: 4, bytes: [0x66, 0x74, 0x79, 0x70] }],
-  'image/heif': [{ offset: 4, bytes: [0x66, 0x74, 0x79, 0x70] }],
+// Extension equivalente a cada MIME admitido: la firma real se comprueba con el
+// mismo modulo que /api/upload (un .exe renombrado a .jpg pasa el check de
+// file.type pero falla aqui; RIFF y ftyp exigen ademas la marca de imagen).
+const EXT_BY_MIME: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/heic': '.heic',
+  'image/heif': '.heif',
 };
-
-function validMagicBytes(buf: Buffer, mime: string): boolean {
-  const sigs = MAGIC_SIGNATURES[mime];
-  if (!sigs || sigs.length === 0) return false;
-  return sigs.some((sig) =>
-    sig.bytes.every((b, i) => buf[sig.offset + i] === b),
-  );
-}
 
 export async function POST(req: NextRequest) {
   const gate = await requireAuthSession();
@@ -140,7 +132,7 @@ export async function POST(req: NextRequest) {
     // (si aplica) data URL fallback. En la rama de Blob, el File se reusa
     // directo — el doble read no aplica porque Blob recibe el File completo.
     const buffer = Buffer.from(await file.arrayBuffer());
-    if (!validMagicBytes(buffer, file.type)) {
+    if (!matchesSignature(buffer, EXT_BY_MIME[file.type] ?? '')) {
       return NextResponse.json(
         { ok: false, error: 'invalid_file_signature' },
         { status: 415 },
@@ -205,6 +197,8 @@ export async function POST(req: NextRequest) {
       { status: 202 },
     );
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     if (err instanceof HttpError) {
       return NextResponse.json(
         { ok: false, error: err.message },

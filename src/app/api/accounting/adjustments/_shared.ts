@@ -7,6 +7,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { AdjustmentsError, ADJ_ERR } from '@/lib/accounting/adjustments/types';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
+import { idsOutsideWorkspace } from '@/lib/accounting/ownership';
 import { DoubleEntryError } from '@/lib/accounting/types';
 
 // ---------------------------------------------------------------------------
@@ -32,7 +34,23 @@ export function statusForAdjErr(code: string): number {
   }
 }
 
+/** Las cuentas PUC que llegan en el cuerpo deben ser del workspace (400 si no). */
+export async function assertAccountsOwned(
+  workspaceId: string,
+  ids: ReadonlyArray<string | undefined>,
+): Promise<void> {
+  const foreign = await idsOutsideWorkspace('account', workspaceId, ids);
+  if (foreign.length > 0) {
+    throw new AdjustmentsError(
+      ADJ_ERR.INVALID_INPUT,
+      'Alguna de las cuentas indicadas no existe en este workspace.',
+    );
+  }
+}
+
 export function errorResponse(err: unknown) {
+  const unauth = workspaceAuthResponse(err);
+  if (unauth) return unauth;
   if (err instanceof AdjustmentsError) {
     return NextResponse.json(
       { error: err.code, message: err.message, details: err.details ?? null },

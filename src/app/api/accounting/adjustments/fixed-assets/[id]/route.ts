@@ -10,6 +10,7 @@ import { getDb } from '@/lib/db/client';
 import { fixedAssets } from '@/lib/db/schema';
 import { isAutoAdjustmentsEnabled } from '@/lib/accounting/adjustments';
 import {
+  assertAccountsOwned,
   errorResponse,
   ok,
   disabled503,
@@ -62,6 +63,12 @@ export async function PATCH(req: Request, ctx: Ctx) {
     const { id } = await ctx.params;
     const ws = await getOrCreateWorkspace();
     const db = getDb();
+
+    await assertAccountsOwned(ws.id, [
+      parsed.data.assetAccountId,
+      parsed.data.depreciationAccountId,
+      parsed.data.expenseAccountId,
+    ]);
 
     const set: Partial<typeof fixedAssets.$inferInsert> & { updatedAt: Date } = { updatedAt: new Date() };
     const d = parsed.data;

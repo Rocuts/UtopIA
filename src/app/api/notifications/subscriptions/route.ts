@@ -1,6 +1,7 @@
 import 'server-only';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/notifications/repository';
 import { requireAuthSession } from '@/lib/auth/require-session';
@@ -45,6 +46,8 @@ export async function GET() {
     const items = await repo.listSubscriptions(workspace.id);
     return NextResponse.json({ items });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     console.error('[api/notifications/subscriptions] GET error', err);
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }
@@ -101,6 +104,8 @@ export async function POST(req: NextRequest) {
     );
     return NextResponse.json(row, { status: 201 });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     console.error('[api/notifications/subscriptions] POST error', err);
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }

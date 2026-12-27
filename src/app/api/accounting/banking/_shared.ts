@@ -4,7 +4,9 @@
 
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { BankingError, isBankReconEnabled } from '@/lib/accounting/banking';
+import { idsOutsideWorkspace } from '@/lib/accounting/ownership';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
+import { BANK_ERR, BankingError, isBankReconEnabled } from '@/lib/accounting/banking';
 
 export function disabledResponse() {
   return NextResponse.json(
@@ -18,7 +20,20 @@ export function checkEnabled(): NextResponse | null {
   return null;
 }
 
+/** La cuenta PUC que llega en el cuerpo debe ser del workspace (400 si no). */
+export async function assertAccountOwned(workspaceId: string, accountId: string | undefined) {
+  const foreign = await idsOutsideWorkspace('account', workspaceId, [accountId]);
+  if (foreign.length > 0) {
+    throw new BankingError(
+      BANK_ERR.INVALID_INPUT,
+      'La cuenta contable indicada no existe en este workspace.',
+    );
+  }
+}
+
 export function bankingErrorResponse(err: unknown) {
+  const unauth = workspaceAuthResponse(err);
+  if (unauth) return unauth;
   if (err instanceof BankingError) {
     const status =
       err.code === 'BANK_ACCOUNT_NOT_FOUND' ? 404

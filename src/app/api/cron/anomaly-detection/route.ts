@@ -257,13 +257,20 @@ export async function GET(request: NextRequest) {
     const workspacesSkipped = summary.filter((s) => s.action === 'skipped_idempotent').length;
     const workspacesErrored = summary.filter((s) => s.action === 'error').length;
 
+    // Sin ids de empresa ni mensajes de error: ese detalle queda en los logs.
     return Response.json({
       ok: true,
       workspacesScanned,
       workspacesSkipped,
       workspacesErrored,
       durationMs: Date.now() - startedAt,
-      summary,
+      summary: summary.map(({ score, totalAnomalies, coverage, rulesFailed, action }) => ({
+        score,
+        totalAnomalies,
+        coverage,
+        rulesFailed,
+        action,
+      })),
     });
   } catch (err) {
     console.error('[cron/anomaly-detection] error:', err instanceof Error ? err.message : err);

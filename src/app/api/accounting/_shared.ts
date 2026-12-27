@@ -9,6 +9,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { DoubleEntryError, ERR } from '@/lib/accounting/types';
 
 // ---------------------------------------------------------------------------
@@ -46,6 +47,8 @@ export function statusForCode(code: string): number {
 }
 
 export function errorResponse(err: unknown, fallback = 'internal_error') {
+  const unauth = workspaceAuthResponse(err);
+  if (unauth) return unauth;
   if (err instanceof DoubleEntryError) {
     return NextResponse.json(
       {

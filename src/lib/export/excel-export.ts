@@ -20,6 +20,7 @@
 // ---------------------------------------------------------------------------
 
 import ExcelJS from 'exceljs';
+import { neutralizeWorkbookText } from './formula-guard';
 import type { FinancialReport } from '@/lib/agents/financial/types';
 import type { AuditReport, FindingSeverity } from '@/lib/agents/financial/audit/types';
 import type { QualityAssessment } from '@/lib/agents/financial/quality/types';
@@ -392,6 +393,7 @@ export async function generateFinancialExcel(options: ExcelExportOptions): Promi
   if (auditReport) addAuditSheet(wb, report, auditReport);
   if (qualityReport) addQualitySheet(wb, report, qualityReport);
 
+  neutralizeWorkbookText(wb);
   const buffer = await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);
 }

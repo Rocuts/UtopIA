@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme';
 import { bulkConfirmBodySchema } from '@/lib/validation/pyme-schemas';
@@ -29,6 +30,8 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ ok: true, confirmed });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     if (err instanceof z.ZodError) {
       return NextResponse.json(
         { ok: false, error: 'invalid_input', details: err.flatten() },

@@ -1,6 +1,33 @@
 import { withWorkflow } from 'workflow/next';
 import type { NextConfig } from "next";
 
+// Capacidades del navegador que la app no usa. El micrófono queda para la voz en
+// tiempo real; portapapeles y pantalla completa conservan su valor por defecto.
+const PERMISSIONS_POLICY = [
+  'microphone=(self)',
+  ...[
+    'accelerometer',
+    'bluetooth',
+    'browsing-topics',
+    'camera',
+    'display-capture',
+    'geolocation',
+    'gyroscope',
+    'hid',
+    'idle-detection',
+    'local-fonts',
+    'magnetometer',
+    'midi',
+    'payment',
+    'screen-wake-lock',
+    'serial',
+    'usb',
+    'xr-spatial-tracking',
+  ].map((feature) => `${feature}=()`),
+].join(', ');
+
+const PRIVATE_SOURCES = ['/api/:path((?!v1(?:/|$)).*)', '/workspace/:path*', '/admin/:path*'];
+
 const nextConfig: NextConfig = {
   // CommonJS / native modules that must NOT be bundled by webpack/turbopack.
   // (`hnswlib-node` removido en Ola 0.D — el RAG ahora usa Neon pgvector.)
@@ -66,8 +93,12 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), geolocation=(), microphone=(self)',
+            value: PERMISSIONS_POLICY,
           },
+          // Aísla la ventana de las que la abran. `allow-popups` y no
+          // `same-origin`: el login OAuth y las descargas en pestaña nueva
+          // siguen pudiendo comunicarse con la ventana que los abre.
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
           // HSTS. Cierra la ventana de SSL-strip de la PRIMERA navegación en
           // claro (la CSP ya lleva `upgrade-insecure-requests`, pero eso sólo
           // aplica a subrecursos una vez cargada la página). Vive aquí y no en
@@ -91,6 +122,13 @@ const nextConfig: NextConfig = {
           // v10.1 viajan en ese CSP — ver `src/proxy.ts`.
         ],
       },
+      // CORP sólo donde la respuesta lleva datos de una empresa. Quedan fuera a
+      // propósito los recursos públicos (logo en correos, vistas previas al
+      // compartir) y /api/v1, que los clientes consumen desde otros orígenes.
+      ...PRIVATE_SOURCES.map((source) => ({
+        source,
+        headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'same-origin' }],
+      })),
     ];
   },
 };

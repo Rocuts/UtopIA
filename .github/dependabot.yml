@@ -1,0 +1,35 @@
+# Actualizaciones de dependencias agrupadas: un PR semanal de cambios menores y
+# otro de parches de seguridad, en vez de uno por paquete. Las versiones mayores
+# llegan sueltas porque se revisan una a una.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Bogota
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      menores-y-parches:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      seguridad:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Bogota
+    commit-message:
+      prefix: chore(ci)
+    groups:
+      actions:
+        patterns: ['*']

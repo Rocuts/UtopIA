@@ -84,10 +84,9 @@ export async function POST(req: NextRequest) {
     const result = await notificationsPort.dispatch(parsed.data as unknown as Parameters<typeof notificationsPort.dispatch>[0]);
     return NextResponse.json(result);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'dispatch_failed';
     console.error('[api/notifications/dispatch] error', err);
     return NextResponse.json(
-      { error: 'dispatch_failed', message },
+      { error: 'dispatch_failed' },
       { status: 500 },
     );
   }

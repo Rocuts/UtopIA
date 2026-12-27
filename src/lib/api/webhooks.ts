@@ -8,11 +8,14 @@
 // librería `standardwebhooks` de npm sin SDK propio.
 //
 // Anti-SSRF (OWASP API7): la URL del cliente se valida al registrar Y antes
-// de cada entrega — https puro, puerto 443, sin credenciales, sin IPs
-// privadas/loopback/link-local ni hosts internos.
+// de cada entrega — https puro, puerto 443, sin credenciales, sin IPs no
+// públicas ni hosts internos (`security/ssrf-guard`). Al entregar se comprueba
+// además la IP resuelta en la propia conexión (`security/ssrf-fetch`).
 // ---------------------------------------------------------------------------
 
 import { createHmac, randomBytes } from 'node:crypto';
+
+import { isPublicHost } from '@/lib/security/ssrf-guard';
 
 export const WEBHOOK_EVENT_TYPES = ['ping', 'trial_balance.processed'] as const;
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
@@ -56,32 +59,6 @@ export function buildEventEnvelope(
 // Validación de URL del endpoint (anti-SSRF)
 // ---------------------------------------------------------------------------
 
-const BLOCKED_HOST_SUFFIXES = ['.local', '.internal', '.localdomain'];
-const BLOCKED_HOSTS = new Set(['localhost', '0.0.0.0']);
-
-function isPrivateIpv4(host: string): boolean {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (!m) return false;
-  const [a, b] = [Number(m[1]), Number(m[2])];
-  if (a === 10 || a === 127 || a === 0) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 169 && b === 254) return true; // link-local / IMDS
-  return false;
-}
-
-function isPrivateIpv6(host: string): boolean {
-  // URL.hostname entrega IPv6 sin corchetes en Node; normalizamos por si acaso.
-  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
-  if (!h.includes(':')) return false;
-  if (h === '::1' || h === '::') return true;
-  if (h.startsWith('fc') || h.startsWith('fd')) return true; // fc00::/7
-  if (h.startsWith('fe8') || h.startsWith('fe9') || h.startsWith('fea') || h.startsWith('feb')) {
-    return true; // fe80::/10
-  }
-  return false;
-}
-
 export function validateWebhookUrl(
   raw: string,
 ): { ok: true; url: URL } | { ok: false; reason: string } {
@@ -102,13 +79,7 @@ export function validateWebhookUrl(
     return { ok: false, reason: 'Solo se permite el puerto 443.' };
   }
 
-  const host = url.hostname.toLowerCase();
-  if (
-    BLOCKED_HOSTS.has(host) ||
-    BLOCKED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix)) ||
-    isPrivateIpv4(host) ||
-    isPrivateIpv6(host)
-  ) {
+  if (!isPublicHost(url.hostname)) {
     return { ok: false, reason: 'El host apunta a una red privada o local.' };
   }
 

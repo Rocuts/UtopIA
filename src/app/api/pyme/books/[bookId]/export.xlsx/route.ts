@@ -1,8 +1,10 @@
 import ExcelJS from 'exceljs';
 import { NextResponse, type NextRequest } from 'next/server';
+import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
 import * as repo from '@/lib/db/pyme';
 import { assertBookOwned, HttpError } from '../../../_lib/ownership';
+import { neutralizeWorkbookText } from '@/lib/export/formula-guard';
 import { requireAuthSession } from '@/lib/auth/require-session';
 
 // ---------------------------------------------------------------------------
@@ -122,6 +124,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext) {
       margenCell.font = { color: { argb: margen >= 0 ? 'FF1A7A4A' : 'FFB71C1C' } };
     }
 
+    neutralizeWorkbookText(wb);
     const buffer = await wb.xlsx.writeBuffer();
     const safeBookName = book.name.replace(/[^a-zA-Z0-9\-_]/g, '_').slice(0, 40);
 
@@ -134,6 +137,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext) {
       },
     });
   } catch (err) {
+    const unauth = workspaceAuthResponse(err);
+    if (unauth) return unauth;
     if (err instanceof HttpError) {
       return NextResponse.json({ ok: false, error: err.message }, { status: err.status });
     }
