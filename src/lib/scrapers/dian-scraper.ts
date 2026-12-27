@@ -49,7 +49,12 @@
 
 import { createHash } from 'node:crypto';
 import { nesimoDiaHabilDian, tieneCoberturaPlazosDian } from '@/data/calendars/festivos';
+import { digitToBusinessDay, fechaMasTempranaPorUltimoDigito } from '@/data/calendars/reglas-nit';
 import type { NationalDeadline } from '@/data/calendars/types';
+
+// Las reglas por dígito viven en un módulo puro; se reexportan para los
+// consumidores que ya las importaban de aquí.
+export { digitToBusinessDay, fechaMasTempranaPorUltimoDigito };
 
 const COMUNICADO_URL =
   'https://www.dian.gov.co/Prensa/Paginas/NG-Comunicado-de-Prensa-128-2025.aspx';
@@ -87,25 +92,6 @@ export function tieneFestivosVerificados(year: number, month: number): boolean {
  */
 export function nthBusinessDay(year: number, month: number, n: number): string {
   return nesimoDiaHabilDian(year, month, n);
-}
-
-/**
- * Convierte el dígito de NIT al día hábil del mes según convención DIAN.
- *
- * Decreto 2229/2023 (compilado en el DUR 1625/2016), arts. 1.6.1.13.2.12 y
- * 1.6.1.13.2.33: dígito 1 = 7º hábil, dígito 2 = 8º, …, dígito 9 = 15º,
- * dígito 0 = 16º (último). Vence en orden ascendente.
- * https://normograma.dian.gov.co/dian/compilacion/docs/decreto_2229_2023.htm
- *
- * FUENTE ÚNICA. `src/data/calendars/nacional-2026.ts` tenía su propia copia de
- * esta regla, invertida, y de ahí salían todos los vencimientos del calendario
- * nacional. Cualquier consumidor nuevo importa esta función; no la reimplementa.
- */
-export function digitToBusinessDay(digit: number): number {
-  if (!Number.isInteger(digit) || digit < 0 || digit > 9) {
-    throw new Error(`Dígito NIT inválido: ${digit}`);
-  }
-  return digit === 0 ? 16 : digit + 6;
 }
 
 interface ScrapedSource {
@@ -314,27 +300,6 @@ export function rentaPNPorDosDigitos(dosDigitos: number): string {
     if (dosDigitos >= desde && dosDigitos <= hasta) return iso;
   }
   throw new Error(`Sin fecha de renta PN para los dos últimos dígitos ${dosDigitos}`);
-}
-
-/**
- * Comprime una tabla indexada por los DOS últimos dígitos del NIT al shape
- * `nitDigit: 0–9` de `NationalDeadline`, devolviendo la fecha MÁS TEMPRANA
- * compatible con ese último dígito.
- *
- * Un solo dígito no determina el plazo, así que hay que elegir un
- * representante. La elección no es simétrica: publicar una fecha ANTERIOR a la
- * legal sólo adelanta la presentación; publicar una POSTERIOR produce
- * extemporaneidad (Art. 641 / Art. 651 E.T.). Por eso siempre el mínimo.
- */
-export function fechaMasTempranaPorUltimoDigito(
-  ultimoDigito: number,
-  lookup: (dosDigitos: number) => string,
-): string {
-  if (!Number.isInteger(ultimoDigito) || ultimoDigito < 0 || ultimoDigito > 9) {
-    throw new Error(`Último dígito inválido: ${ultimoDigito}`);
-  }
-  const fechas = Array.from({ length: 10 }, (_, decena) => lookup(decena * 10 + ultimoDigito));
-  return fechas.slice().sort()[0]!;
 }
 
 /** Renta Personas Naturales comprimida al shape `nitDigit: 0–9`. */
@@ -595,6 +560,9 @@ export function buildDeadlines2026(): NationalDeadline[] {
   ];
 }
 
+/** Años con comunicado oficial configurado en este módulo. */
+export const ANIOS_CON_COMUNICADO: readonly number[] = [2026];
+
 /**
  * Ejecuta el scraping del calendario DIAN para `year`. Devuelve `null`
  * si la fuente oficial no responde o cambió su formato (en cuyo caso
@@ -606,7 +574,7 @@ export function buildDeadlines2026(): NationalDeadline[] {
 export async function scrapeDIANCalendar(
   year: number,
 ): Promise<ScrapeResult | null> {
-  if (year !== 2026) {
+  if (!ANIOS_CON_COMUNICADO.includes(year)) {
     console.warn(
       `[scraper] Solo soportado año 2026 (Comunicado 128/2025). Recibido: ${year}`,
     );

@@ -32,9 +32,8 @@ import {
   getMunicipalCalendar,
   getAvailableCities,
   aplicaATipoContribuyente,
-  OBLIGACIONES_NACIONALES_NO_CUBIERTAS_2026,
-  FAMILIAS_SOLO_ESTATICAS_2026,
-  CURRENT_YEAR,
+  getFamiliasSoloEstaticas,
+  getObligacionesNoCubiertas,
   type NationalDeadline,
   type CityCalendar,
 } from '@/data/calendars';
@@ -117,6 +116,7 @@ function formatMunicipalCalendar(cal: CityCalendar): string {
     `## Obligaciones Municipales — ${cal.city} (${cal.department})`,
     `Fuente oficial: ${cal.officialUrl}`,
     `Última verificación: ${cal.lastVerified}\n`,
+    ...(cal.sinResolucion ? [`⚠️ ${cal.sinResolucion}\n`] : []),
   ];
 
   // Group by obligation
@@ -163,8 +163,8 @@ export async function getTaxCalendar(
   // El snapshot del cron no produce todas las familias: se completan desde el
   // dataset estático (verified:false) sólo cuando la fuente no trae ninguna fila.
   let nationalRows = verifiedSource.deadlines;
-  if (fromSnapshot && year === CURRENT_YEAR) {
-    for (const { familia, filas } of FAMILIAS_SOLO_ESTATICAS_2026) {
+  if (fromSnapshot) {
+    for (const { familia, filas } of getFamiliasSoloEstaticas(year)) {
       if (!nationalRows.some((d) => familia.test(d.obligation))) {
         nationalRows = [...nationalRows, ...filas()];
       }
@@ -220,7 +220,8 @@ export async function getTaxCalendar(
 
   // Municipal supplement — independent of national verification status,
   // because municipal data is still static-only.
-  if (!hasLocalMunicipal && city) {
+  // `sinResolucion`: hay entrada local pero el municipio no ha fijado el año.
+  if (city && (!localMunicipal || localMunicipal.sinResolucion)) {
     searches.push(
       searchWeb(
         `calendario tributario ${city} ${year} ICA industria comercio predial plazos vencimiento`,
@@ -269,10 +270,7 @@ export async function getTaxCalendar(
       `. CITA la fuente al usuario en tu respuesta (ej. "Según ${decreeRef}…"). Puedes presentarlas como definitivas.`
     : `⚠️ FECHAS NO VERIFICADAS: estas fechas se calculan con la regla de días hábiles del decreto o por patrón histórico y NO fueron confrontadas con la tabla oficial. DEBES advertir al usuario "Fecha estimada — confirmar con DIAN antes de comprometer al cliente" y recomendar verificar en https://www.dian.gov.co antes de presentar declaraciones. No las presentes como fechas oficiales del decreto.`;
 
-  const noCubiertas =
-    year === CURRENT_YEAR
-      ? OBLIGACIONES_NACIONALES_NO_CUBIERTAS_2026.map((o) => `- ${o}`).join('\n')
-      : '';
+  const noCubiertas = getObligacionesNoCubiertas(year).map((o) => `- ${o}`).join('\n');
 
   return {
     nitLastDigit,

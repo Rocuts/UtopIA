@@ -7,11 +7,14 @@
  *
  * Flow:
  *   1. Verifica auth — sin CRON_SECRET o bearer incorrecto → 401.
- *   2. Llama scrapeDIANCalendar(2026) — devuelve { deadlines, source, sourceUrl, hash }.
- *   3. Compara hash con la última row persistida (year=2026, slug='national'):
+ *   2. Toma el año en curso en Bogotá. Si el scraper no tiene comunicado oficial
+ *      de ese año, responde `sin_fuente_oficial` y no escribe: la app sirve el
+ *      calendario calculado de src/data/calendars.
+ *   3. Llama scrapeDIANCalendar(año) — devuelve { deadlines, source, sourceUrl, hash }.
+ *   4. Compara hash con la última row persistida (ese año, slug='national'):
  *        - hash idéntico → solo refresh `lastVerifiedAt` (la fuente sigue viva).
  *        - hash distinto → INSERT nueva row (mantenemos historial completo).
- *   4. Reporta acción + duración para telemetría/observability.
+ *   5. Reporta acción + duración para telemetría/observability.
  *
  * Failure modes:
  *   - scraper_failed (502) → DIAN inalcanzable o cambió formato.
@@ -26,7 +29,8 @@ import type { NextRequest } from 'next/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { verifiedCalendars } from '@/lib/db/schema';
-import { scrapeDIANCalendar } from '@/lib/scrapers/dian-scraper';
+import { anioBogota } from '@/data/calendars/vigencia';
+import { ANIOS_CON_COMUNICADO, scrapeDIANCalendar } from '@/lib/scrapers/dian-scraper';
 import { checkCronAuth } from '@/lib/security/cron-auth';
 
 export const maxDuration = 60;
@@ -41,7 +45,18 @@ export async function GET(req: NextRequest) {
   const startedAt = Date.now();
 
   try {
-    const scraped = await scrapeDIANCalendar(2026);
+    const year = anioBogota();
+    if (!ANIOS_CON_COMUNICADO.includes(year)) {
+      console.warn(`[cron.calendar-sync] sin comunicado DIAN configurado para ${year}`);
+      return Response.json({
+        ok: true,
+        action: 'sin_fuente_oficial',
+        year,
+        durationMs: Date.now() - startedAt,
+      });
+    }
+
+    const scraped = await scrapeDIANCalendar(year);
     if (!scraped) {
       console.error(
         '[cron.calendar-sync] scraping failed — DIAN source unreachable or format changed',
@@ -62,7 +77,7 @@ export async function GET(req: NextRequest) {
       })
       .from(verifiedCalendars)
       .where(
-        and(eq(verifiedCalendars.year, 2026), eq(verifiedCalendars.slug, 'national')),
+        and(eq(verifiedCalendars.year, year), eq(verifiedCalendars.slug, 'national')),
       )
       .orderBy(desc(verifiedCalendars.lastVerifiedAt))
       .limit(1);
@@ -85,7 +100,7 @@ export async function GET(req: NextRequest) {
 
     // Hash distinto (o primera vez) — insertar nueva row (historial inmutable).
     await db.insert(verifiedCalendars).values({
-      year: 2026,
+      year,
       slug: 'national',
       decreeNumber: 'Decreto 2229 de 2023',
       decreeHash: scraped.hash,

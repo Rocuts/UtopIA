@@ -8,11 +8,11 @@
  *     el cron guarda `buildDeadlines2026()`, cuyas filas son calculadas y
  *     llevan `verified: false`. Quien presente las fechas debe mirar el flag
  *     de cada fila (ver src/lib/tools/tax-calendar.ts).
- *   2. `static-fallback` — `NACIONAL_2026` en `src/data/calendars/`,
+ *   2. `static-fallback` — calendario del año pedido en `src/data/calendars/`,
  *     marcado `verified=false`. Garantiza que el tool LLM siempre tenga
  *     algo que devolver, aun antes del primer cron run.
- *   3. `none` — solo si el static también está vacío (no debería ocurrir
- *     en producción).
+ *   3. `none` — no hay calendario para ese año. Se devuelve vacío: nunca se
+ *     responde con las fechas de otro año.
  *
  * Cache in-memory de 1 hora por proceso. El cron invalida explícitamente
  * vía `invalidateCache()` después de escribir nuevas rows. La caché es
@@ -45,20 +45,12 @@ export interface CalendarSourceResult {
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hora
 
 interface CacheEntry {
-  year: number;
   result: CalendarSourceResult;
   cachedAt: number;
 }
 
-let cachedNational: CacheEntry | null = null;
-
-function isCacheFresh(entry: CacheEntry | null, year: number): entry is CacheEntry {
-  return (
-    entry !== null &&
-    entry.year === year &&
-    Date.now() - entry.cachedAt < CACHE_TTL_MS
-  );
-}
+// Una entrada por año: en diciembre se consultan dos a la vez.
+const cachedNational = new Map<number, CacheEntry>();
 
 /**
  * Devuelve el calendario nacional verificado para `year`. Garantizado a
@@ -68,8 +60,9 @@ function isCacheFresh(entry: CacheEntry | null, year: number): entry is CacheEnt
 export async function getVerifiedNational(
   year: number,
 ): Promise<CalendarSourceResult> {
-  if (isCacheFresh(cachedNational, year)) {
-    return cachedNational.result;
+  const cached = cachedNational.get(year);
+  if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
+    return cached.result;
   }
 
   // Intento 1: Postgres
@@ -95,7 +88,7 @@ export async function getVerifiedNational(
         verifiedAt: row.lastVerifiedAt,
         decreeNumber: row.decreeNumber,
       };
-      cachedNational = { year, result, cachedAt: Date.now() };
+      cachedNational.set(year, { result, cachedAt: Date.now() });
       return result;
     }
   } catch (err) {
@@ -112,11 +105,11 @@ export async function getVerifiedNational(
     deadlines,
     source: deadlines.length > 0 ? 'static-fallback' : 'none',
     verifiedAt: null,
-    decreeNumber: 'Decreto 2229 de 2023',
+    decreeNumber: deadlines.length > 0 ? 'Decreto 2229 de 2023' : null,
   };
   // Cacheamos el fallback también — evita martillar la DB cuando aún no hay
   // rows. El cron invalida al insertar la primera versión verificada.
-  cachedNational = { year, result, cachedAt: Date.now() };
+  cachedNational.set(year, { result, cachedAt: Date.now() });
   return result;
 }
 
@@ -125,5 +118,5 @@ export async function getVerifiedNational(
  * una nueva row en `verified_calendars`, o desde tests.
  */
 export function invalidateCache(): void {
-  cachedNational = null;
+  cachedNational.clear();
 }

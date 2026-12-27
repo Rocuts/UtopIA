@@ -11,6 +11,24 @@
 /** Tipo de contribuyente que consulta el calendario (contrato de la tool). */
 export type CalendarTaxpayerType = 'persona_juridica' | 'persona_natural' | 'gran_contribuyente';
 
+/** De dónde sale una fecha que nadie ha confrontado con la tabla oficial. */
+export type EstadoFecha =
+  | 'calculado_decreto_2229'
+  | 'calculado_regla_exogena'
+  | 'coincide_publicacion_dian'
+  | 'plazo_legal';
+
+/** Texto que acompaña a la fecha. `notes` empieza siempre por él. */
+export const ETIQUETA_ESTADO_FECHA: Readonly<Record<EstadoFecha, string>> = {
+  calculado_decreto_2229:
+    'Calculado según Decreto 2229 de 2023, pendiente de confirmación por la DIAN.',
+  calculado_regla_exogena:
+    'Calculado con la regla de días hábiles observada en la tabla de exógena de 2026, pendiente de confirmación por la DIAN.',
+  coincide_publicacion_dian:
+    'Calculado según Decreto 2229 de 2023; coincide con los vencimientos de enero de 2027 que publicó la DIAN, consultados en fuentes secundarias.',
+  plazo_legal: 'Plazo fijado directamente por la ley, no por la DIAN.',
+};
+
 export interface NationalDeadline {
   /** Nombre de la obligación ("Declaración de Renta PJ", "IVA Bimestral B1") */
   obligation: string;
@@ -30,6 +48,8 @@ export interface NationalDeadline {
    * Cualquier respuesta al usuario DEBE incluir disclaimer cuando verified=false.
    */
   verified?: boolean;
+  /** Origen de la fecha. No implica `verified`: ver ETIQUETA_ESTADO_FECHA. */
+  estado?: EstadoFecha;
   /**
    * Tipos de contribuyente a los que aplica la obligación. Ausente = se infiere
    * del nombre de la obligación (ver `aplicaATipoContribuyente` en ./index.ts);
@@ -61,6 +81,11 @@ export interface CityCalendar {
   /** Fecha de última verificación ISO */
   lastVerified: string;
   deadlines: MunicipalDeadline[];
+  /**
+   * Presente cuando el municipio NO tiene resolución del año con fuentes
+   * coincidentes: el calendario es N/D y se debe buscar en la fuente oficial.
+   */
+  sinResolucion?: string;
 }
 
 // --- Configuración del año ---
@@ -69,8 +94,8 @@ export interface YearCalendar {
   year: number;
   /** Decreto que establece el calendario nacional */
   nationalDecree: string;
-  /** Valor de la UVT para el año */
-  uvt: number;
+  /** UVT expedida para el año; `null` = N/D (sólo hay proyecto o nada). */
+  uvt: number | null;
   /** Resolución que fija la UVT */
   uvtResolution: string;
   /** Fecha de última actualización de este archivo */

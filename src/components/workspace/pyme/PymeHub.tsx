@@ -168,7 +168,7 @@ export function PymeHub() {
     now.getFullYear(),
     now.getMonth() + 1,
   );
-  const { upcoming, loading: deadlinesLoading } = usePymeDeadlines(now.getFullYear());
+  const { upcoming, loading: deadlinesLoading } = usePymeDeadlines();
 
   const totals = summary?.totals ?? null;
   // Umbral de NO responsable de IVA / INC (3.500 UVT). No es el tope del

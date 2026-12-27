@@ -27,26 +27,29 @@ const BOGOTA: CityCalendar = {
   city: 'Bogotá',
   department: 'Cundinamarca',
   officialUrl: 'https://www.shd.gov.co/',
-  lastVerified: '2026-01-15',
+  lastVerified: '2026-12-27',
   deadlines: [
     // ── ICA Régimen Común (Bimestral) ──
-    { obligation: 'ICA Bimestral', period: 'Bimestre 1 (Ene-Feb)', dueDate: '2026-03-18', regime: 'Común', notes: 'Último dígito NIT determina día exacto (consultar SHD)' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 2 (Mar-Abr)', dueDate: '2026-05-19', regime: 'Común' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 3 (May-Jun)', dueDate: '2026-07-17', regime: 'Común' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 4 (Jul-Ago)', dueDate: '2026-09-18', regime: 'Común' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 5 (Sep-Oct)', dueDate: '2026-11-18', regime: 'Común' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: '2027-01-19', regime: 'Común' },
+    // Resolución SDH-000195 del 12-dic-2025: fecha única, sin escalonar por NIT.
+    // Es la misma tabla del ancla fiscal (fiscal-anchor/dian-calendar.ts).
+    { obligation: 'ICA Bimestral', period: 'Bimestre 1 (Ene-Feb)', dueDate: '2026-04-10', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 2 (Mar-Abr)', dueDate: '2026-06-12', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 3 (May-Jun)', dueDate: '2026-08-21', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 4 (Jul-Ago)', dueDate: '2026-10-09', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 5 (Sep-Oct)', dueDate: '2026-12-11', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: '2027-02-12', regime: 'Común' },
 
     // ── ICA Régimen Simplificado (Anual) ──
     { obligation: 'ICA Anual', period: 'Año gravable 2025', dueDate: '2026-03-20', regime: 'Simplificado', notes: 'Contribuyentes con ingresos < 3,500 UVT' },
 
     // ── Retención de ICA (ReteICA) — Bimestral ──
+    // Contrastado sólo el bimestre 6 (Resolución SDH-000195 de 2025).
     { obligation: 'Retención de ICA', period: 'Bimestre 1', dueDate: '2026-03-18', notes: 'Agentes de retención de ICA' },
     { obligation: 'Retención de ICA', period: 'Bimestre 2', dueDate: '2026-05-19' },
     { obligation: 'Retención de ICA', period: 'Bimestre 3', dueDate: '2026-07-17' },
     { obligation: 'Retención de ICA', period: 'Bimestre 4', dueDate: '2026-09-18' },
     { obligation: 'Retención de ICA', period: 'Bimestre 5', dueDate: '2026-11-18' },
-    { obligation: 'Retención de ICA', period: 'Bimestre 6', dueDate: '2027-01-19' },
+    { obligation: 'Retención de ICA', period: 'Bimestre 6', dueDate: '2027-01-15' },
 
     // ── Predial Unificado ──
     { obligation: 'Predial Unificado', period: 'Pago con descuento', dueDate: '2026-04-17', notes: 'Descuento ~10% por pronto pago' },
@@ -79,12 +82,13 @@ const MEDELLIN: CityCalendar = {
     { obligation: 'ICA Bimestral', period: 'Bimestre 3 (May-Jun)', dueDate: '2026-07-15', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 4 (Jul-Ago)', dueDate: '2026-09-15', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 5 (Sep-Oct)', dueDate: '2026-11-13', regime: 'Común' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: '2027-01-15', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: 'pendiente', regime: 'Común', notes: 'N/D: fecha de enero de 2027 sin fuentes coincidentes. Confirme en la Secretaría de Hacienda.' },
 
     { obligation: 'ICA Anual', period: 'Año gravable 2025', dueDate: '2026-04-30', regime: 'Simplificado' },
 
     // ── Retención de ICA ──
     { obligation: 'Retención de ICA', period: 'Mensual (cada mes)', dueDate: 'pendiente', notes: 'Generalmente antes del 15 del mes siguiente. Verificar decreto municipal.' },
+    { obligation: 'Retención de ICA', period: 'Bimestre 6 (Nov-Dic)', dueDate: '2027-01-20', notes: 'Según fuentes secundarias coincidentes (consulta del 27-dic-2026).' },
 
     // ── Predial ──
     { obligation: 'Predial Unificado', period: 'Pago total con descuento', dueDate: '2026-03-31', notes: 'Descuento por pronto pago ~10%' },
@@ -112,7 +116,7 @@ const CALI: CityCalendar = {
     { obligation: 'ICA Bimestral', period: 'Bimestre 3 (May-Jun)', dueDate: '2026-07-15', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 4 (Jul-Ago)', dueDate: '2026-09-15', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 5 (Sep-Oct)', dueDate: '2026-11-16', regime: 'Común' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: '2027-01-15', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: 'pendiente', regime: 'Común', notes: 'N/D: fecha de enero de 2027 sin fuentes coincidentes. Confirme en la Secretaría de Hacienda.' },
 
     { obligation: 'ICA Anual', period: 'Año gravable 2025', dueDate: '2026-04-30', regime: 'Simplificado' },
 
@@ -140,7 +144,7 @@ const BARRANQUILLA: CityCalendar = {
     { obligation: 'ICA Bimestral', period: 'Bimestre 3 (May-Jun)', dueDate: '2026-07-20', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 4 (Jul-Ago)', dueDate: '2026-09-18', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 5 (Sep-Oct)', dueDate: '2026-11-20', regime: 'Común' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: '2027-01-20', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: 'pendiente', regime: 'Común', notes: 'N/D: fecha de enero de 2027 sin fuentes coincidentes. Confirme en la Secretaría de Hacienda.' },
 
     { obligation: 'ICA Anual', period: 'Año gravable 2025', dueDate: '2026-04-30', regime: 'Simplificado' },
 
@@ -166,7 +170,7 @@ const CARTAGENA: CityCalendar = {
     { obligation: 'ICA Bimestral', period: 'Bimestre 3 (May-Jun)', dueDate: '2026-07-20', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 4 (Jul-Ago)', dueDate: '2026-09-18', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 5 (Sep-Oct)', dueDate: '2026-11-20', regime: 'Común' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: '2027-01-20', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: 'pendiente', regime: 'Común', notes: 'N/D: fecha de enero de 2027 sin fuentes coincidentes. Confirme en la Secretaría de Hacienda.' },
 
     { obligation: 'ICA Anual', period: 'Año gravable 2025', dueDate: '2026-05-15', regime: 'Simplificado' },
 
@@ -190,7 +194,7 @@ const BUCARAMANGA: CityCalendar = {
     { obligation: 'ICA Bimestral', period: 'Bimestre 3 (May-Jun)', dueDate: '2026-07-17', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 4 (Jul-Ago)', dueDate: '2026-09-17', regime: 'Común' },
     { obligation: 'ICA Bimestral', period: 'Bimestre 5 (Sep-Oct)', dueDate: '2026-11-17', regime: 'Común' },
-    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: '2027-01-18', regime: 'Común' },
+    { obligation: 'ICA Bimestral', period: 'Bimestre 6 (Nov-Dic)', dueDate: 'pendiente', regime: 'Común', notes: 'N/D: fecha de enero de 2027 sin fuentes coincidentes. Confirme en la Secretaría de Hacienda.' },
 
     { obligation: 'ICA Anual', period: 'Año gravable 2025', dueDate: '2026-04-30', regime: 'Simplificado' },
 
