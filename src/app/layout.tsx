@@ -7,6 +7,8 @@ import { Zalando_Sans } from 'next/font/google';
 import './globals.css';
 import SmoothScroll from '@/components/layout/SmoothScroll';
 import { LanguageProvider } from '@/context/LanguageContext';
+import { ModoSinBaseProvider } from '@/context/ModoSinBaseContext';
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
 import { ThemeProvider, THEME_INIT_SCRIPT } from '@/components/providers/ThemeProvider';
 
 const zalando = Zalando_Sans({
@@ -193,7 +195,9 @@ export default async function RootLayout({
         />
         <ThemeProvider>
           <LanguageProvider>
-            <SmoothScroll>{children}</SmoothScroll>
+            <ModoSinBaseProvider activo={esModoSinBase()}>
+              <SmoothScroll>{children}</SmoothScroll>
+            </ModoSinBaseProvider>
           </LanguageProvider>
         </ThemeProvider>
       </body>

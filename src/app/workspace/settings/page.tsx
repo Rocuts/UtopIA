@@ -15,10 +15,14 @@ import { Section } from '@/components/settings/Section';
 import { Page } from '@/components/workspace/accounting/ui';
 import { ERPConnector } from '@/components/workspace/ERPConnector';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { cn } from '@/lib/utils';
 
 const SECTIONS = ['apariencia', 'conexiones', 'plan', 'seguridad', 'privacidad', 'restablecer'] as const;
 type SectionId = (typeof SECTIONS)[number];
+
+/** Conexiones, plan, cuenta y solicitudes de datos viven en la base. */
+const SIN_BASE: readonly SectionId[] = ['apariencia', 'restablecer'];
 
 function subscribe(onChange: () => void) {
   window.addEventListener('hashchange', onChange);
@@ -36,7 +40,9 @@ function currentSection(): SectionId {
 export default function SettingsPage() {
   const { t } = useLanguage();
   const s = t.workspace.settings;
-  const active = useSyncExternalStore(subscribe, currentSection, () => 'apariencia' as const);
+  const sections = useModoSinBase() ? SIN_BASE : SECTIONS;
+  const requested = useSyncExternalStore(subscribe, currentSection, () => 'apariencia' as const);
+  const active = sections.includes(requested) ? requested : 'apariencia';
   const labels: Record<SectionId, string> = {
     apariencia: s.navAppearance,
     conexiones: s.navConnections,
@@ -51,7 +57,7 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
         <nav aria-label={s.sections} className="lg:sticky lg:top-8">
           <ul className="grid grid-cols-2 gap-x-2 border-y border-n-200 py-2 sm:grid-cols-3 lg:grid-cols-1 lg:border-y-0 lg:py-0">
-            {SECTIONS.map((id) => (
+            {sections.map((id) => (
               <li key={id}>
                 <a
                   href={`#${id}`}

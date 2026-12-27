@@ -1,3 +1,5 @@
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
+
 // ---------------------------------------------------------------------------
 // isAuthConfigured — única fuente de verdad del contrato de fases de auth.
 //
@@ -30,9 +32,14 @@
  */
 const SECRET_VARS = ['BETTER_AUTH_SECRET', 'AUTH_SECRET', 'BETTER_AUTH_SECRETS'] as const;
 
-export type AuthSecretEnv = Partial<Record<(typeof SECRET_VARS)[number], string | undefined>>;
+export type AuthSecretEnv = Partial<
+  Record<(typeof SECRET_VARS)[number] | 'UTOPIA_CLAVE_ACCESO', string | undefined>
+>;
 
 /** `env` sólo se inyecta en tests y en los asserts de arranque. */
 export function isAuthConfigured(env: AuthSecretEnv = process.env as AuthSecretEnv): boolean {
+  // Sin base no hay usuarios que validar: la puerta es la clave de acceso
+  // (src/lib/acceso/puerta.ts), que el proxy exige en todas las rutas.
+  if (esModoSinBase(env)) return false;
   return SECRET_VARS.some((name) => Boolean(env[name]));
 }

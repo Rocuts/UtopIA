@@ -1,4 +1,5 @@
 import 'server-only';
+import { hayBase } from '@/lib/config/modo-sin-base';
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 
@@ -74,7 +75,7 @@ export async function registerIssuedFile(file: IssuedFile): Promise<FileReceiptO
 
 async function store(file: IssuedFile): Promise<boolean> {
   const signer = getActiveSigner();
-  if (!signer || !process.env.DATABASE_URL || !file.workspaceId) return false;
+  if (!signer || !hayBase() || !file.workspaceId) return false;
   const fileSha256 = createHash('sha256').update(file.bytes).digest('hex');
   const signed = signFileReceipt(
     {
@@ -143,7 +144,7 @@ export type PublicReceiptLookup =
  * NIT ni cifras, y el workspace no sale de la base.
  */
 export async function lookupFileReceipt(fileSha256: string): Promise<PublicReceiptLookup> {
-  if (!process.env.DATABASE_URL) return { ok: false, reason: 'unavailable' };
+  if (!hayBase()) return { ok: false, reason: 'unavailable' };
   if (!SHA256_HEX.test(fileSha256)) return { ok: false, reason: 'not_found' };
   try {
     const [row] = await getDb()

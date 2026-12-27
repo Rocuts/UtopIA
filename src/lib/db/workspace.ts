@@ -2,6 +2,7 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { eq, and, asc, isNull } from 'drizzle-orm';
 import { isAuthConfigured } from '@/lib/auth/enabled';
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
 import { getDb } from './client';
 import { workspaces, type Workspace } from './schema';
 
@@ -158,6 +159,7 @@ function isNullUserId() {
 }
 
 export async function getCurrentWorkspaceId(): Promise<string | null> {
+  if (esModoSinBase()) return null;
   const session = await getAuthSession();
   if (session) {
     const db = getDb();
@@ -211,6 +213,7 @@ const UUID_V4_RE =
  * Cookie path: resolves via httpOnly cookie (fase 1 only).
  */
 export async function requireWorkspace(): Promise<Workspace | null> {
+  if (esModoSinBase()) return null;
   const db = getDb();
 
   const session = await getAuthSession();

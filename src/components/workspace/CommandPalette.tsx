@@ -6,9 +6,10 @@ import { MagnifyingGlassIcon } from '@/components/ui/icons';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { trapTabKey } from '@/hooks/useFocusTrap';
 import { listConversations } from '@/lib/storage/conversation-history';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { cn } from '@/lib/utils';
 import { caseName } from './chat/CaseHeader';
-import { NAV } from './shell/nav-map';
+import { navVisible } from './shell/nav-map';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -119,8 +120,9 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
 
   // Build static items -------------------------------------------------------
 
+  const sinBase = useModoSinBase();
   const staticItems = useMemo<CommandItem[]>(() => {
-    const screens = NAV.flatMap((section) => [
+    const screens = navVisible(sinBase).flatMap((section) => [
       section,
       ...(section.children ?? []).map((child) => ({ ...child, parent: section[language] })),
     ]);
@@ -144,7 +146,7 @@ export function CommandPalette({ isOpen, onClose, language, onAction }: CommandP
         section: 'usecases',
       })),
     ];
-  }, [t, language]);
+  }, [t, language, sinBase]);
 
   // Load recent conversations ------------------------------------------------
 

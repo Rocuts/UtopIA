@@ -11,6 +11,7 @@ import { CaretDownIcon, ListIcon, XIcon } from '@/components/ui/icons';
 import { InsightInboxButton } from '@/components/notifications/InsightInboxButton';
 import { useTheme, type Theme } from '@/components/providers/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useMenuKeys } from '@/hooks/useMenuKeys';
 import { authClient } from '@/lib/auth/client';
@@ -108,6 +109,7 @@ function UserMenu() {
   // menú ofrece "Iniciar sesión" en vez de un logout muerto.
   const { data: session } = authClient.useSession();
   const sessionUser = session?.user ?? null;
+  const sinBase = useModoSinBase();
 
   const initials = sessionUser?.name
     ? sessionUser.name
@@ -124,11 +126,21 @@ function UserMenu() {
     router.push('/login');
   };
 
+  const leave = async () => {
+    await fetch('/api/acceso', { method: 'DELETE' }).catch(() => null);
+    window.location.assign('/acceso');
+  };
+
   const labels = {
     settings: language === 'es' ? 'Configuración' : 'Settings',
     signOut: language === 'es' ? 'Cerrar sesión' : 'Sign out',
     signIn: language === 'es' ? 'Iniciar sesión' : 'Sign in',
     anonymous: language === 'es' ? 'Sesión anónima' : 'Anonymous session',
+    trial:
+      language === 'es'
+        ? 'Versión de pruebas. Todo se guarda sólo en este navegador.'
+        : 'Trial version. Everything is saved only in this browser.',
+    leave: language === 'es' ? 'Salir' : 'Leave',
     menu: language === 'es' ? 'Menú de usuario' : 'User menu',
     lastReport: language === 'es' ? 'Último informe' : 'Latest report',
   };
@@ -212,7 +224,19 @@ function UserMenu() {
               className="my-1 mx-2 h-px bg-n-200"
               aria-hidden="true"
             />
-            {sessionUser ? (
+            {sinBase ? (
+              <>
+                <p className="max-w-60 px-3 py-2 text-xs leading-normal text-n-700">{labels.trial}</p>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={leave}
+                  className="flex w-full items-center px-3 py-2 text-left text-sm text-n-800 transition-colors hover:bg-n-100"
+                >
+                  {labels.leave}
+                </button>
+              </>
+            ) : sessionUser ? (
               <>
                 <div className="px-3 py-2 text-xs text-n-600 truncate" aria-hidden="true">
                   {sessionUser.email}
@@ -263,6 +287,7 @@ export interface EliteHeaderProps {
 
 export function EliteHeader({ menuOpen, onToggleMenu }: EliteHeaderProps) {
   const { language } = useLanguage();
+  const sinBase = useModoSinBase();
   const es = language === 'es';
 
   return (
@@ -292,7 +317,9 @@ export function EliteHeader({ menuOpen, onToggleMenu }: EliteHeaderProps) {
       <EquationBar />
 
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        <InsightInboxButton className="text-bar-muted hover:bg-white/10 hover:text-bar-fg focus-visible:ring-bar-gold" />
+        {!sinBase && (
+          <InsightInboxButton className="text-bar-muted hover:bg-white/10 hover:text-bar-fg focus-visible:ring-bar-gold" />
+        )}
         <UserMenu />
       </div>
     </header>

@@ -1,4 +1,5 @@
 import 'server-only';
+import { hayBase } from '@/lib/config/modo-sin-base';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 
@@ -34,7 +35,7 @@ import type { SignedReportDeclaration } from './signed-declaration';
 
 /** Workspace de la sesión para leer/escribir versiones; null si no hay DB o tenant. */
 export async function resolveReportWorkspaceId(): Promise<string | null> {
-  if (!process.env.DATABASE_URL) return null;
+  if (!hayBase()) return null;
   try {
     return (await getCurrentWorkspaceId()) ?? null;
   } catch {
@@ -74,7 +75,7 @@ export async function persistFinancialReportVersion(args: {
   version: FinancialReportVersionData;
   controlTotals: unknown;
 }): Promise<PersistVersionOutcome> {
-  if (!process.env.DATABASE_URL) return { status: 'not_persisted', reason: 'no_database' };
+  if (!hayBase()) return { status: 'not_persisted', reason: 'no_database' };
   if (!args.workspaceId) return { status: 'not_persisted', reason: 'no_workspace' };
   const { report } = args.version;
   const title = `Informe financiero ${report.company?.name ?? ''} ${report.company?.fiscalPeriod ?? ''}`
@@ -142,7 +143,7 @@ export async function loadFinancialReportVersion(
   workspaceId: string | null,
   ref: ReportRef,
 ): Promise<LoadVersionOutcome> {
-  if (!process.env.DATABASE_URL || !workspaceId) return NOT_FOUND;
+  if (!hayBase() || !workspaceId) return NOT_FOUND;
   let rows: Array<{ id: string; data: unknown }>;
   try {
     rows = await getDb()

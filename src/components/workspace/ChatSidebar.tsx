@@ -20,6 +20,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { PaperclipIcon, XIcon } from '@/components/ui/icons';
 import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import {
   generateConversationId,
@@ -292,6 +293,7 @@ export interface ChatSidebarProps {
 
 export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
   const { language } = useLanguage();
+  const sinBase = useModoSinBase();
   const workspace = useWorkspace();
   const pathname = usePathname();
   const router = useRouter();
@@ -507,7 +509,7 @@ export function ChatSidebar({ open, onOpenChange }: ChatSidebarProps) {
 
       try {
         // Sólo los nombres: el servidor busca la llave de cada uno en su propia base.
-        const erpProviders = await connectedErpProviders();
+        const erpProviders = sinBase ? [] : await connectedErpProviders();
 
         const payload = {
           messages: history.map((m) => ({ id: m.id, role: m.role, content: m.content })),

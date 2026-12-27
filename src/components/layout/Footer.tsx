@@ -1,25 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { NAV } from '@/components/workspace/shell/nav-map';
+import { navVisible } from '@/components/workspace/shell/nav-map';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 
 const PRODUCT = ['contabilidad', 'escudo', 'verdad', 'valor', 'pyme'].map((s) => `/workspace/${s}`);
 
 export function Footer() {
   const { language, t } = useLanguage();
+  const sinBase = useModoSinBase();
   const groups = [
     {
       heading: t.footer.product,
-      links: NAV.filter((s) => PRODUCT.includes(s.href)).map((s) => ({ href: s.href, label: s[language] })),
+      links: navVisible(sinBase).filter((s) => PRODUCT.includes(s.href)).map((s) => ({ href: s.href, label: s[language] })),
     },
     {
       heading: t.footer.help,
       links: [
         { href: '/#faq', label: t.faq.title },
-        { href: '/verificar', label: t.footer.verify },
+        ...(sinBase ? [] : [{ href: '/verificar', label: t.footer.verify }]),
         { href: '/privacidad', label: t.footer.privacy },
-        { href: '/login', label: t.nav.signIn },
+        { href: sinBase ? '/acceso' : '/login', label: t.nav.signIn },
       ],
     },
   ];

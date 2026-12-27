@@ -227,6 +227,16 @@ export const CRYPTO_INVENTORY: readonly CryptoAsset[] = [
     action: 'Ninguna; la fija el proveedor.',
   },
   {
+    id: 'pase-sin-base',
+    use: 'Pase de entrada con clave cuando la aplicación trabaja sin base de datos',
+    purpose: 'autenticidad',
+    algorithm: 'HMAC-SHA-256 con UTOPIA_CLAVE_ACCESO',
+    files: ['src/lib/acceso/pase.ts'],
+    quantum: 'resistente',
+    harvestNowDecryptLater: false,
+    action: 'Usar una clave larga y aleatoria; cambiarla invalida todos los pases.',
+  },
+  {
     id: 'baja-notificaciones',
     use: 'Enlaces de confirmación y de baja en los correos de notificación',
     purpose: 'autenticidad',

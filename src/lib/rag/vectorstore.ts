@@ -40,7 +40,9 @@ import { embedMany, rerank } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { getDb } from '@/lib/db/client';
 import { MODEL_IDS } from '@/lib/config/models';
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
 import { initRagSchema } from './init';
+import { buscarNormas, resumenNormas } from './normas-locales';
 
 // ---------------------------------------------------------------------------
 // Filesystem helper (kept for upload route — vector_store is gone)
@@ -134,7 +136,7 @@ function clamp01(value: number, fallback: number): number {
   return value;
 }
 
-let backendStatus: 'pgvector' | 'pgvector_empty' | 'uninitialized' | 'error' =
+let backendStatus: 'archivos' | 'pgvector' | 'pgvector_empty' | 'uninitialized' | 'error' =
   'uninitialized';
 
 /** Estado actual del backend para endpoints de salud / observabilidad. */
@@ -413,11 +415,49 @@ async function maybeRerank(
  */
 function noResultsMessage(): string {
   return [
-    'NO_RESULTS: Ningun fragmento del corpus (Neon pgvector) supera el umbral de relevancia para esta consulta.',
+    'NO_RESULTS: Ningun fragmento de la biblioteca de normas supera el umbral de relevancia para esta consulta.',
     'ACCION OBLIGATORIA: invoca la tool "search_web" con una query enfocada en normativa colombiana',
     '(ej: "Art. 240 ET Ley 2277/2022 site:dian.gov.co") para obtener fuentes oficiales. NO inventes citas',
     'y NO respondas con normativa de memoria: si search_web tampoco encuentra, di que no hallaste fuente confiable.',
   ].join(' ');
+}
+
+/** Sin base: las normas salen de los archivos del repositorio, con el mismo formato. */
+async function buscarEnArchivos(query: string, k: number, filter?: SearchFilters): Promise<string> {
+  const docType = filter?.docType ?? filter?.type;
+  // Los documentos subidos no se guardan: viajan en la conversación.
+  if (docType === 'user_upload') return noResultsMessage();
+  try {
+    const fragmentos = await buscarNormas(query, k, { docType, entity: filter?.entity, year: filter?.year });
+    backendStatus = 'archivos';
+    if (fragmentos.length === 0) return noResultsMessage();
+    return fragmentos
+      .map((f, i) =>
+        formatearResultado(i, { ...f, doc_type: f.docType, contextual_prefix: f.prefijo }))
+      .join('\n\n---\n\n');
+  } catch (err) {
+    backendStatus = 'error';
+    console.warn('[vectorstore] búsqueda en archivos falló:', err instanceof Error ? err.message : err);
+    return noResultsMessage();
+  }
+}
+
+function formatearResultado(
+  i: number,
+  row: {
+    source: string;
+    doc_type: string | null;
+    year: string | number | null;
+    entity: string | null;
+    contextual_prefix: string | null;
+    content: string;
+  },
+): string {
+  const docType = row.doc_type ? ` | Tipo: ${row.doc_type}` : '';
+  const year = row.year ? ` | Año: ${row.year}` : '';
+  const entity = row.entity ? ` | Entidad: ${row.entity.toUpperCase()}` : '';
+  const prefix = row.contextual_prefix ? `[${row.contextual_prefix}]\n\n` : '';
+  return `[Resultado ${i + 1} — Fuente: ${row.source}${docType}${year}${entity}]\n${prefix}${row.content}`;
 }
 
 /**
@@ -436,6 +476,8 @@ export async function searchDocuments(
 ): Promise<string> {
   const safeQuery = query.slice(0, 2000);
   const safeK = Math.max(1, Math.min(k, 20));
+
+  if (esModoSinBase()) return buscarEnArchivos(safeQuery, safeK, filter);
 
   try {
     await initRagSchema();
@@ -471,15 +513,7 @@ export async function searchDocuments(
     }
 
     return top
-      .map((row, i) => {
-        const docType = row.doc_type ? ` | Tipo: ${row.doc_type}` : '';
-        const year = row.year ? ` | Año: ${row.year}` : '';
-        const entity = row.entity ? ` | Entidad: ${row.entity.toUpperCase()}` : '';
-        const prefix = row.contextual_prefix
-          ? `[${row.contextual_prefix}]\n\n`
-          : '';
-        return `[Resultado ${i + 1} — Fuente: ${row.source}${docType}${year}${entity}]\n${prefix}${row.content}`;
-      })
+      .map((row, i) => formatearResultado(i, row))
       .join('\n\n---\n\n');
   } catch (err) {
     backendStatus = 'error';
@@ -625,6 +659,9 @@ export async function getStoreStats(): Promise<{
   byType: Record<string, number>;
   byEntity: Record<string, number>;
 }> {
+  if (esModoSinBase()) {
+    return { backend: 'archivos', ...(await resumenNormas()) };
+  }
   try {
     await initRagSchema();
     const db = getDb();

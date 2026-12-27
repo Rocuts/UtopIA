@@ -16,6 +16,7 @@
 //
 // Para requests HTTP, `logApiActivity(req, {...})` extrae método/path/ip/UA.
 
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
 import { getDb } from './client';
 import { systemActivityLog, type NewSystemActivityLogRow } from './schema';
 
@@ -85,6 +86,7 @@ export async function logActivity(input: LogActivityInput): Promise<void> {
     }
   }
 
+  if (esModoSinBase()) return;
   try {
     const db = getDb();
     const row: NewSystemActivityLogRow = {

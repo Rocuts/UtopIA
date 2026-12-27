@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { attachDatabasePool } from '@vercel/functions';
+import { esModoSinBase, ModoSinBaseError } from '@/lib/config/modo-sin-base';
 import * as schema from './schema';
 
 // ---------------------------------------------------------------------------
@@ -32,6 +33,7 @@ let _db: ReturnType<typeof drizzle<typeof schema>> | null = null;
 let _pool: Pool | null = null;
 
 export function getDb() {
+  if (esModoSinBase()) throw new ModoSinBaseError();
   if (!_db) {
     const url = process.env.DATABASE_URL;
     if (!url) {

@@ -63,6 +63,12 @@ const nextConfig: NextConfig = {
   // File tracing hints for Vercel Fluid Compute.
   // - Excludes: legacy paths que ya no se bundlean (RAG migrado a Neon
   //   pgvector en Ola 0.D — el index 285 MB ya no vive en el filesystem).
+  // La búsqueda de normas del modo sin base lee estos archivos en ejecución.
+  outputFileTracingIncludes: {
+    '/api/chat': ['./src/data/tax_docs/**/*'],
+    '/api/rag': ['./src/data/tax_docs/**/*'],
+  },
+
   outputFileTracingExcludes: {
     '/api/**/*': [
       './src/data/vector_store/**/*',

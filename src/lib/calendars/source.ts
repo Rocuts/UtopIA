@@ -25,6 +25,7 @@
  */
 
 import { eq, and, desc } from 'drizzle-orm';
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
 import { getDb } from '@/lib/db/client';
 import { verifiedCalendars } from '@/lib/db/schema';
 import type { NationalDeadline } from '@/data/calendars/types';
@@ -67,8 +68,7 @@ export async function getVerifiedNational(
 
   // Intento 1: Postgres
   try {
-    const db = getDb();
-    const rows = await db
+    const rows = esModoSinBase() ? [] : await getDb()
       .select()
       .from(verifiedCalendars)
       .where(

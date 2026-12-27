@@ -1,3 +1,5 @@
+import { bajoRuta, PANTALLAS_CON_BASE } from '@/lib/config/modo-sin-base';
+
 /**
  * Menú del espacio de trabajo: los nombres dicen qué hay detrás, no una
  * metáfora. Las rutas no cambian.
@@ -88,6 +90,11 @@ export const NAV: readonly NavSection[] = [
   { href: '/workspace/alertas', es: 'Alertas', en: 'Alerts' },
   { href: '/workspace/contexto', es: 'Datos de la empresa', en: 'Company facts' },
 ];
+
+const NAV_SIN_BASE = NAV.filter((s) => !bajoRuta(s.href, PANTALLAS_CON_BASE));
+
+/** Menú de esta instalación: sin base no aparece lo que necesita guardarse en ella. */
+export const navVisible = (sinBase: boolean) => (sinBase ? NAV_SIN_BASE : NAV);
 
 const under = (href: string, pathname: string) =>
   pathname === href || (href !== '/workspace' && pathname.startsWith(`${href}/`));

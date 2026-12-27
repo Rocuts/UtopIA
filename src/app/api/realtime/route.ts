@@ -2,6 +2,7 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import { MODEL_IDS } from '@/lib/config/models';
 import { requireAuthSession } from '@/lib/auth/require-session';
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
 import { requireWorkspace } from '@/lib/db/workspace';
 import { SANCTION_REALTIME_TOOL } from '@/lib/tools/sanction-contract';
 
@@ -9,8 +10,8 @@ export async function GET() {
   const gate = await requireAuthSession();
   if (!gate.ok) return gate.response;
 
-  const workspace = await requireWorkspace();
-  if (!workspace) {
+  // Sin base no hay empresa que resolver: el pase ya lo exigió el proxy.
+  if (!esModoSinBase() && !(await requireWorkspace())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

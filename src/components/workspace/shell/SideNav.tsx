@@ -4,11 +4,12 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useIsMac } from '@/hooks/useIsMac';
 import { NiifEliteButton } from '@/components/workspace/NiifEliteButton';
 import { cn } from '@/lib/utils';
-import { NAV, resolveNav } from './nav-map';
+import { navVisible, resolveNav } from './nav-map';
 
 interface SideNavProps {
   /** En pantallas angostas el menú es un panel; en escritorio siempre está. */
@@ -25,6 +26,7 @@ export function SideNav({ open, onClose, onSearch, onAsk }: SideNavProps) {
   const { language } = useLanguage();
   const { setActiveCase, setActiveCaseType, setActiveMode } = useWorkspace();
   const isMac = useIsMac();
+  const nav = navVisible(useModoSinBase());
   const es = language === 'es';
   const { section, link } = resolveNav(pathname);
 
@@ -81,7 +83,7 @@ export function SideNav({ open, onClose, onSearch, onAsk }: SideNavProps) {
           className="styled-scrollbar min-h-0 flex-1 overflow-y-auto"
         >
           <ul>
-            {NAV.map((s) => {
+            {nav.map((s) => {
               const inside = s === section;
               const current = inside && !link;
               return (

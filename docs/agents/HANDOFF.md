@@ -23,6 +23,14 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
 - `/admin` ya es una consola con datos reales; sólo está en español.
 - Lo que sale de `localStorage` se lee después de hidratar (`useLocalStorageItem`, `WorkspaceContext`).
 
+## Modo sin base de datos
+
+La base de Neon se borró para no pagarla durante las pruebas. `UTOPIA_CLAVE_ACCESO` enciende el modo
+([guía](../MODO_SIN_BASE.md)): ninguna conexión a Postgres, sin cuentas, entrada con clave en el proxy
+(`src/lib/acceso`), normas buscadas en `src/data/tax_docs` (`src/lib/rag/normas-locales.ts`) y secciones con base
+ocultas (`src/lib/config/modo-sin-base.ts`). Código nuevo que lea o escriba la base: usar `hayBase()`, no
+`process.env.DATABASE_URL`, y si añade una pantalla o ruta que la necesite, sumarla a esas listas.
+
 ## Referencias
 
 - Punto de partida: `main` `d23a137`. Rama de integración: `claude/optimistic-brahmagupta-arelkb`.

@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { useAncoraView } from '@/hooks/useAncoraView';
 import { getAlertFeed, type AlertFeed } from '@/lib/alerts/feed';
 import { groupPending, type PendingGroupKey, type PendingItem } from '@/lib/alerts/pending';
@@ -108,6 +109,7 @@ function LoadingRows() {
 
 export function ExecutiveDashboard() {
   const { language } = useLanguage();
+  const sinBase = useModoSinBase();
   const es = language === 'es';
   const { view, loading: loadingView, failed } = useAncoraView();
   const nit = view.meta.nit ?? undefined;
@@ -213,12 +215,14 @@ export function ExecutiveDashboard() {
                 ))}
               </tbody>
             </table>
-            <Link
-              href="/workspace/comando"
-              className={cn('mt-4 inline-block text-sm font-semibold text-n-1000 underline underline-offset-4', FOCUS_LINK)}
-            >
-              {es ? 'Ver indicadores' : 'See indicators'}
-            </Link>
+            {!sinBase && (
+              <Link
+                href="/workspace/comando"
+                className={cn('mt-4 inline-block text-sm font-semibold text-n-1000 underline underline-offset-4', FOCUS_LINK)}
+              >
+                {es ? 'Ver indicadores' : 'See indicators'}
+              </Link>
+            )}
           </>
         ) : failed ? (
           <p className="mt-2 text-md leading-body text-n-700">

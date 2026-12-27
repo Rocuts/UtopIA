@@ -40,6 +40,7 @@
 // NUNCA debe romper el pipeline ni bloquear su return path.
 // ---------------------------------------------------------------------------
 
+import { hayBase } from '@/lib/config/modo-sin-base';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from './client';
@@ -159,7 +160,7 @@ export async function resolveOwnedReportId(
   workspaceId: string | null,
 ): Promise<string | null> {
   const id = asTelemetryUuid(candidate);
-  if (!id || !workspaceId || !process.env.DATABASE_URL) return null;
+  if (!id || !workspaceId || !hayBase()) return null;
   try {
     const db = getDb();
     const found = await db
@@ -233,7 +234,7 @@ export function getOrphanTelemetryRows(): readonly OrphanTelemetryRecord[] {
 export async function persistAgentTelemetry(row: AgentTelemetryInput): Promise<boolean> {
   try {
     // Sin DATABASE_URL (tests unitarios, build) no hay nada que escribir.
-    if (!process.env.DATABASE_URL) return false;
+    if (!hayBase()) return false;
 
     // Precedencia: argumento explícito > contexto del route handler > cookie.
     // La cookie es el último recurso justamente porque dentro del stream SSE ya

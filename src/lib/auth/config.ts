@@ -5,6 +5,7 @@ import { APIError } from 'better-auth/api';
 import { stripe as stripePlugin } from '@better-auth/stripe';
 import Stripe from 'stripe';
 import { isAuthConfigured } from '@/lib/auth/enabled';
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
 import { getDb } from '@/lib/db/client';
 import * as authSchema from '@/lib/db/schema-auth';
 
@@ -206,7 +207,7 @@ assertAuthUrlConfigured();
 export function assertAuthSecretConfigured(
   env: AuthEnvVars = process.env,
 ): void {
-  if (isAuthConfigured(env)) return;
+  if (isAuthConfigured(env) || esModoSinBase(env)) return;
   if (env.UTOPIA_AUTH_REQUIRED === '1') {
     throw new Error(
       '[auth] UTOPIA_AUTH_REQUIRED=1 pero BETTER_AUTH_SECRET está ausente: ' +

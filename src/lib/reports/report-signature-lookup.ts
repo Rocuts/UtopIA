@@ -1,4 +1,5 @@
 import 'server-only';
+import { hayBase } from '@/lib/config/modo-sin-base';
 import { and, eq, sql } from 'drizzle-orm';
 
 import { getDb } from '@/lib/db/client';
@@ -28,7 +29,7 @@ export async function lookupReportSignature(args: {
   reportId: string;
   hash: string;
 }): Promise<PublicSignatureLookup> {
-  if (!process.env.DATABASE_URL) return { ok: false, reason: 'unavailable' };
+  if (!hayBase()) return { ok: false, reason: 'unavailable' };
   if (!/^(?:[0-9a-f]{18}|[0-9a-f]{64})$/.test(args.hash)) return { ok: false, reason: 'not_found' };
   try {
     const [row] = await getDb()

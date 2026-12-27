@@ -1,4 +1,5 @@
 import 'server-only';
+import { hayBase } from '@/lib/config/modo-sin-base';
 import { z } from 'zod';
 
 import type { AuditReport } from '@/lib/agents/financial/audit/types';
@@ -151,7 +152,7 @@ export async function generateOrReuseAuditResult<T extends AuditResultPayload>(
     }
   };
 
-  if (!process.env.DATABASE_URL || !workspaceId) return run(null);
+  if (!hayBase() || !workspaceId) return run(null);
 
   const slotId = auditGenerationSlotId(workspaceId, key);
   const waitMs = args.waitSeconds * 1000;

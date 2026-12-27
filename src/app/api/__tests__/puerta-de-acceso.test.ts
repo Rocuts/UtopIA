@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 const API_ROOT = path.resolve(__dirname, '..');
 const PUBLIC = [
+  'acceso', // es la puerta del modo sin base: recibe la clave; límite por IP
   'auth/[...all]', // BetterAuth
   'calendar/verified',
   'macro/current',

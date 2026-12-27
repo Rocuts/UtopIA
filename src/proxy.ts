@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { COOKIE_PASE } from '@/lib/acceso/pase';
+import { decidirEntrada } from '@/lib/acceso/puerta';
 import { isAuthConfigured } from '@/lib/auth/enabled';
 
 // ---------------------------------------------------------------------------
@@ -138,6 +140,8 @@ const RATE_LIMITS: Record<string, number> = {
   '/api/chat': 30,
   '/api/realtime': 30,
   '/api/repair-chat': 10,
+  // Clave de acceso del modo sin base: pocos intentos por minuto.
+  '/api/acceso': 6,
   '/api/repair-session': 30,
   '/api/rag': 30,
   '/api/web-search': 20,
@@ -221,6 +225,7 @@ const KB = 1024;
 const MB = 1024 * KB;
 const DEFAULT_BODY_LIMIT = 5 * MB; // balances en texto y varios informes en JSON
 const BODY_LIMITS: ReadonlyArray<readonly [string, number]> = [
+  ['/api/acceso', 4 * KB],
   ['/api/upload/blob-token', 64 * KB],
   ['/api/upload', 101 * MB], // multipart heredado: archivo de 100 MB + campos
   ['/api/pyme/uploads', 5 * MB],
@@ -359,6 +364,18 @@ export async function proxy(req: NextRequest) {
     "object-src 'none'",
     "upgrade-insecure-requests",
   ].join('; ');
+
+  // -------------------------------------------------------------------------
+  // Modo sin base de datos: entrada con clave y rutas apagadas.
+  // -------------------------------------------------------------------------
+  const entrada = decidirEntrada({
+    ruta: pathname,
+    busqueda: req.nextUrl.search,
+    metodo: req.method,
+    pase: req.cookies.get(COOKIE_PASE)?.value,
+  });
+  if (entrada.tipo === 'ir') return NextResponse.redirect(new URL(entrada.a, req.url));
+  if (entrada.tipo === 'responder') return NextResponse.json(entrada.cuerpo, { status: entrada.status });
 
   // -------------------------------------------------------------------------
   // 0. Auth check (phase-gated — active when any supported auth secret is set).

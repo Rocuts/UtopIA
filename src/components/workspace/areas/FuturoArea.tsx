@@ -9,6 +9,7 @@
  */
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { useAncoraView } from '@/hooks/useAncoraView';
 import { formatCop, formatDecimal } from '@/lib/charts/format';
 import { AreaTable, type AreaTableRow } from './shared/AreaTable';
@@ -26,7 +27,8 @@ export function FuturoArea() {
   const revenue = derived.oportunidades.expansionIngresos;
   const growth = derived.crecimientoIngresosPct;
 
-  const indicators = (
+  // El enlace lleva a una pantalla que lee el libro mayor.
+  const indicators = useModoSinBase() ? null : (
     <span className="whitespace-nowrap">
       <TextLink href="/workspace/comando">{es ? 'Abrir Indicadores' : 'Open Indicators'}</TextLink>
     </span>

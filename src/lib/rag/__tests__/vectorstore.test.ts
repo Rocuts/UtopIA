@@ -113,7 +113,7 @@ describe('searchDocuments', () => {
     const result = await searchDocuments('Art. 240 ET');
 
     expect(result).toContain('NO_RESULTS');
-    expect(result).toContain('pgvector');
+    expect(result).toContain('biblioteca de normas');
     expect(getBackendStatus()).toBe('pgvector_empty');
   });
 

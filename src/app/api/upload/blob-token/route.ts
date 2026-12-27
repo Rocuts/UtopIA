@@ -2,6 +2,7 @@ import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { NextResponse } from 'next/server';
 import { ALLOWED_UPLOAD_EXTENSIONS, MAX_UPLOAD_SIZE } from '@/lib/validation/schemas';
 import { requireAuthSession } from '@/lib/auth/require-session';
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
 import { requireWorkspace } from '@/lib/db/workspace';
 
 // La generacion del token es liviana — no toca el binario del archivo.
@@ -97,7 +98,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!gate.ok) return gate.response;
 
   const workspace = await requireWorkspace();
-  if (!workspace) {
+  // Sin base no hay empresa: el pase ya lo exigió el proxy y el archivo va sin carpeta.
+  if (!workspace && !esModoSinBase()) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -125,9 +127,9 @@ export async function POST(request: Request): Promise<NextResponse> {
         // humano queda indistinguible de un archivo legitimo de esa empresa.
         // Regla: o el nombre es plano (lo que sube hoy `uploadDocument`, que
         // pasa `file.name`), o va bajo el prefijo del propio workspace.
-        const scopedPrefix = `u/${workspace.id}/`;
+        const scopedPrefix = workspace ? `u/${workspace.id}/` : null;
         const traversal = pathname.startsWith('/') || pathname.split('/').includes('..');
-        const foreignPrefix = pathname.includes('/') && !pathname.startsWith(scopedPrefix);
+        const foreignPrefix = pathname.includes('/') && !(scopedPrefix && pathname.startsWith(scopedPrefix));
         if (traversal || foreignPrefix) {
           throw new Error('Ruta de destino no autorizada.');
         }
@@ -137,7 +139,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           addRandomSuffix: true,
           // Deja rastro del dueno del blob en el token: `onUploadCompleted` lo
           // recibe firmado y permite auditar/cobrar por workspace.
-          tokenPayload: JSON.stringify({ workspaceId: workspace.id }),
+          tokenPayload: JSON.stringify({ workspaceId: workspace?.id ?? null }),
         };
       },
       // No-op: el cliente llama POST /api/upload directamente con el blobUrl

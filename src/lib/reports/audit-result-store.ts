@@ -1,4 +1,5 @@
 import 'server-only';
+import { hayBase } from '@/lib/config/modo-sin-base';
 import { and, eq } from 'drizzle-orm';
 
 import { getDb } from '@/lib/db/client';
@@ -36,7 +37,7 @@ export async function persistAuditResult(args: {
   version: AuditResultData;
   companyName?: string;
 }): Promise<PersistAuditResultOutcome> {
-  if (!process.env.DATABASE_URL) return { status: 'not_persisted', reason: 'no_database' };
+  if (!hayBase()) return { status: 'not_persisted', reason: 'no_database' };
   if (!args.workspaceId) return { status: 'not_persisted', reason: 'no_workspace' };
   const title = `${args.version.part === 'iv' ? 'Dictámenes' : 'Meta-auditoría'} ${args.companyName ?? ''}`
     .replace(/\s+/g, ' ')
@@ -93,7 +94,7 @@ export async function loadAuditResult(
   ref: AuditResultRef,
   part: AuditResultPart,
 ): Promise<LoadAuditResultOutcome> {
-  if (!process.env.DATABASE_URL || !workspaceId) return NOT_FOUND;
+  if (!hayBase() || !workspaceId) return NOT_FOUND;
   let rows: Array<{ id: string; data: unknown }>;
   try {
     rows = await getDb()

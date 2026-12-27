@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { consumeSSE } from '@/lib/sse/consume';
 import type {
   Adjustment,
@@ -215,6 +216,7 @@ export function useRepairChat(
   // `hydratedRef` bloquea el autosave hasta que la hidratación termine; sin
   // esto, el primer render (adjustments = []) dispararía un PUT que borraría
   // los adjustments persistidos antes de poder leerlos.
+  const sinBase = useModoSinBase();
   const hydratedRef = useRef(false);
   // Track del conversationId que ya hidratamos, para re-hidratar si el
   // host cambia el contexto a una sesión distinta (raro, pero posible).
@@ -223,7 +225,8 @@ export function useRepairChat(
 
   useEffect(() => {
     const cid = initialContext.conversationId;
-    if (!cid) return;
+    // Sin base la sesión no se guarda: los ajustes viven mientras dure la pantalla.
+    if (!cid || sinBase) return;
     if (hydratedConversationIdRef.current === cid) return;
 
     hydratedRef.current = false;
@@ -264,7 +267,7 @@ export function useRepairChat(
     return () => {
       ctrl.abort();
     };
-  }, [initialContext.conversationId]);
+  }, [initialContext.conversationId, sinBase]);
 
   // Autosave debounce 500 ms: cada cambio en `adjustments` programa un PUT.
   // Si llega otro cambio antes de que dispare, reinicia el timer (debounce

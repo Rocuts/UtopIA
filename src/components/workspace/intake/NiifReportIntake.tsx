@@ -10,6 +10,7 @@ import type {
 } from '@/types/platform';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { dict } from '@/lib/i18n/dictionaries';
 import { useIntakePersistence } from './useIntakePersistence';
 import { useDocumentExtraction } from './useDocumentExtraction';
@@ -144,6 +145,7 @@ export function NiifReportIntake() {
     setPipelineState,
   } = useWorkspace();
   const { language } = useLanguage();
+  const sinBase = useModoSinBase();
   const t = dict[language].niifIntake;
   const c = dict[language].intake.common;
   const preview = dict[language].intake.preview;
@@ -779,16 +781,18 @@ export function NiifReportIntake() {
       component: (
         <div className="space-y-6">
           <IntakePreview caseType="niif_report" data={values} />
-          <HechosEmpresaConfirm
-            fiscalPeriod={values.fiscalPeriod}
-            excludedIds={excludedFactIds}
-            onToggle={(id) =>
-              setExcludedFactIds((prev) =>
-                prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-              )
-            }
-            language={language}
-          />
+          {!sinBase && (
+            <HechosEmpresaConfirm
+              fiscalPeriod={values.fiscalPeriod}
+              excludedIds={excludedFactIds}
+              onToggle={(id) =>
+                setExcludedFactIds((prev) =>
+                  prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+                )
+              }
+              language={language}
+            />
+          )}
         </div>
       ),
     },

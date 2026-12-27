@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { MicrophoneIcon, PaperclipIcon, XIcon } from '@/components/ui/icons';
 import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/context/LanguageContext';
+import { useModoSinBase } from '@/context/ModoSinBaseContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useRealtimeAPI } from '@/hooks/useRealtimeAPI';
 import { useToast } from '@/design-system/components/Toast';
@@ -70,6 +71,7 @@ export function ChatWorkspace({
   onDocumentUploaded,
 }: ChatWorkspaceProps) {
   const { t } = useLanguage();
+  const sinBase = useModoSinBase();
   const {
     setIntelligencePanelData,
     intakeHandoff,
@@ -281,7 +283,7 @@ export function ChatWorkspace({
 
     try {
       // Sólo los nombres: el servidor busca la llave de cada uno en su propia base.
-      const erpProviders = await connectedErpProviders();
+      const erpProviders = sinBase ? [] : await connectedErpProviders();
 
       // El servidor (chatRequestSchema) rechaza >50 mensajes y mensajes
       // >10.000 chars — recortamos defensivamente antes de enviar.

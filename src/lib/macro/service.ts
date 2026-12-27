@@ -17,6 +17,7 @@
  * Cache: 24 h sobre la última fila v2.
  */
 
+import { esModoSinBase } from '@/lib/config/modo-sin-base';
 import { getDb } from '@/lib/db/client';
 import { macroFactors } from '@/lib/db/schema';
 import { desc } from 'drizzle-orm';
@@ -90,6 +91,7 @@ function rowToMacroFactors(row: MacroRow, prov: ProvenanceV2): MacroFactors {
 }
 
 async function readLatestV2(): Promise<{ row: MacroRow; prov: ProvenanceV2 } | null> {
+  if (esModoSinBase()) return null;
   try {
     const db = getDb();
     const rows = await db
