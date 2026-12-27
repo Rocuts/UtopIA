@@ -50,7 +50,7 @@ export const config: VercelConfig = {
     'src/app/api/feasibility-study/route.ts': { maxDuration: 300 },
 
     // Single-agent meta auditors and repair / debug flows.
-    'src/app/api/financial-quality/route.ts': { maxDuration: 120 },
+    'src/app/api/financial-quality/route.ts': { maxDuration: 300 },
     'src/app/api/repair-chat/route.ts': { maxDuration: 120 },
 
     // OCR / document ingestion (gpt-4o vision is the slow path).
