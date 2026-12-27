@@ -144,7 +144,7 @@ async function* trozos(t: Titular): AsyncGenerator<string> {
     noIncluido:
       'Las credenciales de ERP, llaves de la API, contraseñas y claves de notificación existen, pero no se exportan. Las conversaciones del chat están en su navegador, no en el servidor.',
     cuenta: await datosDeCuenta(t),
-    empresas: empresas.map(({ id: _id, userId: _userId, ...resto }) => resto),
+    empresas: empresas.map((e) => ({ ...e, id: undefined, userId: undefined })),
     autorizaciones,
     solicitudes: await listarDelTitular(t),
   };

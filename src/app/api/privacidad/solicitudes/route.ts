@@ -22,7 +22,11 @@ export async function GET() {
   try {
     const r = await resolverTitular();
     if (!r.ok) return r.response;
-    return responder({ solicitudes: await listarDelTitular(r.titular) });
+    return responder({
+      solicitudes: await listarDelTitular(r.titular),
+      // La interfaz pide el correo de respuesta sólo si no hay cuenta.
+      conCuenta: r.titular.usuario !== null,
+    });
   } catch (err) {
     return responderError(RUTA, err);
   }
