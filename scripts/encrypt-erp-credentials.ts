@@ -1,6 +1,7 @@
 // scripts/encrypt-erp-credentials.ts
-// Idempotent one-shot migration: wraps any plaintext `encrypted_secret` in an
-// AES-256-GCM envelope (`v1:gcm:<iv>:<tag>:<ct>`) and moves secret-bag fields
+// Idempotent one-shot migration: wraps any plaintext `encrypted_secret` in a
+// vault envelope (v2 when UTOPIA_VAULT_PQ_SEED is set, v1 otherwise; see
+// src/lib/security/vault.ts) and moves secret-bag fields
 // out of `metadata`. The `key_version` column is reserved for a follow-up PR
 // once the migration baseline (0005-0010) is journaled — until then rotation
 // works without a per-row version flag.
@@ -11,13 +12,17 @@
 // Dry-run (no writes, shows what would change):
 //   dotenv -e .env.local -- tsx scripts/encrypt-erp-credentials.ts --dry-run
 //
-// Key rotation (re-encrypt all rows, PREV key → current key):
+// Key rotation (rows not yet on the current keys/format; repeat until migrated=0):
 //   dotenv -e .env.local -- tsx scripts/encrypt-erp-credentials.ts --rotate
+// Only covers `erp_credentials`. `scripts/reencrypt-vault.ts` covers every
+// vault column and is what a full rotation needs.
 //
 // SAFE to run multiple times: isEncryptedEnvelope() check prevents double-encryption.
 
 import { Pool } from 'pg';
-import { encryptSecret, isEncryptedEnvelope, tryDecryptWithRotation } from '@/lib/security/vault';
+import { decryptSecret, encryptSecret, isEncryptedEnvelope } from '@/lib/security/vault';
+import { erpCredentialContext } from '@/lib/security/vault-context';
+import { planReencryption, type ReencryptPlan } from '@/lib/security/vault-reencrypt';
 
 const SECRET_FIELDS = [
   'apiKey',
@@ -36,7 +41,7 @@ if (DRY_RUN) {
   console.log('[encrypt-erp-credentials] DRY RUN — no writes will be performed.');
 }
 if (ROTATE) {
-  console.log('[encrypt-erp-credentials] ROTATE mode — all rows will be re-encrypted regardless of envelope state.');
+  console.log('[encrypt-erp-credentials] ROTATE mode — rows on previous keys or format will be re-encrypted.');
 }
 
 interface CredentialRow {
@@ -98,6 +103,11 @@ async function main() {
     for (const row of rows) {
       try {
         const alreadyEncrypted = isEncryptedEnvelope(row.encrypted_secret);
+        // Same context the app uses to read this row (its own workspace_id).
+        const context = erpCredentialContext({
+          workspaceId: row.workspace_id,
+          provider: row.provider,
+        });
 
         if (!ROTATE && alreadyEncrypted) {
           // Already migrated — skip.
@@ -107,10 +117,10 @@ async function main() {
         }
 
         if (ROTATE && alreadyEncrypted) {
-          // Re-encrypt: decrypt with PREV key, then encrypt with current key.
-          let plaintext: string;
+          // Decrypts with current or PREV keys and verifies the new envelope.
+          let plan: ReencryptPlan;
           try {
-            ({ plaintext } = tryDecryptWithRotation(row.encrypted_secret));
+            plan = planReencryption(row.encrypted_secret, context);
           } catch (decryptErr) {
             console.error(
               JSON.stringify({
@@ -123,13 +133,23 @@ async function main() {
             continue; // Don't rollback the whole batch for one bad row.
           }
 
-          const newEnvelope = encryptSecret(plaintext);
+          if (plan.action !== 'reencrypt') {
+            console.log(JSON.stringify({ id: row.id, action: plan.action }));
+            skipped++;
+            continue;
+          }
 
           if (!DRY_RUN) {
-            await pool.query(
-              'UPDATE erp_credentials SET encrypted_secret = $1 WHERE id = $2',
-              [newEnvelope, row.id],
+            // Never overwrite a credential the app saved after our SELECT.
+            const written = await pool.query(
+              'UPDATE erp_credentials SET encrypted_secret = $1 WHERE id = $2 AND encrypted_secret = $3',
+              [plan.envelope, row.id, row.encrypted_secret],
             );
+            if (written.rowCount !== 1) {
+              console.log(JSON.stringify({ id: row.id, action: 'changed_meanwhile' }));
+              skipped++;
+              continue;
+            }
           }
 
           console.log(
@@ -137,7 +157,9 @@ async function main() {
               id: row.id,
               workspace_id: row.workspace_id,
               provider: row.provider,
-              action: 'rotated',
+              action: DRY_RUN ? 'would_rotate' : 'rotated',
+              from: plan.from,
+              to: plan.to,
             }),
           );
           migrated++;
@@ -148,7 +170,10 @@ async function main() {
         const metadata = row.metadata ?? {};
         const secrets = extractSecrets(metadata);
         const secretsJson = JSON.stringify(secrets);
-        const envelope = encryptSecret(secretsJson);
+        const envelope = encryptSecret(secretsJson, context);
+        if (decryptSecret(envelope, context) !== secretsJson) {
+          throw new Error('verification failed: envelope does not decrypt to the original');
+        }
         const cleanMetadata = omitSecretFields(metadata);
 
         if (!DRY_RUN) {

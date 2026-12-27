@@ -12,7 +12,8 @@ import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 
 import { getDb } from '@/lib/db/client';
 import { apiWebhookEndpoints, type ApiWebhookEndpointRow } from '@/lib/db/schema';
-import { decryptSecret, encryptSecret } from '@/lib/security/vault';
+import { encryptSecret, tryDecryptWithRotation } from '@/lib/security/vault';
+import { webhookEndpointContext } from '@/lib/security/vault-context';
 
 import { newTypeId, parseTypeId, typeIdFrom, ID_PREFIXES } from './ids';
 import { encodeCursor, type CursorPosition } from './pagination';
@@ -92,7 +93,7 @@ export async function createWebhookEndpoint(
       url: parsed.data.url,
       description: parsed.data.description ?? null,
       events: [...parsed.data.events],
-      secretEncrypted: encryptSecret(secret),
+      secretEncrypted: encryptSecret(secret, webhookEndpointContext({ id: uuid, workspaceId })),
     })
     .returning();
 
@@ -119,7 +120,10 @@ export async function findWebhookEndpoint(
 /** Preview del secreto para el GET de detalle: 'whsec_…' + últimos 4. */
 export function secretPreviewOf(row: ApiWebhookEndpointRow): string {
   try {
-    const secret = decryptSecret(row.secretEncrypted);
+    const { plaintext: secret } = tryDecryptWithRotation(
+      row.secretEncrypted,
+      webhookEndpointContext(row),
+    );
     return `whsec_…${secret.slice(-4)}`;
   } catch {
     return 'whsec_…????';

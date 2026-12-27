@@ -22,7 +22,8 @@ import {
   type PreprocessedBalance,
   type RawAccountRow,
 } from '@/lib/preprocessing/trial-balance';
-import { decryptSecret, encryptSecret } from '@/lib/security/vault';
+import { encryptSecret, tryDecryptWithRotation } from '@/lib/security/vault';
+import { trialBalanceContext } from '@/lib/security/vault-context';
 
 import { newTypeId, parseTypeId, typeIdFrom, ID_PREFIXES } from './ids';
 import { encodeCursor, type CursorPosition } from './pagination';
@@ -483,7 +484,10 @@ export async function createTrialBalance(
     workspaceId: input.workspaceId,
     source: built.source,
     periodLabel: summary.period_label,
-    rawRowsEncrypted: encryptSecret(JSON.stringify(built.rows)),
+    rawRowsEncrypted: encryptSecret(
+      JSON.stringify(built.rows),
+      trialBalanceContext({ id: uuid, workspaceId: input.workspaceId }),
+    ),
     rowCount: summary.row_count,
     status: summary.status,
     summary: summary as unknown as Record<string, unknown>,
@@ -526,7 +530,8 @@ export async function getTrialBalanceDetail(
   // Recompute-on-read: cero desync con el preprocesador vigente. Las filas
   // `rows` persistidas antes de tb-2026-09-24 no estaban normalizadas; la
   // normalización es idempotente sobre filas ya naturales (ingesta-10).
-  const rawRows = JSON.parse(decryptSecret(row.rawRowsEncrypted)) as RawAccountRow[];
+  const { plaintext } = tryDecryptWithRotation(row.rawRowsEncrypted, trialBalanceContext(row));
+  const rawRows = JSON.parse(plaintext) as RawAccountRow[];
   const normalized = normalizeSignConvention(rawRows);
   const pre = preprocessTrialBalance(normalized.rows, { defaultPeriod: row.periodLabel });
   const persisted = row.summary as Partial<TrialBalanceSummary> | null;

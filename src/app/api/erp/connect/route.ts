@@ -86,7 +86,7 @@ export async function POST(req: Request) {
     }
 
     // 2. Serialize credentials (encrypt secrets, separate metadata)
-    const { encryptedSecret, metadata } = serializeCredentials(creds);
+    const { encryptedSecret, metadata } = serializeCredentials(creds, { workspaceId: workspace.id });
 
     // 3. Upsert to erpCredentials table (update if same workspace+provider exists)
     const db = getDb();

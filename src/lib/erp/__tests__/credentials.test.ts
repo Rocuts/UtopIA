@@ -71,7 +71,7 @@ describe('serializeCredentials / loadCredentials', () => {
       baseUrl: 'https://api.siigo.com',
     };
 
-    const { encryptedSecret, metadata } = serializeCredentials(creds);
+    const { encryptedSecret, metadata } = serializeCredentials(creds, { workspaceId: 'ws-001' });
     const row = makeRow('ws-001', 'siigo', encryptedSecret, metadata);
     const loaded = loadCredentials(row);
 
@@ -90,7 +90,7 @@ describe('serializeCredentials / loadCredentials', () => {
       baseUrl: 'https://sap.example.com:50000',
     };
 
-    const { encryptedSecret, metadata } = serializeCredentials(creds);
+    const { encryptedSecret, metadata } = serializeCredentials(creds, { workspaceId: 'ws-002' });
 
     // password must NOT appear in plaintext metadata
     expect(metadata.password).toBeUndefined();
@@ -117,7 +117,7 @@ describe('serializeCredentials / loadCredentials', () => {
       baseUrl: 'https://oracle.example.com',
     };
 
-    const { encryptedSecret, metadata } = serializeCredentials(creds);
+    const { encryptedSecret, metadata } = serializeCredentials(creds, { workspaceId: 'ws-003' });
 
     // clientSecret must NOT be in metadata
     expect(metadata.clientSecret).toBeUndefined();
@@ -145,7 +145,7 @@ describe('serializeCredentials / loadCredentials', () => {
       baseUrl: 'https://api.xero.com',
     };
 
-    const { metadata } = serializeCredentials(creds);
+    const { metadata } = serializeCredentials(creds, { workspaceId: 'ws-004' });
 
     expect(metadata.apiKey).toBeUndefined();
     expect(metadata.apiToken).toBeUndefined();
@@ -164,12 +164,14 @@ describe('serializeCredentials / loadCredentials', () => {
     };
 
     const { metadata } = serializeCredentials(creds, {
+      workspaceId: 'ws-005',
       webhookSecret: 'wh-s3cret',
       enabled: true,
     });
 
     expect(metadata.webhookSecret).toBe('wh-s3cret');
     expect(metadata.enabled).toBe(true);
+    expect(metadata.workspaceId).toBeUndefined();
     // API key must NOT leak into metadata
     expect(metadata.apiKey).toBeUndefined();
   });

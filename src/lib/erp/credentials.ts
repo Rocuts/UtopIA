@@ -2,7 +2,7 @@
  * Domain boundary: ERP credential serialization / deserialization.
  *
  * Splits an `ERPCredentials` object into:
- *   - `encryptedSecret`  — JSON blob of secret-bag fields, AES-256-GCM encrypted.
+ *   - `encryptedSecret`  — JSON blob of secret-bag fields, vault envelope (v1 or v2).
  *   - `metadata`         — plaintext non-secret fields safe to store in jsonb.
  *
  * Loading reverses the process: decrypt → parse → merge with metadata row.
@@ -11,6 +11,7 @@
 import type { ErpCredential } from '@/lib/db/schema';
 import type { ERPCredentials } from '@/lib/erp/types';
 import { encryptSecret, tryDecryptWithRotation } from '@/lib/security/vault';
+import { erpCredentialContext } from '@/lib/security/vault-context';
 
 // ---------------------------------------------------------------------------
 // Secret-bag field names (encrypted as a JSON blob)
@@ -36,7 +37,10 @@ type SecretBag = Partial<Record<SecretField, string>>;
  * Serialize ERP credentials for DB storage.
  *
  * Returns:
- *   - `encryptedSecret`: AES-256-GCM envelope containing the secret-bag JSON.
+ *   - `encryptedSecret`: vault envelope containing the secret-bag JSON, bound to
+ *     (`workspaceId`, `creds.provider`). Both MUST equal the columns of the row
+ *     where it is stored: `loadCredentials` decrypts with the row's values.
+ *     `workspaceId` is mandatory so no caller can write an unbound envelope.
  *   - `metadata`: plaintext fields (baseUrl, companyId, tenantId, etc.) plus
  *     any extras (webhookSecret, enabled).
  *
@@ -44,7 +48,7 @@ type SecretBag = Partial<Record<SecretField, string>>;
  */
 export function serializeCredentials(
   creds: ERPCredentials,
-  extras?: { webhookSecret?: string; enabled?: boolean },
+  opts: { workspaceId: string; webhookSecret?: string; enabled?: boolean },
 ): { encryptedSecret: string; metadata: Record<string, unknown> } {
   // 1. Extract secret-bag fields.
   const secrets: SecretBag = {};
@@ -56,7 +60,10 @@ export function serializeCredentials(
   }
 
   // 2. Encrypt the secret blob.
-  const encryptedSecret = encryptSecret(JSON.stringify(secrets));
+  const encryptedSecret = encryptSecret(
+    JSON.stringify(secrets),
+    erpCredentialContext({ workspaceId: opts.workspaceId, provider: creds.provider }),
+  );
 
   // 3. Build plaintext metadata (everything that is NOT a secret-bag field).
   const secretSet = new Set<string>(SECRET_FIELDS);
@@ -70,14 +77,12 @@ export function serializeCredentials(
     }
   }
 
-  // 4. Merge extras into metadata.
-  if (extras) {
-    if (extras.webhookSecret !== undefined) {
-      metadata.webhookSecret = extras.webhookSecret;
-    }
-    if (extras.enabled !== undefined) {
-      metadata.enabled = extras.enabled;
-    }
+  // 4. Merge the optional extras into metadata.
+  if (opts.webhookSecret !== undefined) {
+    metadata.webhookSecret = opts.webhookSecret;
+  }
+  if (opts.enabled !== undefined) {
+    metadata.enabled = opts.enabled;
   }
 
   return { encryptedSecret, metadata };
@@ -95,7 +100,10 @@ export function serializeCredentials(
 export function loadCredentials(row: ErpCredential): ERPCredentials {
   let secrets: SecretBag;
   try {
-    const { plaintext } = tryDecryptWithRotation(row.encryptedSecret);
+    const { plaintext } = tryDecryptWithRotation(
+      row.encryptedSecret,
+      erpCredentialContext(row),
+    );
     secrets = JSON.parse(plaintext) as SecretBag;
   } catch {
     throw new Error(
