@@ -152,8 +152,8 @@ async function sseEvent(res: Response, event: string) {
   return block ? JSON.parse(block.split('\ndata: ')[1]) : null;
 }
 
-async function auditOf(reportRef: Ref) {
-  return (await (await auditRoute(req('/api/financial-audit', { reportRef }))).json()) as AuditReport;
+async function auditOf(reportRef: Ref, extra: Record<string, unknown> = {}) {
+  return (await (await auditRoute(req('/api/financial-audit', { reportRef, ...extra }))).json()) as AuditReport;
 }
 async function qualityOf(reportRef: Ref, auditRef?: ResultRef) {
   return (await (await qualityRoute(req('/api/financial-quality', { reportRef, ...(auditRef ? { auditRef } : {}) }))).json()) as QualityAssessment;
@@ -332,7 +332,9 @@ describe('/export incluye sólo Partes IV/V persistidas de ESA versión', () => 
   it('la meta-auditoría sólo se publica junto a la Parte IV que leyó, en ambos sentidos', async () => {
     const { reportRef } = await consolidateIn(W1);
     const a1 = await auditOf(reportRef!);
-    const a2 = await auditOf(reportRef!);
+    // Otra Parte IV de la misma versión sólo existe si se pide regenerar.
+    const a2 = await auditOf(reportRef!, { regenerate: true });
+    expect(a2.auditRef!.resultId).not.toBe(a1.auditRef!.resultId);
     const readA1 = await qualityOf(reportRef!, a1.auditRef);
     const readNone = await qualityOf(reportRef!);
     expect((await exportWith({ reportRef, auditRef: a2.auditRef, qualityRef: readA1.qualityRef })).status).toBe(409);

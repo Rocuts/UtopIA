@@ -23,6 +23,14 @@ export const FINANCIAL_AUDIT_RESULT_KIND = 'financial_audit_result';
 
 export const AUDIT_RESULT_FORMAT = 'utopia.financial-audit-result.v1';
 
+/**
+ * Versión del contrato de auditoría: prompts, esquemas de salida, puntuación y
+ * reglas de opinión de las Partes IV y V. SÚBELA al cambiar cualquiera de
+ * ellos: un resultado emitido con otra versión no se reutiliza (sigue siendo
+ * exportable, porque su huella no cambia).
+ */
+export const AUDIT_CONTRACT_VERSION = 'dictamenes-2026-12-27.1';
+
 /** Parte IV: los cuatro dictámenes; Parte V: la meta-auditoría de calidad. */
 export type AuditResultPart = 'iv' | 'v';
 
@@ -48,6 +56,11 @@ export interface AuditResultData {
   language: 'es' | 'en';
   /** Contrato del informe vigente cuando se produjo el resultado. */
   contractVersion: string;
+  /**
+   * `AUDIT_CONTRACT_VERSION` con que se produjo. Ausente en los resultados
+   * anteriores a la reutilización: no se sabe con qué reglas salieron.
+   */
+  auditContractVersion?: string;
   createdAt: string;
   /** Salida del agente en su forma JSON canónica. */
   result: AuditReport | QualityAssessment;
@@ -126,6 +139,7 @@ export function buildAuditResultVersion(args: {
     complete,
     language: args.language,
     contractVersion: FINANCIAL_REPORT_CONTRACT_VERSION,
+    auditContractVersion: AUDIT_CONTRACT_VERSION,
     createdAt: args.createdAt ?? new Date().toISOString(),
     result: toCanonicalJsonValue(args.result),
   };
@@ -170,4 +184,53 @@ export function sameReportRef(a: ReportRef, b: ReportRef): boolean {
 export function sameAuditResultRef(a: AuditResultRef | null, b: AuditResultRef | null): boolean {
   if (!a || !b) return a === b;
   return a.resultId.toLowerCase() === b.resultId.toLowerCase() && a.resultHash === b.resultHash;
+}
+
+// ---------------------------------------------------------------------------
+// Identidad de una generación (idempotencia)
+// ---------------------------------------------------------------------------
+
+/** Lo que determina la salida: dos peticiones con la misma identidad piden el mismo resultado. */
+export interface AuditGenerationKey {
+  part: AuditResultPart;
+  reportRef: ReportRef;
+  /** Parte V: la Parte IV que lee; null si corre sin ella. Siempre null en la Parte IV. */
+  auditRef: AuditResultRef | null;
+  language: 'es' | 'en';
+}
+
+/**
+ * Id determinista (forma UUIDv8) de la reserva de una generación en un
+ * workspace. Incluye los contratos: con otra versión de las reglas la clave es
+ * otra y no hay nada que reutilizar.
+ */
+export function auditGenerationSlotId(workspaceId: string, key: AuditGenerationKey): string {
+  const h = canonicalHash({
+    scope: 'utopia.financial-audit-slot.v1',
+    workspaceId: workspaceId.toLowerCase(),
+    part: key.part,
+    reportId: key.reportRef.reportId.toLowerCase(),
+    reportHash: key.reportRef.reportHash,
+    auditResultId: key.auditRef?.resultId.toLowerCase() ?? null,
+    auditResultHash: key.auditRef?.resultHash ?? null,
+    language: key.language,
+    contractVersion: FINANCIAL_REPORT_CONTRACT_VERSION,
+    auditContractVersion: AUDIT_CONTRACT_VERSION,
+  });
+  const variant = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/**
+ * ¿Este resultado (ya verificado por huella) responde a esa petición? El
+ * puntero de la reserva no se cree: se contrasta contra el sobre.
+ */
+export function auditResultAnswers(data: AuditResultData, key: AuditGenerationKey): boolean {
+  return data.complete === true
+    && data.part === key.part
+    && data.language === key.language
+    && data.contractVersion === FINANCIAL_REPORT_CONTRACT_VERSION
+    && data.auditContractVersion === AUDIT_CONTRACT_VERSION
+    && sameReportRef(data.reportRef, key.reportRef)
+    && sameAuditResultRef(data.auditRef, key.auditRef);
 }

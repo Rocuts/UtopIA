@@ -130,10 +130,16 @@ export function makeReportsTableFake() {
     insert: () => ({
       values: (v: Record<string, unknown>) => {
         let inserted: FakeReportRow | null = null;
+        let skipConflicts = false;
         const doInsert = async () => {
           if (!inserted) {
+            // Clave primaria: dos inserciones con el mismo id chocan.
+            if (v.id !== undefined && rows.some((r) => r.id === v.id)) {
+              if (skipConflicts) return [];
+              throw new Error('duplicate key value violates unique constraint "reports_pkey"');
+            }
             inserted = {
-              id: randomUUID(),
+              id: v.id === undefined ? randomUUID() : String(v.id),
               workspaceId: String(v.workspaceId),
               kind: String(v.kind),
               title: (v.title as string | null) ?? null,
@@ -146,11 +152,16 @@ export function makeReportsTableFake() {
           }
           return [{ id: inserted.id }];
         };
-        return {
+        const query = {
+          onConflictDoNothing: () => {
+            skipConflicts = true;
+            return query;
+          },
           returning: doInsert,
           then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
             doInsert().then(res, rej),
         };
+        return query;
       },
     }),
     select: (projection?: Record<string, unknown>) => ({

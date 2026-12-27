@@ -7,14 +7,19 @@ import { resolveClientPreprocessed } from '@/lib/reports/client-preprocessed';
 import { resolveAuditedReport } from '@/lib/reports/audited-report';
 import type { PreprocessedBalance } from '@/lib/preprocessing/trial-balance';
 import type { FinancialReport } from '@/lib/agents/financial/types';
-import type { AuditIntegrity, AuditProgressEvent } from '@/lib/agents/financial/audit/types';
+import type { AuditProgressEvent } from '@/lib/agents/financial/audit/types';
 import { toFriendlyError } from '@/lib/agents/utils/gateway-errors';
-import { createSafeSse } from '@/lib/api/sse-safe';
+import { createSafeSse, type SafeSse } from '@/lib/api/sse-safe';
 import { resolvePersistedReport } from '@/lib/reports/persisted-report-request';
 import { resolveReportWorkspaceId } from '@/lib/reports/financial-report-store';
 import { withServerRenderedPersisted } from '@/lib/reports/part-markdown';
-import { buildAuditResultVersion } from '@/lib/reports/audit-result-version';
-import { persistAuditResult } from '@/lib/reports/audit-result-store';
+import {
+  AUDIT_IN_PROGRESS_CODE,
+  AUDIT_IN_PROGRESS_RETRY_SECONDS,
+  auditGenerationOptionsSchema,
+  auditInProgressMessage,
+  generateOrReuseAuditResult,
+} from '@/lib/reports/audit-result-idempotency';
 import type { AuditReport } from '@/lib/agents/financial/audit/types';
 
 // ---------------------------------------------------------------------------
@@ -43,9 +48,18 @@ import type { AuditReport } from '@/lib/agents/financial/audit/types';
 // o no persistido se muestra pero no se exporta. El informe y las cifras del
 // cuerpo se ignoran. Sin referencia se conserva el camino anterior y el
 // resultado no queda persistido.
+//
+// Idempotencia: por referencia, repetir la petición devuelve el resultado
+// completo ya emitido para esa versión (`reused: true`, misma forma y mismos
+// eventos SSE) sin correr los agentes, y una petición simultánea espera a la
+// que está en curso. `regenerate: true` pide uno nuevo. Si la espera se agota:
+// 409 AUDIT_RESULT_IN_PROGRESS con Retry-After (en SSE, evento `error`).
 // ---------------------------------------------------------------------------
 
 export const maxDuration = 300;
+
+/** Espera a otra petición en curso; deja margen para responder. */
+const WAIT_SECONDS = 240;
 
 export async function POST(req: Request) {
   const gate = await requireAuthSession();
@@ -94,7 +108,10 @@ export async function POST(req: Request) {
       new URL(req.url).searchParams.get('stream') === '1';
 
     if (stream) {
-      return handleStreaming(typedReport, language, auditFocus, preprocessed, integrity);
+      return handleStreaming(language, (sse) => orchestrateAudit(
+        { report: typedReport, language, auditFocus },
+        { onProgress: (event) => sse.send('progress', event), preprocessed, integrity },
+      ));
     }
 
     const auditReport = await orchestrateAudit(
@@ -119,17 +136,15 @@ export async function POST(req: Request) {
   }
 }
 
-/** Guarda el resultado y devuelve lo que la respuesta añade (`auditRef`, …). */
-type PersistAudit = (audit: AuditReport) => Promise<Record<string, unknown>>;
+/** Evento SSE `error` con código propio (p. ej. otra petición en curso). */
+class AuditStreamError extends Error {
+  constructor(message: string, readonly code: string) {
+    super(message);
+  }
+}
 
-function handleStreaming(
-  report: FinancialReport,
-  language: 'es' | 'en',
-  auditFocus: string | undefined,
-  preprocessed: PreprocessedBalance | undefined,
-  integrity: AuditIntegrity,
-  persist?: PersistAudit,
-) {
+/** Emite por SSE el progreso y, al final, el resultado que devuelve `run`. */
+function handleStreaming(language: 'es' | 'en', run: (sse: SafeSse) => Promise<unknown>) {
   const readableStream = new ReadableStream<Uint8Array>({
     async start(controller) {
       // createSafeSse: serializa BigInt y absorbe enqueue/close sobre un
@@ -137,25 +152,13 @@ function handleStreaming(
       const sse = createSafeSse(controller);
 
       try {
-        const auditReport = await orchestrateAudit(
-          { report, language, auditFocus },
-          {
-            onProgress: (event: AuditProgressEvent) => {
-              sse.send('progress', event);
-            },
-            preprocessed,
-            integrity,
-          },
-        );
-        // El resultado se anuncia después de guardarlo: quien recibe `result`
-        // con `auditRef` tiene una referencia que /export puede resolver.
-        sse.send('result', persist ? { ...auditReport, ...await persist(auditReport) } : auditReport);
+        sse.send('result', await run(sse));
       } catch (error) {
         console.error(
           '[financial-audit] Pipeline error:',
           error instanceof Error ? error.message : error,
         );
-        const friendly = toFriendlyError(error, language);
+        const friendly = error instanceof AuditStreamError ? error : toFriendlyError(error, language);
         sse.send('error', {
           error:
             language === 'en' ? 'Error during audit.' : 'Error durante la auditoria.',
@@ -189,6 +192,13 @@ async function auditPersisted(
   persisted: PersistedResolution,
 ): Promise<Response> {
   const raw = (body && typeof body === 'object' ? body : {}) as { language?: unknown; auditFocus?: unknown };
+  const options = auditGenerationOptionsSchema.safeParse(raw);
+  if (!options.success) {
+    return NextResponse.json(
+      { error: 'Invalid request format.', details: options.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) },
+      { status: 400 },
+    );
+  }
   const language: 'es' | 'en' = raw.language === 'en' || raw.language === 'es' ? raw.language : persisted.language;
   // El enfoque entra textual en el prompt de los cuatro auditores y no queda en
   // el sobre ni en el sello: un resultado persistido con él saldría "producido
@@ -200,7 +210,6 @@ async function auditPersisted(
       { status: 400 },
     );
   }
-  const auditFocus = undefined;
   const { preprocessed, provenance } = persisted;
   // Lo mismo que /export imprimiría de esta versión: Partes I–III
   // re-renderizadas por el servidor desde su JSON, con su balance.
@@ -208,24 +217,87 @@ async function auditPersisted(
   const integrity = deriveReportIntegrity(report, preprocessed);
   const workspaceId = await resolveReportWorkspaceId();
 
-  const persist: PersistAudit = async (audit) => {
-    const version = buildAuditResultVersion({
+  // Los agentes corren como mucho una vez por identidad; el resultado se
+  // guarda antes de anunciarse, así que `auditRef` ya se puede exportar.
+  const run = (sse?: SafeSse) => generateOrReuseAuditResult<AuditReport>({
+    workspaceId,
+    key: {
       part: 'iv',
       reportRef: { reportId: provenance.reportId, reportHash: provenance.reportHash },
       auditRef: null,
       language,
-      result: audit,
-    });
-    const outcome = await persistAuditResult({ workspaceId, version, companyName: report.company?.name });
-    return outcome.status === 'persisted'
-      ? { auditRef: outcome.ref, auditComplete: outcome.complete, persistence: { status: 'persisted' } }
-      : { auditComplete: version.complete, persistence: { status: 'not_persisted', reason: outcome.reason } };
-  };
+    },
+    regenerate: options.data.regenerate === true,
+    companyName: report.company?.name,
+    generate: () => orchestrateAudit(
+      { report, language },
+      {
+        ...(sse ? { onProgress: (event: AuditProgressEvent) => sse.send('progress', event) } : {}),
+        preprocessed,
+        integrity,
+      },
+    ),
+    maxDurationSeconds: maxDuration,
+    waitSeconds: WAIT_SECONDS,
+    signal: req.signal,
+    // Mantiene viva la conexión mientras se espera a otra petición.
+    onWaiting: () => sse?.send('waiting', {}),
+  });
 
   const stream =
     req.headers.get('X-Stream') === 'true' || new URL(req.url).searchParams.get('stream') === '1';
-  if (stream) return handleStreaming(report, language, auditFocus, preprocessed, integrity, persist);
+  if (stream) {
+    return handleStreaming(language, async (sse) => {
+      const outcome = await run(sse);
+      if (outcome.kind === 'in_progress') {
+        throw new AuditStreamError(auditInProgressMessage(language), AUDIT_IN_PROGRESS_CODE);
+      }
+      if (outcome.kind === 'reused') replayProgress(outcome.result, sse);
+      return auditPayload(outcome);
+    });
+  }
 
-  const auditReport = await orchestrateAudit({ report, language, auditFocus }, { preprocessed, integrity });
-  return NextResponse.json({ ...auditReport, ...await persist(auditReport) });
+  const outcome = await run();
+  if (outcome.kind === 'in_progress') {
+    return NextResponse.json(
+      { error: auditInProgressMessage(language), code: AUDIT_IN_PROGRESS_CODE },
+      { status: 409, headers: { 'Retry-After': String(AUDIT_IN_PROGRESS_RETRY_SECONDS) } },
+    );
+  }
+  return NextResponse.json(auditPayload(outcome));
+}
+
+type FinishedAudit = Exclude<Awaited<ReturnType<typeof generateOrReuseAuditResult<AuditReport>>>, { kind: 'in_progress' }>;
+
+/** Cuerpo de la respuesta: el mismo, generado o reutilizado, más `reused`. */
+function auditPayload(outcome: FinishedAudit): Record<string, unknown> {
+  if (outcome.kind === 'reused') {
+    return {
+      ...outcome.result,
+      auditRef: outcome.ref,
+      auditComplete: true,
+      persistence: { status: 'persisted' },
+      reused: true,
+      issuedAt: outcome.createdAt,
+    };
+  }
+  const { persisted } = outcome;
+  return {
+    ...outcome.result,
+    auditComplete: outcome.complete,
+    ...(persisted.status === 'persisted'
+      ? { auditRef: persisted.ref, persistence: { status: 'persisted' } }
+      : { persistence: { status: 'not_persisted', reason: persisted.reason } }),
+    reused: false,
+  };
+}
+
+/** Los eventos finales que vería una ejecución normal, con los puntajes guardados. */
+function replayProgress(audit: AuditReport, sse: SafeSse): void {
+  const send = (event: AuditProgressEvent) => sse.send('progress', event);
+  send({ type: 'audit_start', auditors: audit.auditorResults.map((r) => r.auditorName) });
+  for (const r of audit.auditorResults) {
+    send({ type: 'auditor_complete', domain: r.domain, name: r.auditorName, score: r.complianceScore });
+  }
+  send({ type: 'done' });
 }
