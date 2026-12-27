@@ -18,7 +18,9 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
 ## Referencias
 
 - Punto de partida: `main` `d23a137`. Rama de integración: `claude/optimistic-brahmagupta-arelkb`.
-- Verificación sobre el conjunto integrado: vitest 613 archivos / 6.551 pruebas con Postgres 16 real (4 omitidas); la
+- Verificación tras el rediseño: vitest 624 archivos / 6.643 pruebas con Postgres 16 real (4 omitidas), `tsc`, build y
+  recorrido en navegador de 45 rutas en claro, oscuro, móvil e inglés. Sin probar: IA real, Neon, ERP real y voz.
+- Verificación sobre el conjunto integrado: (antes del rediseño) vitest 613 archivos / 6.551 pruebas con Postgres 16 real (4 omitidas); la
   misma suite con el reloj en enero de 2027, sin Postgres, 6.500 (55 omitidas); `tsc` sin errores; ESLint 0 errores
   (143 avisos); strict-mode y `npm run build` con credenciales ficticias, correctos. Recorrido en Chromium de
   registro, workspace, ajustes, Pyme, `/privacidad` y `/verificar`, sin errores de consola.
@@ -103,7 +105,9 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
 - 15 vulnerabilidades altas transitivas sin parche compatible (0 críticas); motivo en `docs/AUDITORIA_OWASP_2026-08.md`.
 - Lector de pantalla real.
 - Sin pantalla: listar o borrar conexiones ERP guardadas en el servidor, suscripción a avisos por correo.
-- Tercero y centro de costo de un asiento piden el identificador interno; el mayor, el asiento nuevo y la conciliación
+- **Terceros y centros de costo no se pueden crear ni buscar desde la aplicación**, y 96 de las 194 cuentas auxiliares
+  del PUC sembrado exigen alguno (4135, nómina, retenciones): el servidor los rechaza, también como borrador (`validateAccounts`). Falta la
+  ruta (`/api/accounting/cost-centers`, `/third-parties`) y el buscador en el asiento. Además, el mayor, el asiento nuevo y la conciliación
   sólo ofrecen periodos del año en curso.
 - Los textos de alertas, obligaciones y riesgos que redacta el servidor salen sólo en español.
 - `0020_workspaces_user_id_uq.sql` se aplica a mano (índice `CONCURRENTLY`): no está en el diario a propósito.
@@ -113,6 +117,8 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
   entregan movimientos.
 
 ## Próxima tarea recomendada
+
+Primero, terceros y centros de costo (ver *Pendientes*): sin ellos la contabilidad manual queda a medias.
 
 Con `OPENAI_API_KEY` y autorización para su costo, medir el pipeline con el LLM real y revisar visualmente un PDF y un
 Excel. Los cinco informes especializados nunca se han ejecutado con el modelo real desde la interfaz.

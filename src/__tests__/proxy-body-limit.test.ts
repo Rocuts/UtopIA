@@ -39,3 +39,15 @@ it('security.txt se sirve sin sesión', async () => {
   expect(res.status).toBe(200);
   expect(res.headers.get('location')).toBeNull();
 });
+
+it('la lectura del último balance no comparte el cupo del análisis fiscal con IA', async () => {
+  const get = (path: string) =>
+    proxy(new NextRequest(`https://example.com${path}`, { headers: { 'x-real-ip': '203.0.113.7' } }));
+  const status = async (path: string, n: number) => {
+    let last = 0;
+    for (let i = 0; i < n; i++) last = (await get(path)).status;
+    return last;
+  };
+  expect(await status('/api/escudo/fiscal-anchor', 60)).toBe(200);
+  expect(await status('/api/escudo/fiscal', 11)).toBe(429);
+});

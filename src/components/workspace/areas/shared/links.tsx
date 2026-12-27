@@ -16,6 +16,17 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
 }
 
 /** Acción que resuelve una página sin cifras: cargar el balance. */
+/** «No se pudo leer» no es «no hay datos»: con un fallo no se invita a subir otro. */
+export function BalanceUnread({ language }: { language: 'es' | 'en' }) {
+  return (
+    <span role="alert">
+      {language === 'es'
+        ? 'No se pudo leer el último balance. Recargue la página; si sigue igual, espere unos minutos.'
+        : 'The latest balance could not be read. Reload the page; if it persists, wait a few minutes.'}
+    </span>
+  );
+}
+
 export function UploadBalanceLink() {
   const { language } = useLanguage();
   return (

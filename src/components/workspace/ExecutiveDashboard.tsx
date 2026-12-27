@@ -11,8 +11,9 @@ import { useAncoraView } from '@/hooks/useAncoraView';
 import { getAlertFeed, type AlertFeed } from '@/lib/alerts/feed';
 import { groupPending, type PendingGroupKey, type PendingItem } from '@/lib/alerts/pending';
 import type { ErpConnectionLite } from '@/lib/alerts/types';
-import { formatPesosInteger } from '@/lib/format/cop';
+import { formatCop } from '@/lib/charts/format';
 import { cn } from '@/lib/utils';
+import { BalanceUnread } from './areas/shared/links';
 import { loadConnections } from './erp-connections';
 
 function readStoredConnections(): ErpConnectionLite[] {
@@ -123,7 +124,7 @@ function LoadingRows() {
 export function ExecutiveDashboard() {
   const { language } = useLanguage();
   const es = language === 'es';
-  const { view, loading: loadingView } = useAncoraView();
+  const { view, loading: loadingView, failed } = useAncoraView();
   const nit = view.meta.nit ?? undefined;
 
   const [feed, setFeed] = useState<AlertFeed | null>(null);
@@ -164,7 +165,7 @@ export function ExecutiveDashboard() {
     { label: es ? 'Utilidad neta' : 'Net profit', value: n.utilidadNeta, prev: n.utilidadNetaPrev },
     { label: es ? 'Efectivo' : 'Cash', value: n.efectivo, prev: n.efectivoPrev },
   ];
-  const cop = (v: number | null) => (v === null ? 'N/D' : formatPesosInteger(v));
+  const cop = (v: number | null) => (v === null ? 'N/D' : formatCop(v, language));
 
   return (
     <div className="mx-auto grid max-w-[1240px] gap-x-14 gap-y-12 px-5 pt-8 pb-20 md:px-9 xl:grid-cols-[minmax(0,1fr)_25rem]">
@@ -234,6 +235,10 @@ export function ExecutiveDashboard() {
               {es ? 'Ver indicadores' : 'See indicators'}
             </Link>
           </>
+        ) : failed ? (
+          <p className="mt-2 text-md leading-body text-n-700">
+            <BalanceUnread language={language} />
+          </p>
         ) : (
           <>
             <p className="mt-2 text-md leading-body text-n-700">

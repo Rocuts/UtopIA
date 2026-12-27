@@ -23,7 +23,7 @@ import type {
 import { formatCop } from '@/lib/charts/format';
 import { getRegulatoryHealth, type LiveKpiValue } from '@/lib/kpis/live';
 import { AreaTable, type AreaTableRow } from './shared/AreaTable';
-import { TextLink, UploadBalanceLink } from './shared/links';
+import { TextLink, BalanceUnread, UploadBalanceLink } from './shared/links';
 
 const SEVERITY: Record<FindingSeverity, { es: string; en: string; status: StatusLevel }> = {
   critico: { es: 'Crítico', en: 'Critical', status: 'danger' },
@@ -46,7 +46,7 @@ export function VerdadArea() {
   const es = language === 'es';
   const ds = t.elite.dataStatus;
   const nd = ds.notAvailable;
-  const { view, loading } = useAncoraView();
+  const { view, loading, failed } = useAncoraView();
   const { lastCompletedReport } = useWorkspace();
   const { niif, meta } = view;
 
@@ -166,6 +166,8 @@ export function VerdadArea() {
             [meta.empresa, meta.periodoActual].filter(Boolean).join(', ')
           ) : loading ? (
             <span role="status">{es ? 'Buscando el último balance.' : 'Looking for the latest balance.'}</span>
+          ) : failed ? (
+            <BalanceUnread language={language} />
           ) : (
             <span role="status">
               {es
@@ -174,7 +176,7 @@ export function VerdadArea() {
             </span>
           )
         }
-        actions={!view.hasData && !loading && <UploadBalanceLink />}
+        actions={!view.hasData && !loading && !failed && <UploadBalanceLink />}
       />
 
       <div className="mt-8">

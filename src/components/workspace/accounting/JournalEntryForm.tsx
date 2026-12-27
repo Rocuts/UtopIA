@@ -223,12 +223,9 @@ export function JournalEntryForm({
         setError(amountIssueMessage);
         return;
       }
-      if (status === 'posted' && !validation.ok) {
+      // El servidor aplica la partida doble también a los borradores.
+      if (!validation.ok) {
         setError(validation.errors[0] ?? ac.errorGeneric);
-        return;
-      }
-      if (status === 'draft' && !description.trim()) {
-        setError(ac.validationDescriptionRequired);
         return;
       }
       setSubmitting(status);

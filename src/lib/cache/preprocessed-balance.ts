@@ -306,7 +306,10 @@ export async function getCachedPreprocessedBalance(
     comparativePeriodId,
   });
 
-  if (rows.length === 0) {
+  // Con el PUC cargado hay una fila por cuenta aunque nadie haya registrado
+  // nada. Un periodo sin saldos no es una empresa con caja $0: no hay balance,
+  // y ni los indicadores ni los avisos por correo deben sacar conclusiones.
+  if (!rows.some((r) => (r.balancesByPeriod[primaryLabel] ?? 0) !== 0)) {
     return { balance: null, primaryLabel, comparativeLabel };
   }
 

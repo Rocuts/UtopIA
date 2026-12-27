@@ -30,6 +30,8 @@ import type { AlertView } from '@/lib/sentinel/alert-view';
 export interface AncoraViewBundle {
   view: AncoraView;
   loading: boolean;
+  /** No se pudo consultar el servidor y no hay informe en este navegador. */
+  failed: boolean;
   fiscalAnchor: FiscalAnchorBlock | undefined;
   riskScore: FiscalRiskScore | undefined;
   alertas: AlertView[];
@@ -65,9 +67,9 @@ export function useAncoraView(): AncoraViewBundle {
     void localAncora;
     void localSnapshot;
     void nit;
-    return (signal: AbortSignal) => fetchFiscalAnchor(signal);
+    return () => fetchFiscalAnchor();
   }, [localAncora, localSnapshot, nit]);
-  const { data: remote, loading } = useAsyncResource(load);
+  const { data: remote, loading, error } = useAsyncResource(load);
 
   // Lo local manda; lo remoto sólo rellena cuando no hay reporte en la sesión.
   const remoteView = useMemo(() => {
@@ -84,6 +86,7 @@ export function useAncoraView(): AncoraViewBundle {
   return {
     view: remoteView ?? local,
     loading: loading && !haveLocalData,
+    failed: error !== null && !haveLocalData && !remote?.hasData,
     fiscalAnchor: snapshot?.anchor ?? undefined,
     riskScore: snapshot?.riskScore ?? undefined,
     alertas: remote?.alertas ?? NO_ALERTAS,
@@ -96,9 +99,21 @@ function toCompany(name: string | undefined, nit: string | undefined) {
   return name === undefined || nit === undefined ? undefined : { name, nit };
 }
 
-/** Best-effort: un fallo deja `data` como estaba (estado demo si no hay nada). */
-async function fetchFiscalAnchor(signal: AbortSignal): Promise<FiscalAnchorGetResponse> {
-  const res = await fetch('/api/escudo/fiscal-anchor', { method: 'GET', signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as FiscalAnchorGetResponse;
+let inFlight: Promise<FiscalAnchorGetResponse> | null = null;
+
+/**
+ * La franja, el puente y la pantalla la piden a la vez al montarse: comparten
+ * la petición en curso. No se aborta con quien se desmonta, porque la esperan
+ * los demás; `useAsyncResource` ya descarta la respuesta que nadie espera.
+ */
+function fetchFiscalAnchor(): Promise<FiscalAnchorGetResponse> {
+  inFlight ??= fetch('/api/escudo/fiscal-anchor')
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json() as Promise<FiscalAnchorGetResponse>;
+    })
+    .finally(() => {
+      inFlight = null;
+    });
+  return inFlight;
 }

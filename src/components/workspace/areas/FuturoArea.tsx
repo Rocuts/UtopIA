@@ -12,7 +12,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useAncoraView } from '@/hooks/useAncoraView';
 import { formatCop, formatDecimal } from '@/lib/charts/format';
 import { AreaTable, type AreaTableRow } from './shared/AreaTable';
-import { TextLink, UploadBalanceLink } from './shared/links';
+import { TextLink, BalanceUnread, UploadBalanceLink } from './shared/links';
 import { SavedProjectsTable, useSavedProjects } from './shared/SavedProjects';
 
 export function FuturoArea() {
@@ -20,7 +20,7 @@ export function FuturoArea() {
   const es = language === 'es';
   const ds = t.elite.dataStatus;
   const nd = ds.notAvailable;
-  const { view, loading } = useAncoraView();
+  const { view, loading, failed } = useAncoraView();
   const { meta, niif, derived } = view;
   const projects = useSavedProjects();
   const revenue = derived.oportunidades.expansionIngresos;
@@ -78,6 +78,8 @@ export function FuturoArea() {
             [meta.empresa, meta.periodoActual].filter(Boolean).join(', ')
           ) : loading ? (
             <span role="status">{es ? 'Buscando el último balance.' : 'Looking for the latest balance.'}</span>
+          ) : failed ? (
+            <BalanceUnread language={language} />
           ) : (
             <span role="status">
               {es
@@ -86,7 +88,7 @@ export function FuturoArea() {
             </span>
           )
         }
-        actions={!view.hasData && !loading && <UploadBalanceLink />}
+        actions={!view.hasData && !loading && !failed && <UploadBalanceLink />}
       />
 
       <div className="mt-8">

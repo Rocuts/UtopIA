@@ -51,7 +51,7 @@ const Operator = ({ children }: { children: string }) => (
  */
 export function EquationBar() {
   const { language } = useLanguage();
-  const { view, loading } = useAncoraView();
+  const { view, loading, failed } = useAncoraView();
   const es = language === 'es';
   const { activos, pasivos, patrimonio } = view.niif;
 
@@ -60,6 +60,8 @@ export function EquationBar() {
       <p className="min-w-0 truncate text-sm text-bar-muted">
         {loading ? (
           es ? 'Buscando el último balance…' : 'Looking for the latest balance…'
+        ) : failed ? (
+          es ? 'No se pudo leer el último balance' : 'The latest balance could not be read'
         ) : (
           <>
             <span className="hidden sm:inline">{es ? 'Sin balance cargado.' : 'No balance loaded.'} </span>
@@ -73,6 +75,13 @@ export function EquationBar() {
   }
 
   const gap = equationGap(activos, pasivos, patrimonio);
+  // En un celular la frase completa no cabe junto a la marca y la cuenta.
+  const shortStatus =
+    gap === null
+      ? es ? 'Faltan datos' : 'Missing data'
+      : gap === 0
+        ? es ? 'Cuadra' : 'Balances'
+        : es ? 'No cuadra' : 'Out of balance';
   const status =
     gap === null
       ? es ? 'Faltan datos para comprobar' : 'Not enough data to check'
@@ -99,7 +108,8 @@ export function EquationBar() {
           gap === null ? 'border border-bar-muted/50' : gap === 0 ? 'bg-bar-ok' : 'bg-bar-bad',
         )}
       >
-        {status}
+        <span className="sm:hidden">{shortStatus}</span>
+        <span className="hidden sm:inline">{status}</span>
       </span>
       <span className="ml-auto hidden 2xl:inline truncate text-bar-muted">
         {[view.meta.empresa, view.meta.periodoActual].filter(Boolean).join(', ')}

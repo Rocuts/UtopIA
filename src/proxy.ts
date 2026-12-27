@@ -156,6 +156,9 @@ const RATE_LIMITS: Record<string, number> = {
   '/api/tax-reconciliation': 10,
   '/api/feasibility-study': 10,
   '/api/escudo-survival': 10,
+  // Lectura del último balance, sin IA: la pide cada pantalla. DEBE ir antes de
+  // '/api/escudo/fiscal' (gana el primer prefijo).
+  '/api/escudo/fiscal-anchor': 60,
   '/api/escudo/fiscal': 10,
 
   // Centinela a demanda: recalcula el balance y puede enviar correo.

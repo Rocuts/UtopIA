@@ -8,6 +8,7 @@ const periods = vi.hoisted(() => [
   { id: 'p-dic25', workspaceId: 'ws', year: 2025, month: 12, status: 'closed' },
   { id: 'p-jul', workspaceId: 'ws', year: 2026, month: 7, status: 'closed' },
   { id: 'p-ago', workspaceId: 'ws', year: 2026, month: 8, status: 'open' },
+  { id: 'p-vacio', workspaceId: 'ws', year: 2024, month: 1, status: 'open' },
 ]);
 
 vi.mock('@/lib/db/client', () => ({
@@ -102,4 +103,9 @@ describe('libro mayor mensual → balance por periodo', () => {
     const comp = await findComparativePeriod('ws', current as never);
     expect(comp?.id).toBe('p-dic25');
   });
+});
+
+it('un periodo sin saldos no tiene balance, aunque el PUC esté cargado', async () => {
+  const { balance } = await getCachedPreprocessedBalance('ws', 'p-vacio');
+  expect(balance).toBeNull();
 });

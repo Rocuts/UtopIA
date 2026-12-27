@@ -12,13 +12,13 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useAncoraView } from '@/hooks/useAncoraView';
 import { formatCop } from '@/lib/charts/format';
 import { AreaTable, type AreaTableRow } from './shared/AreaTable';
-import { TextLink, UploadBalanceLink } from './shared/links';
+import { TextLink, BalanceUnread, UploadBalanceLink } from './shared/links';
 
 export function ValorArea() {
   const { t, language } = useLanguage();
   const es = language === 'es';
   const ds = t.elite.dataStatus;
-  const { view, loading } = useAncoraView();
+  const { view, loading, failed } = useAncoraView();
   const { niif, meta } = view;
   const v = view.derived.valoracion;
 
@@ -113,6 +113,8 @@ export function ValorArea() {
             [meta.empresa, meta.periodoActual].filter(Boolean).join(', ')
           ) : loading ? (
             <span role="status">{es ? 'Buscando el último balance.' : 'Looking for the latest balance.'}</span>
+          ) : failed ? (
+            <BalanceUnread language={language} />
           ) : (
             <span role="status">
               {es
@@ -121,7 +123,7 @@ export function ValorArea() {
             </span>
           )
         }
-        actions={!view.hasData && !loading && <UploadBalanceLink />}
+        actions={!view.hasData && !loading && !failed && <UploadBalanceLink />}
       />
 
       <div className="mt-8">

@@ -16,13 +16,14 @@ import { RiskReading } from '@/components/workspace/escudo/RiskReading';
 import { useLanguage } from '@/context/LanguageContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useAncoraView } from '@/hooks/useAncoraView';
+import { BalanceUnread } from './shared/links';
 
 export function EscudoArea() {
   const { t, language } = useLanguage();
   const escudo = t.elite.areas.escudo;
   const router = useRouter();
   const { setActiveCaseType, setActiveMode } = useWorkspace();
-  const { view, fiscalAnchor, riskScore, alertas, loading } = useAncoraView();
+  const { view, fiscalAnchor, riskScore, alertas, loading, failed } = useAncoraView();
 
   const hasFigures = Boolean(fiscalAnchor) || view.hasData;
   const isLoading = loading && !hasFigures;
@@ -43,7 +44,9 @@ export function EscudoArea() {
     ? escudo.overview.loading
     : hasFigures
       ? [source && `${source}.`, escudo.overview.withData].filter(Boolean).join(' ')
-      : escudo.overview.empty;
+      : failed
+        ? <BalanceUnread language={language} />
+        : escudo.overview.empty;
 
   return (
     <div data-modulo="escudo">
@@ -51,7 +54,7 @@ export function EscudoArea() {
         titleAs="h1"
         title={escudo.concept}
         subtitle={<span role="status">{subtitle}</span>}
-        actions={!isLoading && !hasFigures && <Button onClick={uploadBalance}>{escudo.overview.upload}</Button>}
+        actions={!isLoading && !failed && !hasFigures && <Button onClick={uploadBalance}>{escudo.overview.upload}</Button>}
       />
 
       <div className="mt-8">
