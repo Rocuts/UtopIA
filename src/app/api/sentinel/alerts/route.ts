@@ -67,9 +67,9 @@ export async function GET(req: Request) {
   } catch (err) {
     const unauth = workspaceAuthResponse(err);
     if (unauth) return unauth;
-    const msg = err instanceof Error ? err.message : 'sentinel_alerts_get_failed';
+    console.error('[api/sentinel/alerts] GET error:', err);
     return NextResponse.json(
-      { error: msg },
+      { error: 'sentinel_alerts_get_failed' },
       { status: 500, headers: { 'Cache-Control': 'no-store' } },
     );
   }
@@ -134,9 +134,9 @@ export async function PATCH(req: Request) {
   } catch (err) {
     const unauth = workspaceAuthResponse(err);
     if (unauth) return unauth;
-    const msg = err instanceof Error ? err.message : 'sentinel_alerts_patch_failed';
+    console.error('[api/sentinel/alerts] PATCH error:', err);
     return NextResponse.json(
-      { error: msg },
+      { error: 'sentinel_alerts_patch_failed' },
       { status: 500, headers: { 'Cache-Control': 'no-store' } },
     );
   }

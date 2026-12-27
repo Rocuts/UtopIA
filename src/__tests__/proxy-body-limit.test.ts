@@ -1,0 +1,34 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+vi.mock('@vercel/firewall', () => ({ checkRateLimit: async () => ({ rateLimited: false }) }));
+import { proxy } from '../proxy';
+
+afterEach(() => vi.unstubAllEnvs());
+
+const MB = 1024 * 1024;
+const post = (path: string, length: number) =>
+  proxy(
+    new NextRequest(`https://example.com${path}`, {
+      method: 'POST',
+      headers: { origin: 'https://example.com', host: 'example.com', 'content-length': String(length) },
+    }),
+  );
+
+describe('tope de cuerpo en el proxy', () => {
+  it.each([
+    ['/api/sentinel/check', 64 * 1024],
+    ['/api/upload', 101 * MB],
+    ['/api/upload/blob-token', 64 * 1024],
+    ['/api/accounting/journal', 2 * MB],
+    ['/api/accounting/banking/imports', 7 * MB],
+    ['/api/financial-report/niif', 5 * MB],
+  ])('%s admite hasta %i bytes', async (path, limit) => {
+    expect((await post(path, limit)).status).toBe(200);
+    expect((await post(path, limit + 1)).status).toBe(413);
+  });
+
+  it('/api/v1 deja el tope a su propio handler (problem+json)', async () => {
+    expect((await post('/api/v1/trial-balances', 3 * MB)).status).toBe(200);
+  });
+});

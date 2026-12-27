@@ -24,7 +24,8 @@ import { requireAuthSession } from '@/lib/auth/require-session';
 
 type RouteContext = { params: Promise<{ uploadId: string }> };
 
-const NOT_FOUND = new Response('Not Found', { status: 404 });
+// Una Response solo puede enviarse una vez: se crea por solicitud.
+const notFound = () => new Response('Not Found', { status: 404 });
 
 export async function GET(_req: NextRequest, ctx: RouteContext) {
   const gate = await requireAuthSession();
@@ -34,19 +35,19 @@ export async function GET(_req: NextRequest, ctx: RouteContext) {
     const { uploadId } = await ctx.params;
 
     const workspaceId = await getCurrentWorkspaceId();
-    if (!workspaceId) return NOT_FOUND;
+    if (!workspaceId) return notFound();
 
     const upload = await repo.getUpload(uploadId);
-    if (!upload) return NOT_FOUND;
+    if (!upload) return notFound();
 
     const book = await repo.getBook(upload.bookId, workspaceId);
-    if (!book) return NOT_FOUND;
+    if (!book) return notFound();
 
     // Caso 1: data URL inline (fallback MVP cuando no hay Blob token).
     // Parseamos los bytes y los devolvemos con content-type apropiado.
     if (upload.imageUrl.startsWith('data:')) {
       const match = /^data:([^;]+);base64,(.+)$/.exec(upload.imageUrl);
-      if (!match) return NOT_FOUND;
+      if (!match) return notFound();
       const [, mime, b64] = match;
       const buf = Buffer.from(b64, 'base64');
       return new Response(new Uint8Array(buf), {

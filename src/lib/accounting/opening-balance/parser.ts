@@ -23,6 +23,14 @@ import {
   preprocessTrialBalance,
   type RawAccountRow,
 } from '@/lib/preprocessing/trial-balance';
+import {
+  assertOoxmlWithinLimits,
+  DOCUMENT_PARSE_TIMEOUT_MS,
+  MAX_SPREADSHEET_TEXT_CHARS,
+  withTimeout,
+  XLSX_READ_OPTIONS,
+} from '@/lib/upload/archive-guard';
+import { matchesSignature } from '@/lib/upload/file-signature';
 import { xlsxRowToCsvLine } from '@/lib/upload/xlsx-csv';
 import {
   OpeningBalanceError,
@@ -127,17 +135,33 @@ async function parseXLSXContent(buffer: Buffer): Promise<ParseFileResult> {
   const warnings: string[] = [];
   let companyName: string | undefined;
 
+  // Mismos topes de expansion que /api/upload, antes de abrir el libro.
+  try {
+    if (!matchesSignature(buffer, '.xlsx')) throw new Error('El archivo no es un .xlsx.');
+    await assertOoxmlWithinLimits(buffer, '.xlsx');
+  } catch (err) {
+    throw new OpeningBalanceError(
+      OPENING_ERR.PARSE_FAILED,
+      err instanceof Error ? err.message : 'El archivo .xlsx no es valido.',
+    );
+  }
+
   // Dynamic import — exceljs es pesado, solo lo cargamos cuando llega .xlsx.
   // Mismo patron que /api/upload/route.ts.
   const { Workbook } = await import('exceljs');
   const workbook = new Workbook();
 
   try {
-    await workbook.xlsx.load(
-      buffer.buffer.slice(
-        buffer.byteOffset,
-        buffer.byteOffset + buffer.byteLength,
-      ) as ArrayBuffer,
+    await withTimeout(
+      workbook.xlsx.load(
+        buffer.buffer.slice(
+          buffer.byteOffset,
+          buffer.byteOffset + buffer.byteLength,
+        ) as ArrayBuffer,
+        XLSX_READ_OPTIONS,
+      ),
+      DOCUMENT_PARSE_TIMEOUT_MS,
+      'Excel',
     );
   } catch (err) {
     throw new OpeningBalanceError(
@@ -149,6 +173,7 @@ async function parseXLSXContent(buffer: Buffer): Promise<ParseFileResult> {
 
   let aggregated: RawAccountRow[] = [];
   let chosenSheet: string | null = null;
+  let textChars = 0;
   const ignoredSheets: Array<{ name: string; overlapping: number }> = [];
 
   workbook.eachSheet((worksheet) => {
@@ -159,6 +184,13 @@ async function parseXLSXContent(buffer: Buffer): Promise<ParseFileResult> {
       // enteros redondeados a centavos (sin ruido IEEE-754 que el parser de
       // texto leería como miles) y escape RFC 4180 también para ';'.
       const csv = xlsxRowToCsvLine(row.values as unknown[], csvRows.length === 0);
+      textChars += csv.length;
+      if (textChars > MAX_SPREADSHEET_TEXT_CHARS) {
+        throw new OpeningBalanceError(
+          OPENING_ERR.PARSE_FAILED,
+          'El libro produce demasiado texto. Elimine columnas o filas vacias con formato.',
+        );
+      }
       if (csv.replace(/,/g, '').trim().length > 0) csvRows.push(csv);
     });
 

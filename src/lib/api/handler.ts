@@ -9,6 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { getDb } from '@/lib/db/client';
+import { BodyTooLargeError, readLimited } from '@/lib/security/read-limited';
 
 import {
   authenticateApiRequest,
@@ -137,9 +138,11 @@ export function withApiV1(
       let rawBody: string | null = null;
       let body: unknown = null;
       if (config.readBody) {
-        rawBody = await req.text();
         const maxBytes = config.maxBodyBytes ?? MAX_BODY_BYTES_DEFAULT;
-        if (Buffer.byteLength(rawBody, 'utf8') > maxBytes) {
+        try {
+          rawBody = new TextDecoder().decode(await readLimited(req, maxBytes));
+        } catch (err) {
+          if (!(err instanceof BodyTooLargeError)) throw err;
           return problemResponse('payload_too_large', {
             requestId,
             instance,

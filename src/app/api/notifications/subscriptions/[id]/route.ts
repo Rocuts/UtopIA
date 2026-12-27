@@ -31,11 +31,9 @@ export async function DELETE(
 
     // Verify ownership before mutating.
     const sub = await repo.findSubscriptionById(id);
-    if (!sub) {
+    // Ajena e inexistente responden igual: un 403 confirmaría que el id existe.
+    if (!sub || sub.workspaceId !== workspace.id) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
-    }
-    if (sub.workspaceId !== workspace.id) {
-      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
 
     // Soft delete — audit log integrity preserved.

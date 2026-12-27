@@ -298,7 +298,7 @@ function mapErrorToResponse(err: unknown): Response {
   return jsonError(
     500,
     'UNEXPECTED',
-    err instanceof Error ? err.message : 'Error inesperado al procesar el balance.',
+    'Error inesperado al procesar el balance.',
   );
 }
 

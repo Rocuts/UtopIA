@@ -595,3 +595,47 @@ describe('/api/upload — XLSX real con saldo inicial sin cerrar (recalculo-fina
     expect(primary.validation.blocking).toBe(true);
   });
 });
+
+describe('/api/upload — descarga desde Blob', () => {
+  const HOST = 'https://store.public.blob.vercel-storage.com';
+  const porUrl = (blobUrl: string) =>
+    POST(
+      new Request('http://localhost/api/upload', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ blobUrl }),
+      }),
+    );
+
+  it('no sigue redirecciones y corta el contenido que supera el tope', async () => {
+    const f = vi.fn(async (_url: string, _init?: RequestInit) =>
+      new Response('x', { headers: { 'content-length': String(101 * 1024 * 1024) } }),
+    );
+    vi.stubGlobal('fetch', f);
+    const res = await porUrl(`${HOST}/nota.txt`);
+    vi.unstubAllGlobals();
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/demasiado grande/);
+    expect(f.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
+  });
+
+  it('un archivo con prefijo de otro workspace no se descarga', async () => {
+    const workspace = await import('@/lib/db/workspace');
+    const spy = vi.spyOn(workspace, 'getOrCreateWorkspace').mockResolvedValue({ id: 'ws-1' } as never);
+    const f = vi.fn(async () => new Response('hola'));
+    vi.stubGlobal('fetch', f);
+    const ajeno = await porUrl(`${HOST}/u/ws-2/nota.txt`);
+    expect(ajeno.status).toBe(404);
+    expect(f).not.toHaveBeenCalled();
+    expect((await porUrl(`${HOST}/u/ws-1/nota.txt`)).status).toBe(200);
+    vi.unstubAllGlobals();
+    spy.mockRestore();
+  });
+
+  it('un PDF renombrado a .xlsx se rechaza por contenido', async () => {
+    const fd = new FormData();
+    fd.append('file', new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'balance.xlsx'));
+    const res = await POST(new Request('http://localhost/api/upload', { method: 'POST', body: fd }));
+    expect(res.status).toBe(400);
+  });
+});

@@ -157,6 +157,9 @@ const RATE_LIMITS: Record<string, number> = {
   '/api/escudo-survival': 10,
   '/api/escudo/fiscal': 10,
 
+  // Centinela a demanda: recalcula el balance y puede enviar correo.
+  '/api/sentinel/check': 10,
+
   // Document ingestion (OCR, parsing)
   // NOTE: '/api/upload/blob-token' MUST precede '/api/upload' — prefix match
   // is first-wins in insertion order (rateLimitId: api_api_upload_blob_token).
@@ -200,6 +203,36 @@ const RATE_LIMITS: Record<string, number> = {
   '/api/accounting/accounts': 60,
 };
 const DEFAULT_RATE_LIMIT = 60;
+
+/**
+ * Tope de cuerpo por ruta (bytes de `content-length`). Primera capa barata: se
+ * rechaza antes de que el handler reserve memoria. Un cuerpo sin longitud
+ * declarada sigue acotado por la plataforma (4,5 MB por Function) y, donde
+ * importa, por el propio handler. Prefijo más largo primero.
+ */
+const KB = 1024;
+const MB = 1024 * KB;
+const DEFAULT_BODY_LIMIT = 5 * MB; // balances en texto y varios informes en JSON
+const BODY_LIMITS: ReadonlyArray<readonly [string, number]> = [
+  ['/api/upload/blob-token', 64 * KB],
+  ['/api/upload', 101 * MB], // multipart heredado: archivo de 100 MB + campos
+  ['/api/pyme/uploads', 5 * MB],
+  ['/api/pyme/', 1 * MB],
+  ['/api/accounting/opening-balance', 6 * MB], // archivo de 5 MB + campos
+  ['/api/accounting/banking/imports', 7 * MB], // 5 MB en base64
+  ['/api/accounting/', 2 * MB],
+  ['/api/sentinel/', 64 * KB],
+  ['/api/notifications/', 64 * KB],
+  ['/api/workspace', 256 * KB],
+  ['/api/erp/webhook/', 1 * MB],
+  ['/api/erp/', 256 * KB],
+  ['/api/cron/', 64 * KB],
+  // /api/v1 responde problem+json: su tope (2 MB) lo aplica withApiV1.
+];
+
+function bodyLimitFor(pathname: string): number {
+  return BODY_LIMITS.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? DEFAULT_BODY_LIMIT;
+}
 
 /**
  * Endpoints that legitimately receive server-to-server traffic with no
@@ -444,6 +477,13 @@ export async function proxy(req: NextRequest) {
       { error: 'Too many requests. Please try again later.' },
       { status: 429 },
     );
+  }
+
+  if (
+    !pathname.startsWith('/api/v1/') &&
+    Number(req.headers.get('content-length') ?? 0) > bodyLimitFor(pathname)
+  ) {
+    return NextResponse.json({ error: 'payload_too_large' }, { status: 413 });
   }
 
   // -------------------------------------------------------------------------

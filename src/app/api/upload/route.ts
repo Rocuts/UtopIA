@@ -2,6 +2,17 @@ import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { uploadContextSchema, blobUploadSchema, ALLOWED_UPLOAD_EXTENSIONS, MAX_UPLOAD_SIZE } from '@/lib/validation/schemas';
+import {
+  assertOoxmlWithinLimits,
+  assertPdfWithinLimits,
+  DOCUMENT_PARSE_TIMEOUT_MS,
+  MAX_SPREADSHEET_TEXT_CHARS,
+  MAX_ZIP_CONTAINER_BYTES,
+  withTimeout,
+  XLSX_READ_OPTIONS,
+} from '@/lib/upload/archive-guard';
+import { matchesSignature } from '@/lib/upload/file-signature';
+import { BodyTooLargeError, readLimited } from '@/lib/security/read-limited';
 import { toJsonSafe } from '@/lib/preprocessing/json-safe';
 import { workspaceAuthResponse } from '@/lib/auth/workspace-auth-response';
 import { getOrCreateWorkspace } from '@/lib/db/workspace';
@@ -33,7 +44,6 @@ import { generateText } from 'ai';
 import { MODELS } from '@/lib/config/models';
 import fs from 'fs';
 import path from 'path';
-import zlib from 'zlib';
 
 // Vercel Fluid Compute: 300s ceiling for OCR-heavy uploads.
 // `export const runtime = 'nodejs'` removido en Ola 2: incompatible con
@@ -41,228 +51,6 @@ import zlib from 'zlib';
 export const maxDuration = 300;
 
 const uploadsPath = getStoragePath('uploads');
-
-// Magic byte signatures for validated file types
-const MAGIC_BYTES: Record<string, number[]> = {
-  '.pdf':  [0x25, 0x50, 0x44, 0x46],              // %PDF
-  '.xlsx': [0x50, 0x4B, 0x03, 0x04],              // PK (ZIP archive)
-  '.xls':  [0xD0, 0xCF, 0x11, 0xE0],              // MS Compound File (OLE2)
-  '.doc':  [0xD0, 0xCF, 0x11, 0xE0],              // MS Compound File (OLE2)
-  '.docx': [0x50, 0x4B, 0x03, 0x04],              // PK (ZIP archive, same as xlsx)
-  '.jpg':  [0xFF, 0xD8, 0xFF],                     // JPEG SOI marker
-  '.jpeg': [0xFF, 0xD8, 0xFF],                     // JPEG SOI marker
-  '.png':  [0x89, 0x50, 0x4E, 0x47],              // PNG header
-  '.gif':  [0x47, 0x49, 0x46],                     // GIF87a / GIF89a
-  '.webp': [0x52, 0x49, 0x46, 0x46],              // RIFF (WebP container)
-  '.bmp':  [0x42, 0x4D],                           // BM
-  '.tiff': [0x49, 0x49],                           // II (little-endian TIFF)
-  '.tif':  [0x49, 0x49],                           // II (little-endian TIFF)
-};
-
-function validateMagicBytes(buffer: Buffer, ext: string): boolean {
-  const expected = MAGIC_BYTES[ext];
-  if (!expected) return true; // text formats don't have magic bytes
-  if (buffer.length < expected.length) return false;
-  return expected.every((byte, i) => buffer[i] === byte);
-}
-
-// ---------------------------------------------------------------------------
-// Anti zip-bomb para contenedores OOXML (.xlsx / .docx)
-// ---------------------------------------------------------------------------
-// El unico gate de contenido para ambos es el magic byte `PK\x03\x04`, es decir
-// el header generico de ZIP: cualquier ZIP pasa. Despues exceljs y mammoth
-// descomprimen el archivo entero en memoria y ninguno impone un tope propio,
-// asi que unos pocos MB de deflate pueden convertirse en varios GB de XML y
-// agotar la RAM de la Function (con `maxDuration = 300` hay tiempo de sobra
-// para lograrlo, y el rate limit de 20/min basta para sostenerlo).
-//
-// El `uncompressedSize` del directorio central NO sirve como control por si
-// solo: lo escribe quien construye el archivo y puede declarar 1KB mientras el
-// stream entrega GB. Por eso hay dos capas: se rechaza lo declarado cuando ya
-// se pasa, y ademas se inflan los streams contra un presupuesto duro de bytes
-// REALMENTE producidos, abortando en cuanto se supera.
-// ---------------------------------------------------------------------------
-
-/** Tope de tamano comprimido para contenedores OOXML (el global es 100MB). */
-const MAX_ZIP_CONTAINER_BYTES = 50 * 1024 * 1024;
-/** Tope de entradas del ZIP. Un .xlsx/.docx real ronda las decenas. */
-const MAX_ZIP_ENTRIES = 2048;
-/** Presupuesto de bytes descomprimidos, declarados y reales. */
-const MAX_ZIP_UNCOMPRESSED_BYTES = 200 * 1024 * 1024;
-/** Techo de pared para el parseo, muy por debajo de `maxDuration`. */
-const OOXML_PARSE_TIMEOUT_MS = 120_000;
-
-/** Corta una promesa que no acepta AbortSignal (exceljs / mammoth no lo exponen). */
-function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`${label}: el archivo tardo demasiado en procesarse (>${Math.round(ms / 1000)}s).`));
-    }, ms);
-    work.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (err) => { clearTimeout(timer); reject(err); },
-    );
-  });
-}
-
-/** Localiza el End Of Central Directory (puede llevar hasta 64KB de comentario). */
-function findEndOfCentralDirectory(buf: Buffer): number {
-  const minPos = Math.max(0, buf.length - 22 - 0xffff);
-  for (let i = buf.length - 22; i >= minPos; i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) return i;
-  }
-  return -1;
-}
-
-/** Lee el extra field ZIP64 (id 0x0001) para los campos desbordados a 0xFFFFFFFF. */
-function readZip64Extra(
-  buf: Buffer,
-  start: number,
-  length: number,
-  need: { compressed: boolean; uncompressed: boolean; localOffset: boolean },
-): { compressedSize?: number; uncompressedSize?: number; localOffset?: number } {
-  const out: { compressedSize?: number; uncompressedSize?: number; localOffset?: number } = {};
-  const end = Math.min(start + length, buf.length);
-  let p = start;
-  while (p + 4 <= end) {
-    const id = buf.readUInt16LE(p);
-    const size = buf.readUInt16LE(p + 2);
-    if (id === 0x0001) {
-      // Orden fijo del spec: uncompressed, compressed, offset local, disco.
-      let q = p + 4;
-      if (need.uncompressed && q + 8 <= end) { out.uncompressedSize = Number(buf.readBigUInt64LE(q)); q += 8; }
-      if (need.compressed && q + 8 <= end) { out.compressedSize = Number(buf.readBigUInt64LE(q)); q += 8; }
-      if (need.localOffset && q + 8 <= end) { out.localOffset = Number(buf.readBigUInt64LE(q)); q += 8; }
-      return out;
-    }
-    p += 4 + size;
-  }
-  return out;
-}
-
-/**
- * Infla un stream deflate contando SOLO los bytes que salen, sin retenerlos, y
- * aborta en cuanto se pasa de `limit`. Es la capa que no depende de lo que el
- * archivo declare de si mismo.
- */
-function inflatedByteCount(slice: Buffer, limit: number): Promise<number> {
-  return new Promise<number>((resolve, reject) => {
-    const inflater = zlib.createInflateRaw({ finishFlush: zlib.constants.Z_SYNC_FLUSH });
-    let total = 0;
-    let settled = false;
-    inflater.on('data', (chunk: Buffer) => {
-      total += chunk.length;
-      if (total > limit && !settled) {
-        settled = true;
-        inflater.destroy();
-        reject(new Error(
-          'El archivo comprimido se expande por encima del limite permitido ' +
-          `(${Math.round(MAX_ZIP_UNCOMPRESSED_BYTES / (1024 * 1024))}MB descomprimidos).`,
-        ));
-      }
-    });
-    inflater.on('end', () => { if (!settled) { settled = true; resolve(total); } });
-    // Un stream corrupto no es una bomba: no lo tratamos como ataque y dejamos
-    // que el parser real devuelva el mensaje de negocio que corresponda.
-    inflater.on('error', () => { if (!settled) { settled = true; resolve(total); } });
-    inflater.end(slice);
-  });
-}
-
-/**
- * Verifica que un contenedor ZIP (.xlsx / .docx) no sea una bomba de
- * descompresion ANTES de entregarselo a exceljs o mammoth.
- */
-async function assertZipContainerWithinLimits(buffer: Buffer): Promise<void> {
-  const eocd = findEndOfCentralDirectory(buffer);
-  if (eocd < 0) {
-    throw new Error('El archivo no es un contenedor valido: falta el directorio central del ZIP.');
-  }
-
-  let entryCount = buffer.readUInt16LE(eocd + 10);
-  let cdOffset = buffer.readUInt32LE(eocd + 16);
-
-  // ZIP64: los campos desbordados viven en el registro extendido.
-  if (entryCount === 0xffff || cdOffset === 0xffffffff) {
-    const locator = eocd - 20;
-    if (locator < 0 || buffer.readUInt32LE(locator) !== 0x07064b50) {
-      throw new Error('Contenedor ZIP64 sin localizador valido.');
-    }
-    const z64 = Number(buffer.readBigUInt64LE(locator + 8));
-    if (z64 < 0 || z64 + 56 > buffer.length || buffer.readUInt32LE(z64) !== 0x06064b50) {
-      throw new Error('Contenedor ZIP64 con directorio central invalido.');
-    }
-    entryCount = Number(buffer.readBigUInt64LE(z64 + 32));
-    cdOffset = Number(buffer.readBigUInt64LE(z64 + 48));
-  }
-
-  if (entryCount > MAX_ZIP_ENTRIES) {
-    throw new Error(`El archivo comprimido declara ${entryCount} entradas (maximo ${MAX_ZIP_ENTRIES}).`);
-  }
-
-  const entries: Array<{ method: number; localOffset: number; uncompressedSize: number }> = [];
-  let declaredUncompressed = 0;
-  let p = cdOffset;
-  for (let i = 0; i < entryCount; i++) {
-    if (p + 46 > buffer.length || buffer.readUInt32LE(p) !== 0x02014b50) {
-      throw new Error('Directorio central del archivo comprimido corrupto.');
-    }
-    const method = buffer.readUInt16LE(p + 10);
-    let compressedSize = buffer.readUInt32LE(p + 20);
-    let uncompressedSize = buffer.readUInt32LE(p + 24);
-    const fnLen = buffer.readUInt16LE(p + 28);
-    const exLen = buffer.readUInt16LE(p + 30);
-    const cmLen = buffer.readUInt16LE(p + 32);
-    let localOffset = buffer.readUInt32LE(p + 42);
-    if (compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || localOffset === 0xffffffff) {
-      const z = readZip64Extra(buffer, p + 46 + fnLen, exLen, {
-        compressed: compressedSize === 0xffffffff,
-        uncompressed: uncompressedSize === 0xffffffff,
-        localOffset: localOffset === 0xffffffff,
-      });
-      compressedSize = z.compressedSize ?? compressedSize;
-      uncompressedSize = z.uncompressedSize ?? uncompressedSize;
-      localOffset = z.localOffset ?? localOffset;
-    }
-    declaredUncompressed += uncompressedSize;
-    entries.push({ method, localOffset, uncompressedSize });
-    p += 46 + fnLen + exLen + cmLen;
-  }
-
-  if (declaredUncompressed > MAX_ZIP_UNCOMPRESSED_BYTES) {
-    throw new Error(
-      'El archivo comprimido declara mas de ' +
-      `${Math.round(MAX_ZIP_UNCOMPRESSED_BYTES / (1024 * 1024))}MB descomprimidos.`,
-    );
-  }
-
-  // Segunda capa: bytes reales. `budget` es compartido por todas las entradas.
-  let budget = MAX_ZIP_UNCOMPRESSED_BYTES;
-  for (const entry of entries) {
-    const lh = entry.localOffset;
-    if (lh < 0 || lh + 30 > buffer.length || buffer.readUInt32LE(lh) !== 0x04034b50) {
-      throw new Error('Cabecera local del archivo comprimido corrupta.');
-    }
-    const fnLen = buffer.readUInt16LE(lh + 26);
-    const exLen = buffer.readUInt16LE(lh + 28);
-    const dataStart = lh + 30 + fnLen + exLen;
-
-    // Metodo 0 (stored) y cualquier otro que no sea deflate no pueden expandir
-    // el contenido: basta con descontar lo declarado del presupuesto.
-    if (entry.method !== 8) {
-      budget -= entry.uncompressedSize;
-      if (budget < 0) {
-        throw new Error('El archivo comprimido excede el limite de descompresion permitido.');
-      }
-      continue;
-    }
-    if (dataStart >= cdOffset) continue;
-    // Se infla hasta el inicio del directorio central: zlib se detiene solo al
-    // final del stream, asi que no dependemos del tamano declarado (que puede
-    // estar falseado a la baja para colarse por la primera capa).
-    budget -= await inflatedByteCount(buffer.subarray(dataStart, cdOffset), budget);
-  }
-}
 
 /**
  * Elimina el Byte Order Mark (U+FEFF) al inicio de archivos UTF-8.
@@ -395,8 +183,8 @@ async function extractText(
     throw new Error(`Unsupported file type. Supported: ${[...ALLOWED_UPLOAD_EXTENSIONS].join(', ')}`);
   }
 
-  // Validate magic bytes for binary formats
-  if (!validateMagicBytes(buffer, ext)) {
+  // Tipo real por firma: la extension y el MIME los elige el cliente.
+  if (!matchesSignature(buffer, ext)) {
     throw new Error('File content does not match its extension.');
   }
 
@@ -411,7 +199,7 @@ async function extractText(
     }
     // .doc es OLE2, no ZIP: solo aplica el tope de tamano y el timeout.
     if (ext === '.xlsx' || ext === '.docx') {
-      await assertZipContainerWithinLimits(buffer);
+      await assertOoxmlWithinLimits(buffer, ext);
     }
   }
 
@@ -425,7 +213,7 @@ async function extractText(
     const mammoth = await import('mammoth');
     const result = await withTimeout(
       mammoth.extractRawText({ buffer }),
-      OOXML_PARSE_TIMEOUT_MS,
+      DOCUMENT_PARSE_TIMEOUT_MS,
       'DOCX',
     );
     if (!result.value.trim()) {
@@ -440,7 +228,7 @@ async function extractText(
       const mammoth = await import('mammoth');
       const result = await withTimeout(
         mammoth.extractRawText({ buffer }),
-        OOXML_PARSE_TIMEOUT_MS,
+        DOCUMENT_PARSE_TIMEOUT_MS,
         'DOC',
       );
       if (result.value.trim()) return result.value;
@@ -471,9 +259,15 @@ async function extractText(
 
   if (ext === '.pdf') {
     const { PDFParse } = await import('pdf-parse');
+    await assertPdfWithinLimits(buffer);
     const parser = new PDFParse({ data: new Uint8Array(buffer) });
-    const result = await parser.getText();
-    const text = result.text;
+    let text: string;
+    try {
+      const result = await withTimeout(parser.getText(), DOCUMENT_PARSE_TIMEOUT_MS, 'PDF');
+      text = result.text;
+    } finally {
+      await parser.destroy().catch(() => undefined);
+    }
 
     // Detect scanned / image-only PDFs: if extracted text is suspiciously
     // short relative to file size, the PDF is likely image-based.
@@ -504,8 +298,8 @@ async function extractText(
     const { Workbook } = await import('exceljs');
     const workbook = new Workbook();
     await withTimeout(
-      workbook.xlsx.load(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer),
-      OOXML_PARSE_TIMEOUT_MS,
+      workbook.xlsx.load(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer, XLSX_READ_OPTIONS),
+      DOCUMENT_PARSE_TIMEOUT_MS,
       'XLSX',
     );
     const blocks: string[] = [];
@@ -513,6 +307,7 @@ async function extractText(
     // centavos; si alguna perdió decimales, el texto lo declara para que una
     // confirmación posterior de miles/millones no reexprese cifras redondeadas.
     let perdioDecimales = false;
+    let textChars = 0;
     workbook.eachSheet((worksheet) => {
       const rows: string[] = [];
       worksheet.eachRow((row) => {
@@ -529,6 +324,10 @@ async function extractText(
           perdioDecimales = xlsxRowLosesDecimals(row.values as unknown[]);
         }
         rows.push(line);
+        textChars += line.length;
+        if (textChars > MAX_SPREADSHEET_TEXT_CHARS) {
+          throw new Error('El libro produce demasiado texto. Elimine columnas o filas vacias con formato.');
+        }
       });
       if (rows.length === 0) return;
       // Cada hoja viaja como bloque etiquetado con su NOMBRE. El periodo lo
@@ -1004,6 +803,13 @@ export async function POST(req: Request) {
         );
       }
 
+      // Un blob bajo `u/<workspace>/` es de ese workspace (la misma regla con la
+      // que /api/upload/blob-token firma la subida).
+      const owner = /^\/u\/([^/]+)\//.exec(decodeURIComponent(parsedUrl.pathname))?.[1];
+      if (owner && owner !== (await getOrCreateWorkspace()).id) {
+        return NextResponse.json({ error: 'El archivo no existe.' }, { status: 404 });
+      }
+
       // Resolver nombre de archivo y validar extension antes de descargar.
       const filename = (bodyFilename && bodyFilename.trim())
         ? bodyFilename.trim()
@@ -1020,7 +826,8 @@ export async function POST(req: Request) {
       // Descargar el binario desde Vercel Blob.
       let res: Response;
       try {
-        res = await fetch(blobUrl);
+        // El destino ya se valido: una redireccion saldria de ese control.
+        res = await fetch(blobUrl, { redirect: 'error' });
       } catch {
         return NextResponse.json(
           { error: 'No fue posible descargar el archivo desde Vercel Blob.' },
@@ -1033,8 +840,11 @@ export async function POST(req: Request) {
           { status: 400 },
         );
       }
-      const buffer = Buffer.from(await res.arrayBuffer());
-      if (buffer.length > MAX_UPLOAD_SIZE) {
+      let buffer: Buffer;
+      try {
+        buffer = await readLimited(res, MAX_UPLOAD_SIZE);
+      } catch (err) {
+        if (!(err instanceof BodyTooLargeError)) throw err;
         return NextResponse.json(
           { error: 'Archivo demasiado grande. Máximo 100MB.' },
           { status: 400 },
