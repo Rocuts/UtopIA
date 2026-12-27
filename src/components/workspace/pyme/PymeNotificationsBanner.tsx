@@ -43,7 +43,7 @@ export function PymeNotificationsBanner() {
     return real !== 'default' ? real : stored;
   });
   const [dismissed, setDismissed] = useState(false);
-  const { upcoming: deadlines } = usePymeDeadlines(new Date().getFullYear());
+  const { upcoming: deadlines } = usePymeDeadlines();
 
   // Schedule reminders for deadlines ≤ 15 days away
   useEffect(() => {

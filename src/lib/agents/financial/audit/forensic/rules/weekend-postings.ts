@@ -15,25 +15,17 @@
 //   - Algunos asientos en fin de semana → low
 //   - > 30% de los asientos del período en fin de semana → high
 
+import { domingoDePascua, festivosNacionales } from '@/data/calendars/festivos';
 import type { ForensicRule, RuleInput, RuleResult, Anomaly } from '../types';
 import { getPostedEntriesForPeriod } from '../repository';
 
 // ---------------------------------------------------------------------------
 // Festivos colombianos por año
 // ---------------------------------------------------------------------------
-// Ley 51 de 1983 (traslado al lunes siguiente) + festivos fijos y religiosos
-// de la Ley 35 de 1939 (misma fuente que el calendario de días hábiles de
-// `src/lib/scrapers/dian-scraper.ts`, que sólo cubre 2026 y enero de 2027).
-//   - Fijos, no se trasladan: 1-ene, 1-may, 20-jul, 7-ago, 8-dic, 25-dic.
-//   - Se trasladan al lunes siguiente si no caen en lunes: 6-ene, 19-mar,
-//     29-jun, 15-ago, 12-oct, 1-nov, 11-nov.
-//   - Según la Pascua: Jueves y Viernes Santo (no se trasladan); Ascensión
-//     (+39 días), Corpus Christi (+60) y Sagrado Corazón (+68), trasladados
-//     al lunes siguiente (+43, +64 y +71).
-// El Día Cívico del Decreto 500 de 2024 no es festivo de la Ley 51/1983: el
-// calendario DIAN lo descuenta sólo para contar plazos en días hábiles.
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
+// Fuente única: `src/data/calendars/festivos.ts` (Ley 51 de 1983 y Ley 2578 de
+// 2026). Se usan sólo los festivos de ley: el Día Cívico del Decreto 500 de
+// 2024 no es festivo; el calendario DIAN lo descuenta sólo para contar plazos
+// en días hábiles.
 
 function utcDate(year: number, month: number, day: number): Date {
   return new Date(Date.UTC(year, month - 1, day));
@@ -43,64 +35,12 @@ function isoUtc(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-function addDays(d: Date, days: number): Date {
-  return new Date(d.getTime() + days * MS_PER_DAY);
-}
-
-/** Domingo de Pascua (calendario gregoriano, algoritmo de Meeus/Jones/Butcher). */
-export function easterSunday(year: number): Date {
-  const a = year % 19;
-  const b = Math.floor(year / 100);
-  const c = year % 100;
-  const d = Math.floor(b / 4);
-  const e = b % 4;
-  const f = Math.floor((b + 8) / 25);
-  const g = Math.floor((b - f + 1) / 3);
-  const h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4);
-  const k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7;
-  const m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31);
-  const day = ((h + l - 7 * m + 114) % 31) + 1;
-  return utcDate(year, month, day);
-}
-
-/** Ley 51/1983: si la fecha no cae en lunes, el festivo pasa al lunes siguiente. */
-function nextMondayIfNeeded(d: Date): Date {
-  const dow = d.getUTCDay(); // 0=domingo, 1=lunes
-  if (dow === 1) return d;
-  return addDays(d, (8 - dow) % 7);
-}
-
-const holidayCache = new Map<number, Set<string>>();
+/** Domingo de Pascua (calendario gregoriano). */
+export const easterSunday = domingoDePascua;
 
 /** Festivos nacionales de Colombia del año, como 'YYYY-MM-DD'. */
-export function colombianHolidays(year: number): Set<string> {
-  const cached = holidayCache.get(year);
-  if (cached) return cached;
-
-  const fixed: Array<[number, number]> = [
-    [1, 1], [5, 1], [7, 20], [8, 7], [12, 8], [12, 25],
-  ];
-  const movable: Array<[number, number]> = [
-    [1, 6], [3, 19], [6, 29], [8, 15], [10, 12], [11, 1], [11, 11],
-  ];
-  const easter = easterSunday(year);
-
-  const days: Date[] = [
-    ...fixed.map(([m, d]) => utcDate(year, m, d)),
-    ...movable.map(([m, d]) => nextMondayIfNeeded(utcDate(year, m, d))),
-    addDays(easter, -3), // Jueves Santo
-    addDays(easter, -2), // Viernes Santo
-    addDays(easter, 43), // Ascensión (lunes)
-    addDays(easter, 64), // Corpus Christi (lunes)
-    addDays(easter, 71), // Sagrado Corazón (lunes)
-  ];
-
-  const set = new Set(days.map(isoUtc));
-  holidayCache.set(year, set);
-  return set;
+export function colombianHolidays(year: number): ReadonlySet<string> {
+  return festivosNacionales(year);
 }
 
 // ---------------------------------------------------------------------------
@@ -140,7 +80,7 @@ export function toISODateLocal(date: Date): string {
  * reemplaza el calendario calculado (útil en pruebas); por defecto se usan
  * los festivos del año del asiento.
  */
-export function isNonWorkday(date: Date, holidays?: Set<string>): boolean {
+export function isNonWorkday(date: Date, holidays?: ReadonlySet<string>): boolean {
   const iso = toISODateLocal(date);
   const [y, m, d] = iso.split('-').map(Number);
   const dayOfWeek = utcDate(y, m, d).getUTCDay(); // 0=domingo, 6=sábado

@@ -18,7 +18,7 @@
 // Fuentes verificadas (2026-08-07):
 //   - Decreto 2229 de 2023 (DUR 1625 de 2016, arts. 1.6.1.13.2.x), normograma DIAN:
 //     https://normograma.dian.gov.co/dian/compilacion/docs/decreto_2229_2023.htm
-//   - Calendario tributario 2026 (renta PJ mayo 12–26 / julio 9–23; retención
+//   - Calendario tributario 2026 (renta PJ mayo 12–26 / julio 9–24, Comunicado DIAN 092 de 2026; retención
 //     enero 2027 dígito 6 = 20-ene):
 //     https://www.enlegislacion.com/calendario-tributario/13-calendario-tributario-2026
 //   - Resolución SDH-000195 del 12-dic-2025 (ICA bimestral Bogotá 2026):
@@ -154,7 +154,7 @@ describe('Renta personas jurídicas — dos cuotas (art. 1.6.1.13.2.12 DUR 1625/
 
   it('la 2ª cuota es en julio', () => {
     const c2 = buscar(v, 'Renta PJ — 2ª cuota');
-    expect(c2.proximoVencimiento).toBe('2026-07-14'); // dígito 4 → 10º hábil de julio
+    expect(c2.proximoVencimiento).toBe('2026-07-15'); // dígito 4 → 10º hábil: el 13-jul es festivo (Ley 2578/2026; Comunicado DIAN 092 de 2026)
   });
 
   it('no cita el Art. 240 E.T. como fundamento del plazo (es la tarifa)', () => {

@@ -215,8 +215,7 @@ export function MisPagosView() {
     }
   };
 
-  const year = new Date().getFullYear();
-  const { upcoming, loading: deadlinesLoading } = usePymeDeadlines(year);
+  const { upcoming, loading: deadlinesLoading } = usePymeDeadlines();
   const next = upcoming[0] ?? null;
   const visibles = upcoming.slice(0, 3);
 
@@ -249,7 +248,7 @@ export function MisPagosView() {
               )
             )}
             <span className="rounded-full bg-white/12 px-3 py-1 text-xs font-semibold">
-              Calendario oficial DIAN
+              Fecha estimada: confirme en dian.gov.co
             </span>
           </div>
         </div>

@@ -188,9 +188,16 @@ describe('auditoria-calidad-26 — día en America/Bogota y festivos por año', 
     expect([...colombianHolidays(2026)].sort()).toEqual([
       '2026-01-01', '2026-01-12', '2026-03-23', '2026-04-02', '2026-04-03',
       '2026-05-01', '2026-05-18', '2026-06-08', '2026-06-15', '2026-06-29',
-      '2026-07-20', '2026-08-07', '2026-08-17', '2026-10-12', '2026-11-02',
-      '2026-11-16', '2026-12-08', '2026-12-25',
+      // 13-jul: Ley 2578 de 2026 (9 de julio trasladado al lunes).
+      '2026-07-13', '2026-07-20', '2026-08-07', '2026-08-17', '2026-10-12',
+      '2026-11-02', '2026-11-16', '2026-12-08', '2026-12-25',
     ]);
+  });
+
+  it('la Ley 2578 de 2026 rige desde 2026 y el Día Cívico nunca es festivo', () => {
+    expect(isNonWorkday(new Date('2026-07-13'))).toBe(true);
+    expect(isNonWorkday(new Date('2025-07-14'))).toBe(false);
+    expect(isNonWorkday(new Date('2026-04-17'))).toBe(false);
   });
 
   it('un festivo que cae en lunes no se traslada (San Pedro 2026 = lunes 29-jun)', () => {

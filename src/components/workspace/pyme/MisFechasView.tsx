@@ -59,9 +59,8 @@ function plazoLabel(daysUntil: number): { text: string; tone: 'danger' | 'warnin
 const VISIBLE_COUNT = 6;
 
 export function MisFechasView() {
-  const year = new Date().getFullYear();
   const currentMonth = new Date().getMonth(); // 0-indexed
-  const { upcoming, pastCount, loading } = usePymeDeadlines(year);
+  const { upcoming, pastCount, loading } = usePymeDeadlines();
 
   const urgentes = upcoming.filter((d) => d.daysUntil <= 15).length;
   const proximas = upcoming.filter((d) => d.daysUntil > 15 && d.daysUntil <= 45).length;
@@ -71,7 +70,7 @@ export function MisFechasView() {
     <PymeSubpageShell>
       <PymeGreenHero
         title="Mis Fechas"
-        subtitle="Cuándo le toca pagar y avisarle al estado, según el calendario oficial DIAN."
+        subtitle="Cuándo le toca pagar y avisarle al estado, según las reglas de plazos de la DIAN. Confirme la fecha exacta en dian.gov.co."
         metrics={[
           { value: loading ? '…' : String(urgentes), label: 'Urgentes (≤15 días)', tone: 'red' },
           { value: loading ? '…' : String(proximas), label: 'Próximas (≤45 días)', tone: 'amber' },
@@ -128,7 +127,7 @@ export function MisFechasView() {
             Sin calendario disponible
           </p>
           <p className="mx-auto mt-1.5 max-w-[46ch] text-sm text-n-600">
-            No pudimos cargar los vencimientos verificados de la DIAN. Intente
+            No pudimos cargar los vencimientos de la DIAN. Intente
             de nuevo en unos minutos.
           </p>
         </div>
@@ -191,7 +190,7 @@ export function MisFechasView() {
         <p className="text-[15px] leading-relaxed text-n-700">
           Si paga tarde, le cobran un <b>5% de más por cada mes</b> de retraso,
           más intereses (Art. 641 E.T.). Por eso le mostramos las fechas
-          oficiales con anticipación — sepárelo apenas venda.
+          con anticipación — sepárelo apenas venda.
         </p>
       </div>
     </PymeSubpageShell>

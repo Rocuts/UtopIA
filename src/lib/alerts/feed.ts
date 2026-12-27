@@ -14,6 +14,7 @@
 
 import { listReports } from '@/lib/storage/conversation-history';
 import type { NationalDeadline } from '@/data/calendars';
+import { cargarVencimientos } from '@/data/calendars/vigencia';
 import type { Alert, AlertArea, AlertSeverity, ErpConnectionLite } from './types';
 
 // NOTA Ola 2: este módulo se usa desde Client Components (ExecutiveDashboard).
@@ -127,11 +128,12 @@ export function nationalToAlert(d: NationalDeadline, userNit?: string): Alert | 
 
 async function deadlineAlerts(userNit?: string): Promise<Alert[]> {
   try {
-    const verified = await fetchVerifiedNational(2026);
-    if (verified.source === 'none' || verified.deadlines.length === 0) return [];
+    const deadlines = await cargarVencimientos(
+      async (year) => (await fetchVerifiedNational(year)).deadlines,
+    );
 
     const out: Alert[] = [];
-    for (const d of verified.deadlines) {
+    for (const d of deadlines) {
       const alert = nationalToAlert(d, userNit);
       if (alert) out.push(alert);
     }

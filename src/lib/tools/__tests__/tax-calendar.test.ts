@@ -30,6 +30,7 @@ import { getVerifiedNational } from '@/lib/calendars/source';
 import { searchWeb } from '@/lib/search/web-search';
 import { buildDeadlines2026 } from '@/lib/scrapers/dian-scraper';
 import { NACIONAL_2026, OBLIGACIONES_NACIONALES_NO_CUBIERTAS_2026 } from '@/data/calendars/nacional-2026';
+import { NACIONAL_2027 } from '@/data/calendars/nacional-2027';
 import type { NationalDeadline } from '@/data/calendars/types';
 import { getTaxCalendar } from '../tax-calendar';
 
@@ -150,5 +151,31 @@ describe('tributario-calc-07 — cobertura del calendario nacional 2026', () => 
     expect(r.localNational).toMatch(/NO CUBIERTAS/i);
     expect(r.localNational).toMatch(/ingresos y patrimonio/i);
     expect(r.instruction).toMatch(/no cubiertas/i);
+  });
+});
+
+describe('año 2027', () => {
+  it('responde 2027 con su estado y su lista de no cubiertas', async () => {
+    fuente(NACIONAL_2027, 'static-fallback');
+    const r = await getTaxCalendar(1, 2027, 'persona_juridica');
+    expect(r.dataSource).toBe('HEURISTICA_FALLBACK');
+    expect(r.localNational).toMatch(/2027-05-12/);
+    expect(r.localNational).toMatch(/pendiente de confirmación por la DIAN/);
+    expect(r.localNational).toMatch(/NO CUBIERTAS[\s\S]*Ley 2646 de 2026/);
+    expect(r.localNational).not.toMatch(/\*\*: 2026-/);
+  });
+
+  it('ciudad sin resolución 2027: lo advierte y busca en la web', async () => {
+    fuente(NACIONAL_2027, 'static-fallback');
+    const r = await getTaxCalendar(1, 2027, 'persona_juridica', 'Cali');
+    expect(r.localMunicipal).toMatch(/No se encontró la resolución de plazos 2027 de Cali/);
+    expect(vi.mocked(searchWeb).mock.calls.some(([q]) => /Cali 2027/.test(String(q)))).toBe(true);
+  });
+
+  it('un año sin calendario no toma prestadas filas de otro', async () => {
+    vi.mocked(getVerifiedNational).mockResolvedValue({ deadlines: [], source: 'none', verifiedAt: null, decreeNumber: null });
+    const r = await getTaxCalendar(1, 2028, 'persona_juridica');
+    expect(r.dataSource).toBe('SIN_DATOS');
+    expect(r.localNational).toMatch(/No hay datos nacionales locales para el año 2028/);
   });
 });

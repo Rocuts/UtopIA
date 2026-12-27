@@ -8,13 +8,14 @@
  *   - usePymeBook()      → primer libro del workspace (GET /api/pyme/books)
  *   - usePymeSummary()   → totales del mes + acumulado anual (GET /api/pyme/summary)
  *   - usePymeEntries()   → movimientos del libro (GET /api/pyme/entries)
- *   - usePymeDeadlines() → vencimientos DIAN verificados (GET /api/calendar/verified)
+ *   - usePymeDeadlines() → vencimientos DIAN (GET /api/calendar/verified)
  *
  * Contrato de honestidad: los hooks NUNCA inventan datos. Sin libro, sin
  * entries o sin calendario → la vista muestra estado vacío/honesto.
  */
 
 import { useEffect, useState } from 'react';
+import { cargarVencimientos } from '@/data/calendars/vigencia';
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -201,11 +202,12 @@ export function usePymeEntries(
 const MS_PER_DAY = 86_400_000;
 
 /**
- * Vencimientos DIAN del año agrupados por obligación+período. El calendario
+ * Vencimientos DIAN del año en curso y, cerca de fin de año, los primeros del
+ * siguiente, agrupados por obligación+período. El calendario
  * publica una fecha por dígito de NIT; sin NIT configurado mostramos el rango
  * honesto ("entre el primero y el último vencimiento del grupo").
  */
-export function usePymeDeadlines(year: number): {
+export function usePymeDeadlines(): {
   upcoming: PymeDeadlineItem[];
   pastCount: number;
   loading: boolean;
@@ -218,17 +220,18 @@ export function usePymeDeadlines(year: number): {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/calendar/verified?year=${year}`);
-        const json = (await res.json()) as {
-          deadlines?: NationalDeadlineWire[];
-        };
+        const deadlines = await cargarVencimientos(async (year) => {
+          const res = await fetch(`/api/calendar/verified?year=${year}`);
+          const json = (await res.json()) as { deadlines?: NationalDeadlineWire[] };
+          return json.deadlines ?? [];
+        });
         if (cancelled) return;
 
         const groups = new Map<
           string,
           { obligation: string; period: string; legalBasis: string; dates: number[] }
         >();
-        for (const d of json.deadlines ?? []) {
+        for (const d of deadlines) {
           if (d.dueDate === 'pendiente') continue;
           const ms = Date.parse(d.dueDate);
           if (Number.isNaN(ms)) continue;
@@ -279,7 +282,7 @@ export function usePymeDeadlines(year: number): {
     return () => {
       cancelled = true;
     };
-  }, [year]);
+  }, []);
 
   return { upcoming, pastCount, loading };
 }
