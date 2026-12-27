@@ -22,7 +22,7 @@ export async function runDevolucionesAgent(
     saldoAFavorDeclaradoCents: input.saldoAFavorDeclaradoCents ?? null,
   });
 
-  const system = buildDevolucionesPrompt(input.language, input.company.nit);
+  const system = buildDevolucionesPrompt(input.language, input.company.nit, input.fiscalAnchor.fuente.periodo);
 
   const userContent = `<context>
 REFUND_ANALYSIS_PRECOMPUTADO (vinculante):

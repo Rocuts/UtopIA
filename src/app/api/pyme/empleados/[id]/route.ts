@@ -46,11 +46,17 @@ export async function PATCH(
     if (!current) {
       return NextResponse.json({ ok: false, error: 'not_found' }, { status: 404 });
     }
-    const issues = empleadoSalaryIssues({
-      tipo: body.tipo ?? current.tipo,
-      salarioCop: body.salarioCop ?? Number(current.salarioCop),
-      salarioIntegral: body.salarioIntegral ?? current.salarioIntegral,
-    });
+    // Sólo si el PATCH las toca: en enero un registro con el mínimo del año
+    // anterior no debe impedir corregir, por ejemplo, la EPS.
+    const tocaSalario =
+      body.tipo !== undefined || body.salarioCop !== undefined || body.salarioIntegral !== undefined;
+    const issues = tocaSalario
+      ? empleadoSalaryIssues({
+          tipo: body.tipo ?? current.tipo,
+          salarioCop: body.salarioCop ?? Number(current.salarioCop),
+          salarioIntegral: body.salarioIntegral ?? current.salarioIntegral,
+        })
+      : [];
     if (issues.length > 0) {
       return NextResponse.json(
         { ok: false, error: 'invalid_input', details: { formErrors: issues, fieldErrors: {} } },

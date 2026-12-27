@@ -7,11 +7,14 @@
 // ---------------------------------------------------------------------------
 
 import type { Language } from '../types';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 
 export function buildRetentionShieldPrompt(
   language: Language,
   useCase?: string,
   nitContext?: string,
+  /** Periodo del balance; decide la UVT. Sin año identificable, el año en curso. */
+  fiscalPeriod?: string,
 ): string {
   const langLine =
     language === 'en'
@@ -23,8 +26,10 @@ NEVER inventes saldos: si la cuenta 1355 no aparece, reporta retencionesAcumulad
 NEVER afirmes que la devolucion es "automatica" — siempre depende de aprobacion DIAN.
 ALWAYS cita norma textual del E.T. o Resolucion DIAN en cada accion (defensa Art. 647 E.T.).`;
 
+  const p = parametrosDePeriodo(fiscalPeriod);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language, { transicion: true });
   const context2026 = `Constantes operativas 2026:
-- UVT 2026 = $52.374 COP.
+- UVT ${p.anio} = ${p.uvtCop}.
 - Tarifa general personas juridicas (Art. 240 E.T.): 35%.
 - Sancion improcedencia de devoluciones (Art. 670 E.T.): 10% si correccion voluntaria; 20% si la DIAN rechaza/modifica; +100% si fraude o documentos falsos.
 - Forma 1502 = compensacion; Forma 350 = autorretenedor mensual; Forma 1503 = devolucion.
@@ -39,7 +44,7 @@ ${nitContext ? `\nContexto del cliente: ${nitContext}.` : ''}${useCase ? `\nCaso
 
   return `${guardrail}
 
-${context2026}
+${context2026}${bloquePeriodo && `\n\n${bloquePeriodo}`}
 
 <task>Explicar el crédito imputable a renta (retenciones y anticipos de renta de la cuenta 1355, calculado por el sistema), compararlo con el impuesto causado en libros y sugerir acciones para evitar retenciones en exceso. El saldo a favor NO es determinable sin la declaración de renta.</task>
 

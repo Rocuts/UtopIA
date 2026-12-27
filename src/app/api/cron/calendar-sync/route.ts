@@ -13,7 +13,8 @@
  *   3. Llama scrapeDIANCalendar(año) — devuelve { deadlines, source, sourceUrl, hash }.
  *   4. Compara hash con la última row persistida (ese año, slug='national'):
  *        - hash idéntico → solo refresh `lastVerifiedAt` (la fuente sigue viva).
- *        - hash distinto → INSERT nueva row (mantenemos historial completo).
+ *        - hash distinto → INSERT nueva row (mantenemos historial completo) e
+ *          invalidación de la caché de lectura de esta instancia.
  *   5. Reporta acción + duración para telemetría/observability.
  *
  * Failure modes:
@@ -30,6 +31,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { verifiedCalendars } from '@/lib/db/schema';
 import { anioBogota } from '@/data/calendars/vigencia';
+import { invalidateCache } from '@/lib/calendars/source';
 import { ANIOS_CON_COMUNICADO, scrapeDIANCalendar } from '@/lib/scrapers/dian-scraper';
 import { checkCronAuth } from '@/lib/security/cron-auth';
 
@@ -108,6 +110,8 @@ export async function GET(req: NextRequest) {
       source: scraped.source,
       sourceUrl: scraped.sourceUrl,
     });
+    // Esta instancia sirve ya la fila nueva; las demás, al vencer su caché (1 h).
+    invalidateCache();
 
     return Response.json({
       ok: true,

@@ -128,11 +128,14 @@ describe('tributario-calc-13 / -04 — Auditor Tributario', () => {
 
   it('sanción mínima = MIN_SANCTION del calculador (no el literal $523.740 sin aproximar)', () => {
     expect(MIN_SANCTION).toBe(524_000);
-    expect(p).toMatch(/Sancion minima: 10 UVT = \$524\.000/);
+    // La cifra es de 2026: un informe de 2025 no la presenta como suya.
+    const p2026 = buildTaxAuditorPrompt({ ...(company as object), fiscalPeriod: '2026' } as never, 'es');
+    expect(p2026).toMatch(/Sancion minima: 10 UVT = \$524\.000/);
+    expect(p).not.toMatch(/\$524\.000/);
   });
 
   it('el Motor Normativo usa la misma constante', () => {
-    const m = buildMotorNormativoPrompt({ language: 'es' });
+    const m = buildMotorNormativoPrompt({ language: 'es', fiscalPeriod: '2026' });
     expect(m).toMatch(/Sanción mínima: 10 UVT = \$524\.000 COP/);
   });
 });

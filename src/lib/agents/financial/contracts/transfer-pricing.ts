@@ -137,7 +137,7 @@ export const TpAnalysisReportSchema = z.object({
   obligation: z.object({
     isObligated: z.boolean().describe('True si cumple umbrales del Art. 260-1 ET'),
     grossEquityCop: MoneyCop.describe('Patrimonio bruto del contribuyente en centavos COP'),
-    grossEquityThresholdCop: MoneyCop.describe('Umbral 100.000 UVT en centavos COP (UVT 2026 = $52.374)'),
+    grossEquityThresholdCop: MoneyCop.describe('Umbral 100.000 UVT en centavos COP, con la UVT del año gravable analizado'),
     grossEquityMeetsThreshold: z.boolean(),
     grossIncomeCop: MoneyCop.describe('Ingresos brutos del contribuyente en centavos COP'),
     grossIncomeThresholdCop: MoneyCop.describe('Umbral 61.000 UVT en centavos COP'),
@@ -352,7 +352,7 @@ export const TpSanctionSchema = z.object({
     ])
     .describe('Escenario sancionatorio del Art. 260-11 ET'),
   maximumUvt: z.number().describe('Tope sancionatorio en UVT'),
-  maximumCop: MoneyCop.describe('Tope sancionatorio en centavos COP (UVT 2026 = $52.374)'),
+  maximumCop: MoneyCop.describe('Tope sancionatorio en centavos COP, con la UVT del año gravable analizado'),
   description: z.string().min(1),
 });
 

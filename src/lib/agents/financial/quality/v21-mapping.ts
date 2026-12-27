@@ -170,9 +170,9 @@ export const QUALITY_V21_DIM_META: QualityV21DimMeta[] = [
     name: 'Actualidad (Currentness)',
     framework: 'ISO 25012 + NIC 1 §38',
     definition:
-      'El informe cubre los períodos pactados con datos del corte vigente; tarifas, UVT y benchmarks corresponden a 2026.',
+      'El informe cubre los períodos pactados con datos del corte vigente; tarifas, UVT y benchmarks corresponden al año gravable del informe.',
     verification:
-      'Período primario coincide con el corte declarado; comparativo presente si hay dos años; tarifas DIAN y UVT 2026 actuales.',
+      'Período primario coincide con el corte declarado; comparativo presente si hay dos años; tarifas DIAN y UVT del año gravable del informe.',
   },
   // --- Block B (ISO/IEC 42001) ---
   {

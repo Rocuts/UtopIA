@@ -89,7 +89,7 @@ describe('Cabecera del Agente Fiscal', () => {
 });
 
 describe('Motor Normativo — constantes y dígito de calendario', () => {
-  const p = buildMotorNormativoPrompt({ language: 'es', includeBlacklist: false, nitContext: '901714014-6' }, MOTOR_NORMATIVO_CATALOG);
+  const p = buildMotorNormativoPrompt({ language: 'es', includeBlacklist: false, nitContext: '901714014-6', fiscalPeriod: '2026' }, MOTOR_NORMATIVO_CATALOG);
 
   it('dígito de calendario sin DV (Decreto 2229/2023): 901714014-6 → 4', () => {
     expect(renderNITCalendarHint('901714014-6')).toMatch(/último dígito sin DV = 4/);

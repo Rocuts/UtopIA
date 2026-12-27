@@ -17,6 +17,8 @@ vi.mock('@/lib/db/client', () => ({
     return q;
   },
 }));
+const invalidateCache = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/calendars/source', () => ({ invalidateCache }));
 import { scrapeDIANCalendar } from '@/lib/scrapers/dian-scraper';
 import { GET } from '../route';
 
@@ -31,6 +33,7 @@ describe('cron calendar-sync — año', () => {
     expect((await correr()).status).toBe(200);
     expect(scrapeDIANCalendar).toHaveBeenCalledWith(2026);
     expect(insertados.map((v) => v.year)).toEqual([2026]);
+    expect(invalidateCache).toHaveBeenCalledTimes(1);
   });
 
   it('en 2027, sin comunicado configurado, lo dice y no escribe nada', async () => {
@@ -41,5 +44,6 @@ describe('cron calendar-sync — año', () => {
     expect(await res.json()).toMatchObject({ ok: true, action: 'sin_fuente_oficial', year: 2027 });
     expect(scrapeDIANCalendar).not.toHaveBeenCalled();
     expect(insertados).toEqual([]);
+    expect(invalidateCache).not.toHaveBeenCalled();
   });
 });

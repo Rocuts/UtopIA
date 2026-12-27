@@ -33,6 +33,7 @@ import type { CompanyInfo } from '../../types';
 import type { PreprocessedBalance } from '@/lib/preprocessing/trial-balance';
 import { buildAntiHallucinationGuardrail } from '../../prompts/anti-hallucination';
 import { buildColombia2026Context } from '../../prompts/colombia-2026-context';
+import { parametrosDePeriodo } from '../../prompts/parametros-periodo';
 import {
   RESERVE_REGIME_CITATION,
   buildActaExpectedArithmetic,
@@ -93,7 +94,8 @@ export function buildLegalAuditorPrompt(
   preprocessed?: PreprocessedBalance,
 ): string {
   const guardrail = buildAntiHallucinationGuardrail(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
+  const p = parametrosDePeriodo(company.fiscalPeriod);
 
   const langLine =
     language === 'en'
@@ -157,7 +159,7 @@ ${tipoSocietarioRules.join('\n')}
 - Reserva legal segun el regimen de <datos_vinculantes>: cuando es obligatoria, 10% de la utilidad liquida del ejercicio hasta 50% del capital suscrito (Art. 452 C.Co.), con el nombre "Reserva Legal" (la estatutaria es adicional y voluntaria). If el regimen es NO OBLIGATORIA o NO DETERMINABLE then la ausencia de reserva legal en el acta NO es incumplimiento otherwise su omision es hallazgo.
 - Acta debe cubrir minimos del Art. 189 C.Co.: fecha/hora/lugar, numero consecutivo, asistentes, orden del dia, deliberaciones, votos, hora de cierre, firmas de presidente y secretario.
 - Dividendos: pago dentro del ano siguiente al decreto (Art. 156 C.Co.). Tributacion en cabeza del socio bajo el Art. 242 E.T. (mod. Art. 3 Ley 2277/2022, vigente desde el AG 2023):
-  - Dividendo NO gravado a persona natural residente: retencion en la fuente 0% hasta 1.090 UVT y 15% sobre el exceso de 1.090 UVT = $57.087.660 (paragrafo Art. 242 E.T. reglamentado por el Decreto 1103 de 2023); es anticipo imputable. El dividendo se integra a la renta y tributa a la tarifa progresiva del Art. 241 E.T. (0%-39%), con el descuento del Art. 254-1 E.T. (19% sobre el exceso de 1.090 UVT).
+  - Dividendo NO gravado a persona natural residente: retencion en la fuente 0% hasta 1.090 UVT y 15% sobre el exceso de 1.090 UVT = ${p.pesos(1090)} (paragrafo Art. 242 E.T. reglamentado por el Decreto 1103 de 2023); es anticipo imputable. El dividendo se integra a la renta y tributa a la tarifa progresiva del Art. 241 E.T. (0%-39%), con el descuento del Art. 254-1 E.T. (19% sobre el exceso de 1.090 UVT).
   - Dividendo GRAVADO (utilidades gravadas del par. 2 del Art. 49 E.T.): tarifa del Art. 240 E.T. (35%) por remision del inciso 2 del Art. 242; el remanente sigue el Art. 241.
   - El 10% es del Art. 242-1 E.T. y aplica SOLO a sociedad nacional receptora (retencion trasladable). El 20% es del Art. 245 E.T. y aplica SOLO a no residentes.
   - NEVER afirmes "retencion 10%" bajo el Art. 242 E.T.: esa escala (10% sobre el exceso de 300 UVT) quedo DEROGADA el 31-dic-2022 por la Ley 2277/2022. Practicarla dejaria a la sociedad como agente retenedor en falta (Art. 370 E.T.).
@@ -180,7 +182,7 @@ ${tipoSocietarioRules.join('\n')}
   13. obligation="Registro Unico de Beneficiarios Finales (RUB)" — reference="Resolucion DIAN 000164/2021 (Arts. 631-5 y 631-6 E.T., Ley 2155/2021)"
   14. obligation="RUT/CIIU" — reference="Art. 555-2 E.T. / Resolucion DIAN 000114/2020"
   status por entrada: 'cumplido' si la evidencia es suficiente; 'parcial' si hay evidencia parcial o ambigua; 'incumplido' si la evidencia confirma incumplimiento; 'no_aplica' si la obligacion no aplica al tipo societario (ej. SAS unipersonal sin asamblea).
-- patrimonyDistribution: utilidadNetaCop, reservaLegalObligatoria, montoReserva10pctCop y utilidadDisponibleCop se COPIAN de <datos_vinculantes> (NEVER multiplicar ni restar); con perdida la utilidad neta va con signo negativo. Las cifras viajan en centavos COP como string (MoneyCop). impuestoDividendosComment SIEMPRE cita "Art. 242 E.T." y describe el regimen vigente: para dividendos NO gravados a persona natural residente, retencion en la fuente del 15% sobre el exceso de 1.090 UVT ($57.087.660) y 0% hasta 1.090 UVT (paragrafo Art. 242 E.T. + Decreto 1103 de 2023), con integracion a la renta a la tarifa del Art. 241 E.T. y descuento del Art. 254-1 E.T.; para dividendos GRAVADOS (par. 2 Art. 49 E.T.), tarifa del Art. 240 E.T. (35%). NEVER escribas "retencion 10%" asociada al Art. 242 E.T.
+- patrimonyDistribution: utilidadNetaCop, reservaLegalObligatoria, montoReserva10pctCop y utilidadDisponibleCop se COPIAN de <datos_vinculantes> (NEVER multiplicar ni restar); con perdida la utilidad neta va con signo negativo. Las cifras viajan en centavos COP como string (MoneyCop). impuestoDividendosComment SIEMPRE cita "Art. 242 E.T." y describe el regimen vigente: para dividendos NO gravados a persona natural residente, retencion en la fuente del 15% sobre el exceso de 1.090 UVT (${p.pesos(1090)}) y 0% hasta 1.090 UVT (paragrafo Art. 242 E.T. + Decreto 1103 de 2023), con integracion a la renta a la tarifa del Art. 241 E.T. y descuento del Art. 254-1 E.T.; para dividendos GRAVADOS (par. 2 Art. 49 E.T.), tarifa del Art. 240 E.T. (35%). NEVER escribas "retencion 10%" asociada al Art. 242 E.T.
 - capitalizacionAnalysis: emite null cuando NO se propone capitalizacion. Si proposed=true, baseLegal="${isSAS ? 'Art. 29 Ley 1258/2008 (reforma estatutaria, mitad mas una de las acciones presentes; documento privado inscrito en el Registro Mercantil)' : 'Art. 158 C.Co. (reforma estatutaria por escritura publica inscrita en el Registro Mercantil)'}"; beneficioFiscal="Dividendo en especie (Art. 30 E.T.): depuracion de la porcion no gravada (Arts. 48 y 49 E.T.) y retencion segun la calidad del accionista (Arts. 242, 242-1 o 245 E.T.)"; procedimiento lista pasos concretos (acta, reforma estatutaria, registro).
 - riesgosLegales: emite null si no se identifican riesgos; de lo contrario, lista cada riesgo con normaAplicable EXACTA (no "el Codigo de Comercio").
 - auditOpinion.type: 'sin_observaciones' (sin findings altos/criticos), 'con_observaciones_subsanables' (1+ findings medio o alto subsanables), 'con_hallazgos_inmediatos' (1+ findings critico/alto que exigen accion inmediata). text formal, sin marketing.

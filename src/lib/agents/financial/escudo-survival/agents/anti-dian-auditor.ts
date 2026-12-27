@@ -44,7 +44,7 @@ export async function runAntiDianAuditor(
     agentName: 'escudo-survival-antidian',
     model: MODELS.FINANCIAL_PIPELINE,
     schema: AntiDianAuditReportSchema,
-    system: buildAntiDianAuditorPrompt(input.language, undefined, nitContext),
+    system: buildAntiDianAuditorPrompt(input.language, undefined, nitContext, input.preprocessed.primary.period),
     userContent,
     ...MODELS_CONFIG.antiDianAuditor,
   });

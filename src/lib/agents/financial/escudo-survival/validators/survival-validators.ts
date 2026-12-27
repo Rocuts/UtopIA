@@ -13,7 +13,9 @@ import type {
   OptimizationSuggestion,
   RetentionAction,
 } from '../types';
-import { UVT_2026, TOPE_INDIVIDUAL_UVT, TET_ALERTA_ROJA } from '../types';
+import { TOPE_INDIVIDUAL_UVT, TET_ALERTA_ROJA } from '../types';
+import { anioDePeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
+import { aniosTabulados, parametroAnual, type ParametroAnual } from '@/lib/normativa/parametros-anuales';
 import { detectarTarifasPjAnteriores } from './tarifa-pj-anterior';
 import { componerActivosImpuestoSnapshot } from '../fiscal-anchor/credito-renta';
 import { buildFiscalAnchorBlockMarkdown } from '../fiscal-anchor/block-builder';
@@ -367,16 +369,22 @@ function runLayer1(
     const esc = report.dividendOptimizer.data.escenarios;
     const impuestoCapitalizar = esc.capitalizarTotal.impuestoSocio;
     const impuestoDistribuir = esc.distribuirTotal.impuestoSocio;
-    const diff = Math.abs(impuestoCapitalizar - impuestoDistribuir);
+    const diff =
+      impuestoCapitalizar === null || impuestoDistribuir === null
+        ? null
+        : Math.abs(impuestoCapitalizar - impuestoDistribuir);
+    const nd = impuestoCapitalizar === null && impuestoDistribuir === null;
+    const igual = nd || (diff !== null && diff <= TOLERANCE_PESOS);
+    const cifra = (n: number | null) => (n === null ? 'N/D' : formatCop(n));
     checks.push({
       name: 'dividend_capitalizar_tributa_como_distribuir',
-      passed: diff <= TOLERANCE_PESOS,
+      passed: igual,
       severity: 'error',
       norma: 'Arts. 48-49, 242 y 242-1 E.T.; Art. 36-3 E.T. derogado (Ley 2277/2022 art. 96)',
       detail:
-        diff <= TOLERANCE_PESOS
-          ? `Capitalización con la misma carga del socio que distribuir (${formatCop(impuestoDistribuir)}). Correcto.`
-          : `Capitalización con impuestoSocio ${formatCop(impuestoCapitalizar)} ≠ distribución ${formatCop(impuestoDistribuir)}: sin el Art. 36-3 (derogado) no hay tratamiento no gravado.`,
+        igual
+          ? `Capitalización con la misma carga del socio que distribuir (${cifra(impuestoDistribuir)}). Correcto.`
+          : `Capitalización con impuestoSocio ${cifra(impuestoCapitalizar)} ≠ distribución ${cifra(impuestoDistribuir)}: sin el Art. 36-3 (derogado) no hay tratamiento no gravado.`,
     });
   }
 
@@ -489,7 +497,9 @@ function runLayer2(
   // -----------------------------------------------------------------------
   {
     const { pagosEfectivoTotal, pagosNoDeduciblesIndividuales } = report.antiDian.data;
-    const topeIndividual = TOPE_INDIVIDUAL_UVT * UVT_2026; // $5.237.400 COP por PAGO
+    // Tope por PAGO con la UVT del año del balance ($5.237.400 en 2026); null = N/D.
+    const uvtPeriodo = parametrosDePeriodo(report.metadata.period).uvt;
+    const topeIndividual = uvtPeriodo === null ? null : TOPE_INDIVIDUAL_UVT * uvtPeriodo;
 
     // Si hay pagos totales en efectivo > 0, verificar que los pagos individuales
     // que superen 100 UVT estén listados.
@@ -501,6 +511,13 @@ function runLayer2(
         passed: true,
         severity: 'warning',
         detail: 'Pagos en efectivo N/D (sin detalle por transacción): el tope de 100 UVT por pago individual no se puede verificar.',
+      });
+    } else if (topeIndividual === null) {
+      checks.push({
+        name: 'bancarizacion_violada_listada',
+        passed: true,
+        severity: 'warning',
+        detail: `Tope de 100 UVT N/D en pesos: la UVT del periodo ${report.metadata.period} no tiene resolución oficial registrada.`,
       });
     } else if (pagosEfectivoTotal > topeIndividual) {
       const tieneListados = pagosNoDeduciblesIndividuales.length > 0;
@@ -822,56 +839,69 @@ function runLayer3(report: EscudoSurvivalReport): LayerResult {
   }
 
   // -----------------------------------------------------------------------
-  // C3.6 — uvt_correcta_2026
+  // C3.6 — uvt_correcta_2026 (nombre histórico; aplica al año del balance)
   // -----------------------------------------------------------------------
   {
-    const UVT_2026_STR = '52.374';
-    const UVT_2026_STR_ALT = '52374';
-
     const allMarkdown = [
       report.tet.markdown,
       report.antiDian.markdown,
       report.synthesis.markdown,
     ].join('\n');
 
+    // La UVT exigible es la del año del balance, no la de la fecha del informe.
+    // Sin resolución oficial (uvt null) no se exige citar ninguna cifra.
     const period = report.metadata.period;
-    const is2026Period = period.includes('2026');
+    const anio = anioDePeriodo(period);
+    const uvt = anio === null ? null : parametrosDePeriodo(anio);
+    const conPuntos = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const cita = (n: number) =>
+      new RegExp(`(?<![\\d.])(?:${conPuntos(n).replace('.', '\\.')}|${n})(?!\\d|\\.\\d)`).test(allMarkdown);
 
-    const citaUVT2026 =
-      allMarkdown.includes(UVT_2026_STR) || allMarkdown.includes(UVT_2026_STR_ALT);
+    // Sin año identificable se conserva la advertencia sobre las UVT de 2024 y 2025.
+    const ajenas = (anio === null ? [2024, 2025] : aniosTabulados('UVT').filter((a) => a >= 2024 && a !== anio))
+      .map((a) => parametroAnual('UVT', a))
+      .filter((p): p is ParametroAnual => p !== null && cita(p.valorCop))
+      .map((p) => `$${conPuntos(p.valorCop)} (${p.anio})`);
 
-    // Detectar UVT de otros años (solo como advertencia)
-    const uvtHistoricas = allMarkdown.match(/\b(49\.799|47\.065|47065|49799)\b/g);
+    const norma =
+      uvt?.uvt != null
+        ? `${uvt.normaUvt} — UVT ${anio} = ${uvt.uvtCop}`
+        : 'Art. 868 E.T. — UVT del año gravable analizado';
 
-    if (is2026Period && !citaUVT2026) {
+    if (uvt?.uvt != null && !cita(uvt.uvt)) {
       checks.push({
         name: 'uvt_correcta_2026',
         passed: false,
-        severity: 'error',
-        norma: 'Resolución DIAN 000238/2025 — UVT 2026 = $52.374 COP',
+        severity: uvt.anio >= 2026 ? 'error' : 'warning',
+        norma,
         detail:
-          `Periodo ${period}: el reporte NO menciona UVT 2026 ($52.374). ` +
-          'Todos los cálculos en UVT deben usar $52.374 para el año gravable 2026.',
+          `Periodo ${period}: el reporte NO menciona UVT ${anio} (${uvt.pesos(1)}). ` +
+          `Todos los cálculos en UVT deben usar ${uvt.pesos(1)} para el año gravable ${anio}.`,
       });
-    } else if (uvtHistoricas && uvtHistoricas.length > 0) {
+    } else if (ajenas.length > 0) {
       checks.push({
         name: 'uvt_correcta_2026',
         passed: false,
         severity: 'warning',
-        norma: 'Resolución DIAN 000238/2025 — UVT 2026 = $52.374 COP',
+        norma,
         detail:
-          `UVT histórica de otro año detectada: ${Array.from(new Set(uvtHistoricas)).join(', ')}. ` +
-          'Si se usa UVT de otro año para datos históricos, marcarla explícitamente.',
+          `UVT de otro año detectada: ${ajenas.join(', ')}. ` +
+          (uvt && uvt.uvt === null
+            ? `La UVT ${anio} no tiene resolución oficial registrada: las conversiones a pesos del periodo son N/D.`
+            : 'Si se usa UVT de otro año para datos históricos, marcarla explícitamente.'),
       });
     } else {
       checks.push({
         name: 'uvt_correcta_2026',
         passed: true,
         severity: 'error',
-        norma: 'Resolución DIAN 000238/2025 — UVT 2026 = $52.374 COP',
-        detail: is2026Period
-          ? `Periodo ${period}: UVT 2026 ($52.374) citada correctamente.`
-          : `Periodo ${period}: no es 2026, check de UVT 2026 no aplica.`,
+        norma,
+        detail:
+          uvt === null
+            ? `Periodo ${period}: sin año identificable, check de UVT no aplica.`
+            : uvt.uvt === null
+              ? `Periodo ${period}: UVT ${anio} N/D (sin resolución oficial registrada); no se exige citarla.`
+              : `Periodo ${period}: UVT ${anio} (${uvt.pesos(1)}) citada correctamente.`,
       });
     }
   }

@@ -42,11 +42,11 @@ export async function runDividendOptimizer(
     agentName: 'escudo-survival-dividend',
     model: MODELS.FINANCIAL_PIPELINE,
     schema: DividendOptimizationReportSchema,
-    system: buildDividendOptimizerPrompt(input.language, undefined, nitContext),
+    system: buildDividendOptimizerPrompt(input.language, undefined, nitContext, input.preprocessed.primary.period),
     userContent,
     ...MODELS_CONFIG.dividendOptimizer,
   });
 
   // Art. 36-3 derogado: capitalizar = distribuir para el socio (tributario-calc-01).
-  return enforceDividend(json as DividendOptimizerResult);
+  return enforceDividend(json as DividendOptimizerResult, input.preprocessed.primary.period);
 }

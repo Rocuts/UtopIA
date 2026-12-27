@@ -47,7 +47,7 @@ export async function runTetCalculator(
     agentName: 'escudo-survival-tet',
     model: MODELS.FINANCIAL_PIPELINE,
     schema: TetReportSchema,
-    system: buildTetCalculatorPrompt(input.language, undefined, nitContext),
+    system: buildTetCalculatorPrompt(input.language, undefined, nitContext, input.preprocessed.primary.period),
     userContent,
     ...MODELS_CONFIG.tetCalculator,
   });

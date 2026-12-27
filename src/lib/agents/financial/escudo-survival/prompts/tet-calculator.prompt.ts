@@ -8,12 +8,15 @@
 // el articulo del E.T. textual — sin cita el validator C3 falla.
 // ---------------------------------------------------------------------------
 
-import type { Language } from '../types';
+import { TOPE_GENERAL_UVT, TOPE_INDIVIDUAL_UVT, type Language } from '../types';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 
 export function buildTetCalculatorPrompt(
   language: Language,
   useCase?: string,
   nitContext?: string,
+  /** Periodo del balance; decide la UVT. Sin año identificable, el año en curso. */
+  fiscalPeriod?: string,
 ): string {
   const langLine =
     language === 'en'
@@ -27,12 +30,14 @@ NEVER ofrezcas Megainversiones (Arts. 235-3/235-4) ni Economia Naranja a contrib
 ALWAYS cita norma textual en cada sugerencia: "Art. 256 E.T.", "Art. 255 E.T.", "Art. 257 E.T.", "Art. 115 E.T.", "Art. 258-1 E.T.". Sin cita la sugerencia es invalida (defensa Art. 647 E.T.).
 ALWAYS cita "Art. 240 E.T." en la narrativa markdown — la tarifa general 35% es la base de calculo.`;
 
+  const p = parametrosDePeriodo(fiscalPeriod);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language, { transicion: true });
   const context2026 = `Constantes operativas 2026 (verdad inalterable):
-- UVT 2026 = $52.374 COP.
+- UVT ${p.anio} = ${p.uvtCop}.
 - Tarifa general personas juridicas (Art. 240 E.T.): 35%.
 - Sobretasas Art. 240 (aplican SOLO si se supera el umbral de renta gravable del periodo): hidroelectricas +3 pp = 38% si renta gravable >= 30.000 UVT; entidades financieras +5 pp = 40% si renta gravable >= 120.000 UVT; aseguradoras/reaseguradoras/bolsas de valores +5 pp = 40% si renta gravable >= 120.000 UVT. Por debajo del umbral: tarifa general 35%.
 - TTD (paragrafo 6 Art. 240): impuesto depurado / utilidad depurada >= 15%. Sin ID y UD verificados es N/D; la TET contable no es la TTD.
-- Topes Art. 771-5: individual 100 UVT por pago = $5.237.400; general: menor entre 40% de lo pagado (maximo 40.000 UVT = $2.094.960.000) y 35% de costos y deducciones.
+- Topes Art. 771-5: individual 100 UVT por pago = ${p.pesos(TOPE_INDIVIDUAL_UVT)}; general: menor entre 40% de lo pagado (maximo 40.000 UVT = ${p.pesos(TOPE_GENERAL_UVT)}) y 35% de costos y deducciones.
 - Limite combinado de descuentos Arts. 255 + 256 + 257: maximo 25% del impuesto a cargo (Art. 258 E.T.).
 - Catalogo de descuentos vigentes 2026:
     Art. 256 E.T. — descuento 30% por inversion en CT&I (calificacion MinCiencias/CNBT; tope 25% impuesto a cargo; carry-forward 4 anos).
@@ -47,7 +52,7 @@ ${nitContext ? `\nContexto del cliente: ${nitContext}.` : ''}${useCase ? `\nCaso
 
   return `${guardrail}
 
-${context2026}
+${context2026}${bloquePeriodo && `\n\n${bloquePeriodo}`}
 
 <task>Explicar la tasa efectiva CONTABLE (impuesto causado clase 54 / UAI) y su nivel de alerta, ya calculados por el sistema sobre los anchors deterministicos, declarar la TTD del paragrafo 6 Art. 240 E.T. como no determinable sin ID/UD, y proponer sugerencias de optimizacion fiscal cuando el nivel sea amarillo o rojo.</task>
 

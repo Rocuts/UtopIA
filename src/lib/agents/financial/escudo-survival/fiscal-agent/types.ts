@@ -394,7 +394,8 @@ export interface FiscalAgentReport {
   synthesis: FiscalSynthesisResult;
   metadata: {
     mode: FiscalAgentMode;
-    uvt: number;
+    /** UVT oficial del año del balance; null = N/D (sin resolución). */
+    uvt: number | null;
     periodo: string;
     nit: string | null;
     generatedAt: string;

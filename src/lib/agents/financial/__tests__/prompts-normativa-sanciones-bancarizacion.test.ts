@@ -37,7 +37,7 @@ const company: CompanyInfo = {
 };
 
 describe('Anti-DIAN — Art. 771-5 §2 E.T. se mide por PAGO INDIVIDUAL', () => {
-  const prompt = buildAntiDianAuditorPrompt('es');
+  const prompt = buildAntiDianAuditorPrompt('es', undefined, undefined, '2026');
 
   it('no instruye acumular pagos del ano al mismo NIT contra las 100 UVT', () => {
     // Defecto previo: "pagos a un mismo NIT en efectivo no pueden exceder
@@ -66,7 +66,7 @@ describe('Anti-DIAN — Art. 771-5 §2 E.T. se mide por PAGO INDIVIDUAL', () => 
 });
 
 describe('Anti-DIAN — Art. 771-5 §5 E.T. (agro, comercializador SIMPLE, cooperativas)', () => {
-  const prompt = buildAntiDianAuditorPrompt('es');
+  const prompt = buildAntiDianAuditorPrompt('es', undefined, undefined, '2026');
 
   it('modela el regimen especial del paragrafo 5', () => {
     // Defecto previo: el prompt solo modelaba §1 y §2; el §5 no aparecia.

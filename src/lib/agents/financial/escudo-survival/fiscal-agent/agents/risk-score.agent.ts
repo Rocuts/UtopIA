@@ -23,7 +23,7 @@ export async function runRiskScoreAgent(
     preprocessed: input.preprocessed,
   });
 
-  const system = buildRiskScorePrompt(input.language, input.company.nit);
+  const system = buildRiskScorePrompt(input.language, input.company.nit, input.fiscalAnchor.fuente.periodo);
 
   const userContent = `<context>
 SCORE_RIESGO_DIAN_PRECOMPUTADO (vinculante — no recalcular):

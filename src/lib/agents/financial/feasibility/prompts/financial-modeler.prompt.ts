@@ -12,8 +12,8 @@
 // ---------------------------------------------------------------------------
 
 import type { ProjectInfo } from '../types';
-import { UVT_2026_COP } from '@/lib/accounting/tax-engine/constants';
-import { SMMLV_2026 } from '@/lib/tax/taxCalculator';
+import { bloqueTransicion2027 } from '@/lib/normativa/reformas/transicion-2027.fragment';
+import { ANIO_MARCO_PROMPTS, bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 import { buildMacroVigenteBlock, type MacroSnapshot } from '../../valuation/macro-context';
 import { buildZomacContextBlock } from '../tax/zomac';
 
@@ -41,12 +41,15 @@ NEVER inventes tasas de interes, betas, primas de riesgo ni tarifas tributarias.
 ALWAYS usa como fuente primaria los datos del proyecto suministrados por el usuario (precios, costos, capacidad, cotizaciones, tasa de descuento indicada) que llegan en el user content.
 ALWAYS aplica solo los incentivos tributarios que el proyecto califique explicitamente — NO apliques ZOMAC/ZF/EcoNaranja si no esta declarado.`;
 
+  // Año gravable del año 1 del proyecto; sin él, el año de la evaluación.
+  const p = parametrosDePeriodo(project.startYear, opts.now);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language);
   const context2026 = `Marco Colombia 2026 (estable):
 - Tasa libre de riesgo en la moneda de los flujos (COP nominales): el TES en COP ya incluye el diferencial de incumplimiento soberano; sumarle ademas CRP/EMBI cuenta dos veces el riesgo pais.
     Construccion A (riskFreeBasis = TES_COP_ex_default): Rf = TES 10Y COP − diferencial soberano; Ke = Rf + Beta x ERP madura + CRP + SP.
     Construccion B (riskFreeBasis = UST_USD_fisher): Ke USD = UST 10Y + Beta x ERP madura + CRP + SP; Ke COP = (1 + Ke USD) x (1 + inflacion COP) / (1 + inflacion USD) − 1.
 - Tarifa renta general (Art. 240 E.T.): 35%. IVA general (Art. 468): 19%. GMF (Art. 871): 0,4%.
-- ICA municipal: 0,2-1,4% segun acuerdos. UVT 2026 = $${UVT_2026_COP.toLocaleString('es-CO')}. SMMLV 2026 = $${SMMLV_2026.toLocaleString('es-CO')} (Decreto transitorio 0159/2026).
+- ICA municipal: 0,2-1,4% segun acuerdos. UVT ${p.anio} = ${p.uvt === null ? p.uvtCop : p.pesos(1)}. SMMLV ${p.anio} = ${p.smmlvCop.replace(' COP', '')}${p.normaSmmlv ? ` (${p.anio === ANIO_MARCO_PROMPTS ? 'Decreto transitorio 0159/2026' : p.normaSmmlv})` : ''}.
 - Depreciacion fiscal Art. 137 E.T. (Decreto 1625/2016, Ley 1819/2016):
     Construcciones 45a 2,22%; acueductos 40a 2,50%; flota aerea 30a 3,33%; ferrea 20a 5%;
     maquinaria/equipo 10a 10%; equipo medico 8a 12,5%; equipo de computacion/comunicaciones 5a 20%.
@@ -57,7 +60,9 @@ ALWAYS aplica solo los incentivos tributarios que el proyecto califique explicit
     TIRM con tasa de reinversion = tasa de descuento
     IR = VP(flujos) / I0
     Punto de equilibrio = Costos fijos / (Precio − Costo variable unitario)
-- Para MIPYMES agregar prima por tamano SP (+2-5%) al Ke.`;
+- Para MIPYMES agregar prima por tamano SP (+2-5%) al Ke.
+
+${bloqueTransicion2027(language)}${bloquePeriodo && `\n\n${bloquePeriodo}`}`;
 
   const projectLine = `Proyecto: "${project.projectName}" — ${project.sector}.${project.estimatedInvestment ? ` Inversion estimada: $${project.estimatedInvestment.toLocaleString('es-CO')} COP.` : ''} Horizonte: ${horizon} anos.${project.city ? ` Ciudad: ${project.city}.` : ''}${project.department ? ` Departamento: ${project.department}.` : ''}`;
 

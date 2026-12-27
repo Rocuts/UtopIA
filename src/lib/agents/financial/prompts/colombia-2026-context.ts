@@ -47,6 +47,7 @@
 // ---------------------------------------------------------------------------
 
 import { bloqueTransicion2027 } from '@/lib/normativa/reformas/transicion-2027.fragment';
+import { ANIO_MARCO_PROMPTS, bloqueParametrosPeriodo, parametrosDePeriodo, type ParametrosPeriodo } from './parametros-periodo';
 
 /**
  * Devuelve un bloque Markdown con el marco normativo y parametros
@@ -54,18 +55,20 @@ import { bloqueTransicion2027 } from '@/lib/normativa/reformas/transicion-2027.f
  * pensado para ser antepuesto al system prompt de los agentes del
  * pipeline (Agente 1 NIIF, Agente 2 Estrategia, Agente 3 Gobierno).
  */
-export function buildColombia2026Context(language: 'es' | 'en'): string {
-  if (language === 'en') {
-    return buildColombia2026ContextEn();
-  }
-  return buildColombia2026ContextEs();
+export function buildColombia2026Context(language: 'es' | 'en', fiscalPeriod?: string | null): string {
+  // Sin argumento: el marco 2026 tal como está redactado. Los agentes pasan
+  // siempre el periodo del informe.
+  const p = parametrosDePeriodo(fiscalPeriod === undefined ? ANIO_MARCO_PROMPTS : fiscalPeriod);
+  const contexto = language === 'en' ? buildColombia2026ContextEn(p) : buildColombia2026ContextEs(p);
+  const bloque = bloqueParametrosPeriodo(p, language);
+  return bloque ? `${contexto}\n${bloque}\n` : contexto;
 }
 
 // ---------------------------------------------------------------------------
 // Versión en español (primaria)
 // ---------------------------------------------------------------------------
 
-function buildColombia2026ContextEs(): string {
+function buildColombia2026ContextEs(p: ParametrosPeriodo): string {
   return `## CONTEXTO NORMATIVO — COLOMBIA 2026 (MARCO OBLIGATORIO)
 
 Toda tu salida debe ser tecnicamente consistente con el marco vigente en Colombia para el ejercicio 2026. A continuacion se listan los pilares:
@@ -100,7 +103,9 @@ Toda tu salida debe ser tecnicamente consistente con el marco vigente en Colombi
 - **Implicacion para el reporte 2026:** el marco vigente es la NIC 1 (Grupo 1) o la Seccion 3 de la NIIF para las PYMES (Grupo 2). Para el Grupo 1 puede incluirse, cuando sea material, una nota de **preparacion voluntaria** (mapeo preliminar del P&G a las categorias operacion / inversion / financiacion, medidas de rendimiento definidas por la direccion candidatas, brechas de datos), aclarando que la norma no esta incorporada en Colombia y que la fecha de aplicacion depende del decreto que la incorpore.
 
 ### 3. MARCO TRIBUTARIO 2026
-- **UVT 2026 = \`$52.374\` COP** (Unidad de Valor Tributario ajustada anualmente por la DIAN; usa este valor para conversiones a cifras absolutas).
+${p.uvt === null
+    ? `- **UVT ${p.anio} = N/D** (sin resolucion oficial registrada; expresa los umbrales en UVT, sin conversion a pesos).`
+    : `- **UVT ${p.anio} = \`${p.pesos(1)}\` COP** (Unidad de Valor Tributario ajustada anualmente por la DIAN; usa este valor para conversiones a cifras absolutas).`}
 - **Art. 240 ET — Tarifa del impuesto sobre la renta personas juridicas: 35%** (desde el año gravable 2022 por el art. 7 de la Ley 2155 de 2021; conservada por el art. 10 de la Ley 2277 de 2022).
 - **Ley 2277 de 2022 — Reforma Tributaria** incorpora, entre otras, estas reglas vigentes:
   - **Sobretasa de 5 puntos porcentuales** para entidades financieras (ciertos rangos de renta liquida), sumada a la tarifa general.
@@ -114,7 +119,9 @@ Vigente desde el ano gravable 2023 y aplicable en 2026. La escala derogada del A
 - **Retencion en la fuente** (paragrafo del Art. 242 E.T., reglamentada por el **Decreto 1103 de 2023**) — es escalonada y es un **ANTICIPO IMPUTABLE, no el impuesto definitivo**:
   - De 0 a 1.090 UVT → **0%**.
   - Sobre el exceso de 1.090 UVT → **15%**, es decir \`(dividendos en UVT − 1.090 UVT) × 15%\`.
-  - 1.090 UVT = \`$57.087.660\` con la UVT 2026 de \`$52.374\`.
+${p.uvt === null
+    ? `  - 1.090 UVT: valor en pesos N/D (UVT ${p.anio} sin resolucion oficial registrada).`
+    : `  - 1.090 UVT = \`${p.pesos(1090)}\` con la UVT ${p.anio} de \`${p.pesos(1)}\`.`}
 - **Descuento tributario del Art. 254-1 E.T.** (adicionado por el Art. 5 de la Ley 2277/2022, aplicable desde el AG 2023): se resta del impuesto a cargo del socio. 0% hasta 1.090 UVT de renta liquida cedular de dividendos; **19%** sobre el exceso de 1.090 UVT.
 - **Persona natural residente — dividendos GRAVADOS** (utilidades gravadas conforme al **paragrafo 2 del Art. 49 E.T.**): tarifa del **Art. 240 E.T. (35%)** por remision del inciso 2 del Art. 242; una vez disminuido ese impuesto, el remanente sigue el regimen del inciso 1 (Art. 241).
 - **Sociedad nacional receptora:** **10%** de retencion **trasladable e imputable** (**Art. 242-1 E.T.**). No aplica a entidades del Regimen Tributario Especial (par. 3).
@@ -158,7 +165,7 @@ Cada vez que tu respuesta toque uno de estos dominios, cita la norma pertinente 
 // English fallback version
 // ---------------------------------------------------------------------------
 
-function buildColombia2026ContextEn(): string {
+function buildColombia2026ContextEn(p: ParametrosPeriodo): string {
   return `## REGULATORY CONTEXT — COLOMBIA 2026 (MANDATORY FRAMEWORK)
 
 Your entire output must be technically consistent with the framework in force in Colombia for fiscal year 2026. The pillars:
@@ -193,7 +200,9 @@ Your entire output must be technically consistent with the framework in force in
 - **Implication for the 2026 report:** the framework in force is IAS 1 (Group 1) or Section 3 of the IFRS for SMEs (Group 2). For Group 1 a **voluntary preparation** note may be included when material (preliminary mapping of the P&L to operating / investing / financing categories, candidate management-defined performance measures, data gaps), stating that the standard is not incorporated in Colombia and that its application date depends on the incorporating decree.
 
 ### 3. 2026 TAX FRAMEWORK
-- **UVT 2026 = \`$52.374\` COP** (Tax Value Unit adjusted annually by DIAN; use this value for absolute conversions).
+${p.uvt === null
+    ? `- **UVT ${p.anio} = N/D** (no official resolution on record; express thresholds in UVT, without conversion to pesos).`
+    : `- **UVT ${p.anio} = \`${p.pesos(1)}\` COP** (Tax Value Unit adjusted annually by DIAN; use this value for absolute conversions).`}
 - **Art. 240 ET — Corporate income tax rate: 35%** (since tax year 2022 under Art. 7 of Law 2155 of 2021; kept by Art. 10 of Law 2277 of 2022).
 - **Law 2277 of 2022 — Tax Reform** incorporates, among others, these rules in force:
   - **5 percentage-point surcharge** for financial institutions (certain taxable income ranges), added to the general rate.
@@ -207,7 +216,9 @@ In force since tax year 2023 and applicable in 2026. The repealed Art. 242 sched
 - **Withholding at source** (Art. 242 ET proviso, regulated by **Decree 1103 of 2023**) — it is tiered and is an **IMPUTABLE PREPAYMENT, not the final tax**:
   - From 0 to 1,090 UVT → **0%**.
   - On the excess over 1,090 UVT → **15%**, i.e. \`(dividends in UVT − 1,090 UVT) × 15%\`.
-  - 1,090 UVT = \`$57.087.660\` with the 2026 UVT of \`$52.374\`.
+${p.uvt === null
+    ? `  - 1,090 UVT: peso amount N/D (no official ${p.anio} UVT resolution on record).`
+    : `  - 1,090 UVT = \`${p.pesos(1090)}\` with the ${p.anio} UVT of \`${p.pesos(1)}\`.`}
 - **Tax credit of Art. 254-1 ET** (added by Art. 5 of Law 2277/2022, applicable from tax year 2023), deducted from the shareholder's tax due: 0% up to 1,090 UVT of the dividend schedular taxable income; **19%** on the excess over 1,090 UVT.
 - **Resident individual — TAXED dividends** (profits taxed under **paragraph 2 of Art. 49 ET**): the **Art. 240 ET rate (35%)** applies by reference from the second paragraph of Art. 242; once that tax is deducted, the remainder follows the first-paragraph regime (Art. 241).
 - **Receiving domestic company:** **10%** withholding, **transferable and creditable** (**Art. 242-1 ET**). It does not apply to Special Tax Regime entities (proviso 3).

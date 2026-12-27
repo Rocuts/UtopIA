@@ -73,21 +73,23 @@ Contribución mensual que se cobra generalmente a través de la factura de energ
 **Secretaría de Hacienda:** https://www.shd.gov.co/
 
 #### ICA Bimestral (Régimen Común)
-| Período | Fecha Límite Aproximada |
+Resolución SDH-000195 del 12-dic-2025. Fecha única: no se escalona por dígito de NIT.
+
+| Período | Fecha Límite |
 |---------|------------------------|
-| Bimestre 1 (Ene-Feb) | Marzo 18, 2026 |
-| Bimestre 2 (Mar-Abr) | Mayo 19, 2026 |
-| Bimestre 3 (May-Jun) | Julio 17, 2026 |
-| Bimestre 4 (Jul-Ago) | Septiembre 18, 2026 |
-| Bimestre 5 (Sep-Oct) | Noviembre 18, 2026 |
-| Bimestre 6 (Nov-Dic) | Enero 19, 2027 |
+| Bimestre 1 (Ene-Feb) | Abril 10, 2026 |
+| Bimestre 2 (Mar-Abr) | Junio 12, 2026 |
+| Bimestre 3 (May-Jun) | Agosto 21, 2026 |
+| Bimestre 4 (Jul-Ago) | Octubre 9, 2026 |
+| Bimestre 5 (Sep-Oct) | Diciembre 11, 2026 |
+| Bimestre 6 (Nov-Dic) | Febrero 12, 2027 |
 
 #### ICA Anual (Régimen Simplificado)
 - Fecha límite: Marzo 20, 2026 (Año gravable 2025)
 - Aplica para contribuyentes con ingresos inferiores a 3,500 UVT
 
 #### Retención de ICA — Bimestral
-Mismas fechas que el ICA bimestral para agentes de retención.
+No comparte las fechas del ICA bimestral. Bimestre 6 (Nov-Dic): Enero 15, 2027 (Resolución SDH-000195 de 2025). Los demás bimestres deben confirmarse en la resolución distrital.
 
 #### Predial Unificado
 | Opción | Fecha | Notas |

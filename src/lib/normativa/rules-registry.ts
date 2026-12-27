@@ -17,12 +17,17 @@ export interface NormativeRuleVersion {
   revisadoPara: string; // año para el que se verificó vigencia por última vez
 }
 
+/**
+ * Los `params` sólo llevan lo que la norma fija. Una cifra anual (UVT, SMMLV) no
+ * va aquí: la versión rige varios años y arrastraría la de 2026 a 2027. Esas
+ * cifras salen de `parametros-anuales.ts` con el año del hecho.
+ */
 export const RULES_REGISTRY: Record<string, NormativeRuleVersion[]> = {
   descuento_donaciones_257: [
     {
       vigencia: { desde: '2023-01-01', hasta: null },
       version: '2023',
-      params: { articulo: '257 E.T.', tasaDescuentoPct: 25, limitePctImpuesto: 25, uvt2026: 52374 },
+      params: { articulo: '257 E.T.', tasaDescuentoPct: 25, limitePctImpuesto: 25 },
       fuente: 'Estatuto Tributario Art. 257 (descuento por donaciones).',
       revisadoPara: '2026',
     },

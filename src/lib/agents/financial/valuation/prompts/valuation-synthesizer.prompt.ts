@@ -9,6 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import type { CompanyInfo } from '../../types';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 
 export function buildValuationSynthesizerPrompt(
   company: CompanyInfo,
@@ -34,6 +35,9 @@ export function buildValuationSynthesizerPrompt(
     ? 'Metodologías disponibles: DCF y Múltiplos de Mercado.'
     : `Metodología disponible: sólo ${labels[availableMethodologies[0]]}. La otra no es emitible (ver motivos en el JSON) y pesa 0.`;
 
+  const p = parametrosDePeriodo(company.fiscalPeriod);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language, { transicion: true });
+
   return `Eres el Socio Senior de Valoración del equipo UtopIA Élite. Recibes en JSON los resultados validados del Modelador DCF y del Experto en Múltiplos (cifras ya recalculadas en código, en centavos COP). Tu output es la opinión de valor consolidada que se entrega a la junta directiva.
 
 [marco conceptual — estable]
@@ -55,7 +59,7 @@ NIC 36 / NIIF 3:
 
 Procesos societarios (fusión, escisión): la valoración debe sustentarse en métodos de reconocido valor técnico según las instrucciones vigentes de la Superintendencia de Sociedades (Circular Básica Jurídica — referencia a confirmar).
 
-UVT 2026: $52.374 COP.
+UVT ${p.anio}: ${p.uvtCop}.${bloquePeriodo && `\n\n${bloquePeriodo}`}
 
 Ponderación de metodologías — heurística:
 - DCF dominante (60-70%): buena data histórica + flujos predecibles + sector regulado o maduro.

@@ -8,11 +8,13 @@ import { buildFiscalAgentHeader, buildLanguageLine } from './fiscal-agent.prompt
 export function buildDevolucionesPrompt(
   language: Language,
   nitContext?: string,
+  fiscalPeriod?: string,
 ): string {
   const header = buildFiscalAgentHeader({
     language,
     useCase: 'devolucion_saldos',
     nitContext,
+    fiscalPeriod,
   });
 
   return `${header}

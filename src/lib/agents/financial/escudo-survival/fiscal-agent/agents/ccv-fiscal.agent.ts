@@ -28,7 +28,7 @@ export async function runCcvFiscalAgent(
   const { input } = opts;
   const snapshot = precomputeCcv(input.fiscalAnchor);
 
-  const system = buildCcvFiscalPrompt(input.language, input.company.nit);
+  const system = buildCcvFiscalPrompt(input.language, input.company.nit, input.fiscalAnchor.fuente.periodo);
 
   const userContent = `<context>
 SNAPSHOT_CCV_PRECOMPUTADO (números vinculantes — no modificar):

@@ -17,10 +17,13 @@
 // `@/lib/scrapers/dian-scraper`. No se reimplementa aquí: la copia divergente
 // de esa regla fue el defecto que corrió todo el calendario nacional.
 //
-// COBERTURA. `nthBusinessDay` sólo acepta períodos con set de festivos
-// verificado (2026 completo + enero 2027). Para cualquier otro año este módulo
-// NO inventa fechas: emite el mismo conjunto de obligaciones proyectadas con
-// `estado='verificar'` y la norma prefijada con "NO VERIFICADO".
+// COBERTURA. `nthBusinessDay` sólo acepta períodos con festivos revisados
+// (`@/data/calendars/festivos`). Tres casos:
+//   - 2026: calendario verificado; las fechas se publican como ciertas.
+//   - Otro año con festivos (2027): la fecha se calcula con la misma regla y se
+//     rotula calculada, sin cotejar con la tabla oficial (`estado='verificar'`).
+//   - Año sin festivos: no se inventan fechas; las obligaciones salen con
+//     `estado='verificar'` y la norma prefijada con "NO VERIFICADO".
 // ---------------------------------------------------------------------------
 
 import { serializeMoneyCop } from '@/lib/agents/financial/contracts/money';
@@ -131,8 +134,9 @@ interface VencimientoTemplate {
 }
 
 /**
- * Único año con calendario de vencimientos verificado (festivos + resolución).
- * Coincide con la cobertura de `nthBusinessDay` en el scraper.
+ * Único año con calendario de vencimientos verificado. Es más estricto que la
+ * cobertura de festivos: 2027 ya se puede calcular, pero sus fechas no están
+ * cotejadas con la tabla oficial. Súbelo sólo cuando se haga ese cotejo.
  */
 const AÑO_CALENDARIO_VERIFICADO = 2026;
 
@@ -162,8 +166,9 @@ const MESES_IVA_BIMESTRAL = [1, 3, 5, 7, 9, 11] as const;
  * Renta de personas jurídicas: DOS cuotas, no una.
  * Art. 1.6.1.13.2.12 del DUR 1625 de 2016 modificado por el Decreto 2229 de
  * 2023 — declaración y pago de la 1ª cuota en mayo (12 a 26 de mayo de 2026),
- * pago de la 2ª cuota en julio (9 a 23 de julio de 2026), ambas por el 7º al
- * 16º día hábil según el último dígito del NIT.
+ * pago de la 2ª cuota en julio (9 a 24 de julio de 2026: el festivo de la Ley
+ * 2578 de 2026 corre el último plazo), ambas por el 7º al 16º día hábil según
+ * el último dígito del NIT.
  *
  * ⚠ Auditoría 2026-08: el repo publicaba UNA sola obligación en abril y citaba
  * el Art. 240 E.T., que fija la TARIFA y no el plazo. El contribuyente nunca
@@ -222,16 +227,24 @@ function fechasMensuales(
 }
 
 const NORMA_NO_VERIFICADA = 'NO VERIFICADO — ';
+const NORMA_CALCULADA =
+  'NO VERIFICADO (fecha calculada con la regla del Decreto 2229 de 2023, sin cotejar con la tabla oficial) — ';
 
 function buildTemplatesForDigit(
   ultimoDigito: number,
   year: number,
 ): VencimientoTemplate[] {
-  // Fuera del año con calendario verificado no publicamos fechas calculadas:
-  // el set de festivos no existe y `nthBusinessDay` lanzaría. Devolvemos las
-  // obligaciones sin fecha para que el caller las proyecte como `verificar`.
+  // Fuera del año verificado ninguna fecha se presenta como cierta: con
+  // festivos revisados sale calculada y rotulada; sin ellos no hay fecha y el
+  // caller la proyecta. Las dos quedan en `verificar`.
   const verificable = year === AÑO_CALENDARIO_VERIFICADO;
-  const marca = (norma: string) => (verificable ? norma : NORMA_NO_VERIFICADA + norma);
+  const calculable = tieneFestivosVerificados(year, 1);
+  const marca = (norma: string) =>
+    verificable ? norma : (calculable ? NORMA_CALCULADA : NORMA_NO_VERIFICADA) + norma;
+  // El bimestre 6 de 2026 vence en febrero de 2027 y sale de la misma resolución.
+  const ica = ICA_BOGOTA_BIMESTRAL_2026.filter(
+    (f) => verificable || f.startsWith(`${year}-`),
+  );
 
   const templates: VencimientoTemplate[] = [
     {
@@ -267,13 +280,13 @@ function buildTemplatesForDigit(
       obligacion: 'ICA bimestral — Bogotá D.C.',
       frecuencia: 'bimestral',
       baseCcv: 'F07',
-      norma: marca(
+      norma: (ica.length > 0 ? (n: string) => n : marca)(
         'Resolución SDH-000195 del 12-dic-2025 (Secretaría Distrital de Hacienda ' +
           'de Bogotá); Acuerdo Distrital 65 de 2002. Fecha única, sin escalonamiento ' +
           'por NIT. Aplica solo a Bogotá y solo a régimen común con impuesto a cargo ' +
           '2025 superior a 391 UVT: verifique el calendario de su municipio.',
       ),
-      fechasMesDia: verificable ? ICA_BOGOTA_BIMESTRAL_2026.slice() : [],
+      fechasMesDia: ica,
       // El municipio del contribuyente no se conoce en este módulo.
       requiereVerificacion: true,
     },

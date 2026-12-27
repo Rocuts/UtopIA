@@ -16,11 +16,13 @@ import { buildFiscalAgentHeader, buildLanguageLine } from './fiscal-agent.prompt
 export function buildSupervivenciaPrompt(
   language: Language,
   nitContext?: string,
+  fiscalPeriod?: string,
 ): string {
   const header = buildFiscalAgentHeader({
     language,
     useCase: 'modo_supervivencia',
     nitContext,
+    fiscalPeriod,
   });
 
   return `${header}

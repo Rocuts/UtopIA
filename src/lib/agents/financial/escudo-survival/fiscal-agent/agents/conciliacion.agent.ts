@@ -20,7 +20,7 @@ export async function runConciliacionAgent(
   const { input } = opts;
   const skeleton = buildConciliacionSkeleton(input.fiscalAnchor);
 
-  const system = buildConciliacionPrompt(input.language, input.company.nit);
+  const system = buildConciliacionPrompt(input.language, input.company.nit, input.fiscalAnchor.fuente.periodo);
 
   const userContent = `<context>
 ESQUELETO_CONCILIACION_PRECOMPUTADO (números base — NO modificar UAI ni F03):

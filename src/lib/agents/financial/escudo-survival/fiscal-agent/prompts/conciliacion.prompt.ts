@@ -8,11 +8,13 @@ import { buildFiscalAgentHeader, buildLanguageLine } from './fiscal-agent.prompt
 export function buildConciliacionPrompt(
   language: Language,
   nitContext?: string,
+  fiscalPeriod?: string,
 ): string {
   const header = buildFiscalAgentHeader({
     language,
     useCase: 'planeacion_tributaria',
     nitContext,
+    fiscalPeriod,
   });
 
   return `${header}

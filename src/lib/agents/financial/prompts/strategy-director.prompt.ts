@@ -33,6 +33,7 @@ import type { PreprocessedBalance } from '@/lib/preprocessing/trial-balance';
 import type { ReportMode } from '../contracts/base';
 import { buildAntiHallucinationGuardrail } from './anti-hallucination';
 import { buildColombia2026Context } from './colombia-2026-context';
+import { parametrosDePeriodo } from './parametros-periodo';
 import { buildResilienceSection0 } from './resilience-section0';
 import { buildMacroVigenteBlock, type MacroSnapshot } from '../valuation/macro-context';
 
@@ -63,7 +64,8 @@ export function buildStrategyDirectorPrompt(
 
   const guardrail = buildAntiHallucinationGuardrail(language);
   const resilience0 = buildResilienceSection0(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
+  const p = parametrosDePeriodo(company.fiscalPeriod);
 
   const baseYear = parseInt(company.fiscalPeriod, 10);
   const projectionYears = Number.isNaN(baseYear)
@@ -212,11 +214,11 @@ otherwise copiar el KPI vinculante del bloque (misma fórmula del preprocesador:
 Esta regla cubre el bug clásico de dividir entre un denominador ~$0 que produce resultados astronómicos sin sentido económico (ej. 36.500 días de inventario).
 
 Parámetros normativos 2026 (las variables macro —inflación, crecimiento, tasas, TRM— NO se fijan aquí: vienen del bloque <macro_vigente> del <context> con fecha y fuente, o se declaran como supuesto):
-- UVT 2026: $52.374 COP (DIAN).
+- UVT ${p.anio}: ${p.uvtCop} (DIAN).
 - Tarifa renta PJ: 35% (Art. 240 E.T., Ley 2277/2022).
 - Tasa de Tributación Depurada (TTD, Art. 240 parágrafo 6 E.T.): piso del 15% medido como impuesto depurado / utilidad depurada; si es menor se liquida un impuesto a adicionar. No es una tarifa sustituta y sin ID/UD verificados no se calcula.
 - Dividendos — NO existe tarifa plana del 20% para persona natural residente (regimen post-Ley 2277/2022, vigente desde el AG 2023 y aplicable en 2026):
-  - PN residente, dividendo NO gravado: se integra a la renta liquida y tributa a la tarifa progresiva marginal del Art. 241 E.T. (0% a 39%), por remision del inciso 1 del Art. 242 E.T. La retencion en la fuente del paragrafo del Art. 242 (Decreto 1103 de 2023) es 0% hasta 1.090 UVT y 15% sobre el exceso de 1.090 UVT = $57.087.660 (UVT 2026 $52.374), y es un ANTICIPO IMPUTABLE, no el impuesto definitivo.
+  - PN residente, dividendo NO gravado: se integra a la renta liquida y tributa a la tarifa progresiva marginal del Art. 241 E.T. (0% a 39%), por remision del inciso 1 del Art. 242 E.T. La retencion en la fuente del paragrafo del Art. 242 (Decreto 1103 de 2023) es 0% hasta 1.090 UVT y 15% sobre el exceso de 1.090 UVT = ${p.pesos(1090)}${p.uvt === null ? '' : ` (UVT ${p.anio} ${p.pesos(1)})`}, y es un ANTICIPO IMPUTABLE, no el impuesto definitivo.
   - Descuento Art. 254-1 E.T. (adicionado por el Art. 5 Ley 2277/2022): 0% hasta 1.090 UVT y 19% sobre el exceso, restado del impuesto a cargo del socio.
   - PN residente, dividendo GRAVADO (par. 2 Art. 49 E.T.): tarifa del Art. 240 E.T. (35%) por remision del inciso 2 del Art. 242; el remanente vuelve al Art. 241.
   - Sociedad nacional receptora: 10% de retencion trasladable e imputable (Art. 242-1 E.T.).

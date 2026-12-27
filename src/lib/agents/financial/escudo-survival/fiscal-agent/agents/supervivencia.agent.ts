@@ -32,7 +32,7 @@ export async function runSupervivenciaAgent(
   const activacionPorScore = risk.publicable && risk.score > 60;
   const activo = activacionForzada || activacionPorScore;
 
-  const system = buildSupervivenciaPrompt(input.language, input.company.nit);
+  const system = buildSupervivenciaPrompt(input.language, input.company.nit, input.fiscalAnchor.fuente.periodo);
 
   const userContent = `<context>
 CRITERIO_ACTIVACION:

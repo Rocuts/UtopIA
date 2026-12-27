@@ -3,6 +3,10 @@
 // ---------------------------------------------------------------------------
 
 import type { NITContext } from '@/lib/security/pii-filter';
+import { parametrosDePeriodo } from '@/lib/agents/financial/prompts/parametros-periodo';
+
+const uvtPorAnio = () =>
+  [2025, 2026, 2027].map((anio) => `UVT ${anio} = ${parametrosDePeriodo(anio).uvtCop}`).join('; ');
 
 export function buildDocumentPrompt(
   language: 'es' | 'en',
@@ -80,7 +84,7 @@ Tu especialidad es ENTENDER documentos. Cuando un usuario sube un archivo, tu tr
 - Identifica firmas, sellos, o marcas de autenticidad
 
 ### Paso 3: Analisis Cruzado
-- Compara cifras con umbrales legales (UVT 2026 = $52.374 COP)
+- Compara cifras con umbrales legales usando la UVT del año del documento (${uvtPorAnio()}). Sin UVT oficial de ese año, expresa el umbral en UVT y declara N/D la conversion a pesos
 - Verifica consistencia interna (ingresos vs. costos vs. impuesto)
 - Identifica items que superan topes legales (deducciones limitadas, exenciones)
 - Detecta posibles errores aritmeticos

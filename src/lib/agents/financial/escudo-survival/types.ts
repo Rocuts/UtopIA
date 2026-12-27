@@ -11,12 +11,12 @@ import type { FiscalAnchorBlock } from '@/lib/agents/financial/escudo-survival/f
 export type Language = 'es' | 'en';
 
 // ---------------------------------------------------------------------------
-// Constantes normativas (UVT 2026 + parametros del paquete tributario CO)
+// Constantes normativas del paquete tributario CO
 // ---------------------------------------------------------------------------
 // Centralizadas aqui para que prompts, agentes y validators citen exactamente
-// los mismos valores. Cambiar UVT requiere actualizacion explicita.
+// los mismos valores. La UVT depende del periodo del balance: sale de
+// prompts/parametros-periodo.ts.
 // ---------------------------------------------------------------------------
-export const UVT_2026 = 52374;
 // Art. 771-5 par. 2 — tope por PAGO individual en efectivo (cada transacción),
 // no acumulado por beneficiario (C.E. Secc. 4ª, sentencia 26676 de 19-jul-2023).
 export const TOPE_INDIVIDUAL_UVT = 100;
@@ -89,8 +89,9 @@ export interface ExogenaCross {
 
 export interface DividendScenario {
   ahorroSocio: number;
-  impuestoSocio: number;
-  netoSocio: number;
+  /** null = N/D: sin UVT oficial del año no hay umbral de 1.090 UVT en pesos. */
+  impuestoSocio: number | null;
+  netoSocio: number | null;
   fortPatrimonio?: number;
 }
 
@@ -229,7 +230,8 @@ export interface EscudoSurvivalReport {
     warnings: string[];
   };
   metadata: {
-    uvt: number;
+    /** UVT oficial del año del balance; null = N/D (sin resolución). */
+    uvt: number | null;
     period: string;
     generatedAt: string;
     partial: boolean;
