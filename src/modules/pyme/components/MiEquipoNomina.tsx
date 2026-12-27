@@ -11,7 +11,8 @@
  */
 import React, { useState } from 'react';
 import { PYME, RADIUS, WHITE, rgba, gradient } from '../design/tokens';
-import { NORMATIVA_2026 as N } from '../data/normativa2026';
+import { smmlvEn } from '@/lib/payroll/normativa-laboral';
+import { nombrePeriodo, periodoInicial } from './Periodo';
 import {
   auxTransporteAplicable,
   pilaEmpleador,
@@ -40,19 +41,20 @@ interface Empleado {
   nombre: string;
   iniciales: string;
   cargo: string;
-  salario: number;
+  /** null = gana el salario mínimo del año. */
+  salario: number | null;
   estado: 'aldia' | 'vence';
   venceTexto?: string;
 }
 
 const EQUIPO: Empleado[] = [
-  // Maicol al SMMLV exacto → su costo real es el caso canónico ($2.843.020).
+  // Maicol gana el mínimo: su sueldo sigue al año del periodo.
   {
     id: 'e1',
     nombre: 'Maicol Restrepo',
     iniciales: 'MR',
     cargo: 'Mensajero',
-    salario: N.SMMLV,
+    salario: null,
     estado: 'vence',
     venceTexto: 'Contrato vence en 5 días',
   },
@@ -74,27 +76,31 @@ const EQUIPO: Empleado[] = [
   },
 ];
 
-function metricasEmpleado(salario: number) {
-  const aux = auxTransporteAplicable(salario);
+function metricasEmpleado(salario: number, fecha: string) {
+  const aux = auxTransporteAplicable(salario, fecha);
   const devengado = salario + aux;
-  const pilaPatron = Math.round(pilaEmpleador(salario).total);
+  const pilaPatron = Math.round(pilaEmpleador(salario, 30, { fecha }).total);
   const provisiones = provisionesMensuales(salario, aux).total;
-  const neto = Math.round(netoEmpleado(devengado, salario));
-  // Costo real: suma de partes redondeadas (al SMMLV ⇒ exactamente $2.843.020).
+  const neto = Math.round(netoEmpleado(devengado, salario, 30, 0, fecha));
+  // Costo real: suma de partes redondeadas (al SMMLV ⇒ COSTO_REAL_EMPLEADO_MES del año).
   const costoReal = devengado + pilaPatron + provisiones;
   return { aux, devengado, pilaPatron, provisiones, neto, costoReal };
 }
 
 export function MiEquipoNomina({ go }: ScreenProps) {
-  const [equipo] = useState<Empleado[]>(EQUIPO);
-  const costoTotalEquipo = equipo.reduce((s, e) => s + metricasEmpleado(e.salario).costoReal, 0);
+  const [fecha] = useState<string>(periodoInicial);
+  const equipo = EQUIPO.map((e) => ({ ...e, salario: e.salario ?? smmlvEn(fecha) }));
+  const costoTotalEquipo = equipo.reduce(
+    (s, e) => s + metricasEmpleado(e.salario, fecha).costoReal,
+    0,
+  );
 
   return (
     <Stack gap={12}>
       <SectionHeader
         icon="👷"
         title="Mi equipo"
-        subtitle="Tu nómina al día, sin enredos"
+        subtitle={`Tu nómina de ${nombrePeriodo(fecha)}, sin enredos`}
         right={
           <span
             style={{
@@ -148,7 +154,7 @@ export function MiEquipoNomina({ go }: ScreenProps) {
       {/* Cards de empleado */}
       <Stack gap={10}>
         {equipo.map((e) => {
-          const m = metricasEmpleado(e.salario);
+          const m = metricasEmpleado(e.salario, fecha);
           return (
             <Card key={e.id} pad={0} radius={RADIUS.lg} style={{ overflow: 'hidden' }}>
               {/* Header pálido */}

@@ -1,4 +1,4 @@
-// ─── WS4 — Provisiones laborales y parafiscales (Colombia 2026) ───────────────
+// ─── WS4 — Provisiones laborales y parafiscales (Colombia) ───────────────
 //
 // Tasas estándar por provision_type (Ley 21/1982, CST, Decreto 1295/1994):
 //   prima              1/12    (Art. 306 CST — 30 días de salario por año)
@@ -26,6 +26,11 @@
 //     false → no beneficiario: se provisiona sobre toda la base.
 //     true  → sólo sobre trabajadores ≥ 10 SMMLV; exige tercero en las líneas
 //             de nómina (si falta: `worker_detail_required`).
+//   Desde 2027 (Ley 2646 de 2026) la exoneración llega sólo hasta 3 SMMLV y por
+//   encima se paga una tarifa marginal sobre el exceso (15/5/3 %), distinta de
+//   la tasa configurada. Mientras esa tarifa no se confirme en el Diario
+//   Oficial no se genera asiento: si algún trabajador supera 3 SMMLV se omite
+//   con `ley_2646_marginal_rate_unconfirmed` (N/D).
 //
 // income_tax: ver income-tax.ts
 //
@@ -44,6 +49,7 @@
 import type { AccountingPeriodRow, ProvisionsConfigRow } from '@/lib/db/schema';
 import type { CreateEntryInput, JournalLineInput } from '@/lib/accounting/types';
 import type { ProvisionLine, ProvisionsPreview } from '../types';
+import { reglaExoneracion114_1 } from '@/lib/payroll/normativa-laboral';
 import { computePretaxIncome } from './income-tax';
 
 // ---------------------------------------------------------------------------
@@ -156,7 +162,6 @@ export interface PeriodAccountBalance {
 
 /** Provisiones exonerables por el Art. 114-1 E.T. */
 const EXONERABLE_114_1 = new Set(['salud', 'sena', 'icbf']);
-const UMBRAL_114_1_SMMLV = BigInt(10);
 
 // ---------------------------------------------------------------------------
 // calculateProvisions — puro, sin escrituras a DB
@@ -303,19 +308,28 @@ export function calculateProvisions(
             });
             continue;
           }
-          const umbral = toCentavos(input.smmlvCop) * UMBRAL_114_1_SMMLV;
+          const regla = reglaExoneracion114_1(`${period.year}-12-31`);
+          const umbral = toCentavos(input.smmlvCop) * BigInt(regla.umbralSmmlv);
           const byWorker = new Map<string, bigint>();
           for (const r of baseRows) {
             const k = r.thirdPartyId as string;
             byWorker.set(k, (byWorker.get(k) ?? ZERO) + r.net);
           }
-          eligibleRows = baseRows.filter(
-            (r) => (byWorker.get(r.thirdPartyId as string) ?? ZERO) >= umbral,
-          );
+          eligibleRows = baseRows.filter((r) => {
+            const devengado = byWorker.get(r.thirdPartyId as string) ?? ZERO;
+            return regla.incluyeUmbral ? devengado > umbral : devengado >= umbral;
+          });
           if (eligibleRows.length === 0) {
             skipped.push({
               provisionType: cfg.provisionType,
               reason: 'exonerated_114_1',
+            });
+            continue;
+          }
+          if (regla.marginal) {
+            skipped.push({
+              provisionType: cfg.provisionType,
+              reason: 'ley_2646_marginal_rate_unconfirmed',
             });
             continue;
           }

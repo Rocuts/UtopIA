@@ -37,12 +37,16 @@ import { cn } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatPesosInteger } from '@/lib/format/cop';
 import {
-  SALARIO_INTEGRAL_MIN_COP,
   employerSelectValue,
   estado114Text,
   parseEmployerSelect,
   salarioIntegralInvalido,
+  salarioIntegralMinimoCop,
 } from '@/components/workspace/pyme/empleados-display';
+import { conTextosDelAnio, textosNorma } from '@/components/workspace/pyme/empleados-norma';
+import { CifrasLaboralesPanel } from '@/components/workspace/pyme/CifrasLaboralesPanel';
+import { anioDe } from '@/lib/payroll/normativa-laboral';
+import { valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
 import { PymeSubpageShell } from '@/components/workspace/pyme/PymeSubpageShell';
 import { PymeGreenHero } from '@/components/workspace/pyme/PymeGreenHero';
 import type {
@@ -72,6 +76,9 @@ interface EmpleadoWire {
 }
 
 const cop = (n: number) => `$${formatPesosInteger(Math.round(n))}`;
+
+/** null = N/D: nunca se muestra como cero. */
+const copND = (n: number | null, nd: string) => (n === null ? nd : cop(n));
 
 const copM = (n: number) =>
   n >= 1_000_000
@@ -121,8 +128,8 @@ function Chip({ label, value, total }: { label: string; value: string; total?: b
 }
 
 function EmpleadoDetail({ item, onChanged }: { item: EmpleadoWire; onChanged: () => void }) {
-  const { t } = useLanguage();
-  const et = t.pyme.empleados;
+  const { t, language } = useLanguage();
+  const et = conTextosDelAnio(t.pyme.empleados, language, item.costo.data.anio);
   const e = item.empleado;
   const [integralSaving, setIntegralSaving] = useState(false);
   const [integralError, setIntegralError] = useState<string | null>(null);
@@ -134,16 +141,18 @@ function EmpleadoDetail({ item, onChanged }: { item: EmpleadoWire; onChanged: ()
         <div className="grid grid-cols-1 gap-2.5 min-[460px]:grid-cols-2">
           <Chip label="Ingreso mensual estimado" value={cop(d.ingresoMensualCop)} />
           <Chip label="Base de cotización (40%, piso 1 SMMLV)" value={cop(d.baseCotizacionCop)} />
-          <Chip label="Salud (12,5%)" value={cop(d.saludCop)} />
+          <Chip label="Salud (12,5%)" value={copND(d.saludCop, et.notAvailable)} />
           <Chip label="Pensión (16%)" value={cop(d.pensionCop)} />
           <Chip
             label={et.fspLabel}
-            value={d.fondoSolidaridadCop == null ? et.notAvailable : cop(d.fondoSolidaridadCop)}
+            value={copND(d.fondoSolidaridadCop, et.notAvailable)}
           />
-          <Chip label="Su aporte mensual total" value={cop(d.totalMensualCop)} total />
+          <Chip label="Su aporte mensual total" value={copND(d.totalMensualCop, et.notAvailable)} total />
         </div>
         {d.totalIncompleto && (
-          <p className="text-xs font-semibold text-n-800">{et.totalIncompleto}</p>
+          <p className="text-xs font-semibold text-n-800">
+            {d.totalMensualCop === null ? textosNorma(language).saludND : et.totalIncompleto}
+          </p>
         )}
         {d.notas.length > 0 && (
           <div className="rounded-md border border-n-200 bg-n-50 px-3.5 py-2.5">
@@ -164,7 +173,7 @@ function EmpleadoDetail({ item, onChanged }: { item: EmpleadoWire; onChanged: ()
 
   const toggleIntegral = async (checked: boolean) => {
     if (salarioIntegralInvalido('empleado', e.salarioCop, checked)) {
-      setIntegralError(et.salarioIntegralMin.replace('{min}', cop(SALARIO_INTEGRAL_MIN_COP)));
+      setIntegralError(et.salarioIntegralMin.replace('{min}', copND(salarioIntegralMinimoCop(), et.notAvailable)));
       return;
     }
     setIntegralSaving(true);
@@ -207,6 +216,13 @@ function EmpleadoDetail({ item, onChanged }: { item: EmpleadoWire; onChanged: ()
       <p className="text-xs leading-snug text-n-700">
         {estado114Text(d.exoneracion114_1Estado, d.ahorroPotencial114_1Cop, et, cop)}
       </p>
+      {d.notas.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-4 text-xs text-n-800">
+          {d.notas.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
       <label className="flex items-start gap-2 text-xs text-n-800">
         <input
           type="checkbox"
@@ -267,6 +283,7 @@ function AddForm({
 }) {
   const { t } = useLanguage();
   const et = t.pyme.empleados;
+  const smmlvActual = valorParaLiquidar('SMMLV', anioDe());
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -282,7 +299,7 @@ function AddForm({
       return;
     }
     if (salarioIntegralInvalido(form.tipo, salario, form.tipo === 'empleado' && form.salarioIntegral)) {
-      setError(et.salarioIntegralMin.replace('{min}', cop(SALARIO_INTEGRAL_MIN_COP)));
+      setError(et.salarioIntegralMin.replace('{min}', copND(salarioIntegralMinimoCop(), et.notAvailable)));
       return;
     }
     setSaving(true);
@@ -366,7 +383,7 @@ function AddForm({
             inputMode="numeric"
             value={form.salarioCop}
             onChange={(e) => set('salarioCop', e.target.value)}
-            placeholder="1.750.905"
+            placeholder={smmlvActual === null ? undefined : formatPesosInteger(smmlvActual)}
             className={INPUT_CLS}
           />
         </div>
@@ -472,10 +489,8 @@ function PersonaCard({
   const [removing, setRemoving] = useState(false);
   const e = item.empleado;
 
-  const total =
-    item.costo.kind === 'dueno'
-      ? item.costo.data.totalMensualCop
-      : item.costo.data.totalMensualCop;
+  const { t } = useLanguage();
+  const total = item.costo.data.totalMensualCop;
 
   const remove = async () => {
     setRemoving(true);
@@ -512,7 +527,7 @@ function PersonaCard({
           </div>
         </div>
         <span className="hidden shrink-0 font-mono text-sm font-semibold tabular-nums text-[#2A5E1F] dark:text-area-pyme min-[460px]:inline">
-          {cop(total)}
+          {copND(total, t.pyme.empleados.notAvailable)}
         </span>
         <button
           type="button"
@@ -549,9 +564,11 @@ function PersonaCard({
 // ─── View ────────────────────────────────────────────────────────────────────
 
 export function MisEmpleadosView() {
-  const { t } = useLanguage();
-  const et = t.pyme.empleados;
+  const { t, language } = useLanguage();
   const [items, setItems] = useState<EmpleadoWire[]>([]);
+  // El año lo fija el cálculo del servidor; sin personas, el año en curso.
+  const anio = items[0]?.costo.data.anio ?? anioDe();
+  const et = conTextosDelAnio(t.pyme.empleados, language, anio);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [empleador114_1, setEmpleador114_1] = useState<boolean | null>(null);
@@ -687,6 +704,13 @@ export function MisEmpleadosView() {
         {empleadorError && <p className="mt-1.5 text-xs text-danger">{empleadorError}</p>}
       </section>
 
+      {!loading && (
+        <CifrasLaboralesPanel
+          personas={items.map((i) => i.empleado)}
+          empleador114_1={empleador114_1}
+        />
+      )}
+
       {/* Su equipo */}
       <div className="mb-3.5 flex items-center justify-between">
         <h2 className="font-serif-elite text-2xl font-medium text-n-1000">Su equipo</h2>
@@ -769,11 +793,8 @@ export function MisEmpleadosView() {
       )}
 
       {/* Disclaimer de estimación */}
-      <p className="mt-5 text-center text-xs italic text-n-500">
-        Valores estimados con los factores legales 2026 (Ley 100/1993, CST,
-        Decreto 1772/1994, Art. 114-1 E.T.) — no incluyen auxilio de
-        transporte, horas extra ni retenciones. No sustituyen la liquidación
-        de su operador PILA.
+      <p className="mt-5 text-center text-xs italic text-n-700">
+        {textosNorma(language).disclaimer.replace('{anio}', String(anio))}
       </p>
     </PymeSubpageShell>
   );

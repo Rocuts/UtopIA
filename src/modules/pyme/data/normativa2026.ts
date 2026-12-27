@@ -1,5 +1,10 @@
 /**
- * Constantes normativas Colombia 2026 — Contabilidad Pyme.
+ * Normativa laboral por periodo — Contabilidad Pyme.
+ *
+ * `normativaVigente(fecha)` entrega las cifras del periodo que se liquida. Toma
+ * SMMLV, auxilio de transporte y UVT de `@/lib/normativa/parametros-anuales` y
+ * DERIVA el resto (hora ordinaria, topes, aportes al mínimo, provisiones y
+ * costo real). `NORMATIVA_2026` es el caso particular del cierre de 2026.
  *
  * Regla de la casa: ningún valor normativo se escribe sin su cita y su vigencia.
  * Cuando la norma es ESCALONADA (reforma laboral Ley 2466/2025, jornada
@@ -9,8 +14,17 @@
  * La norma NUNCA es protagonista en pantalla: aquí vive el dato; en la UI se
  * muestra solo como nota pequeña gris al pie de cada concepto.
  *
- * Verificación normativa: 7 de agosto de 2026.
+ * Verificación normativa: 27 de diciembre de 2026.
  */
+import { exigirParametro, parametroAnual, valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
+import {
+  TOPE_AUXILIO_SMMLV,
+  anioDe,
+  aportesExonerables,
+  fechaISO,
+  reglaExoneracion114_1,
+  type FechaLike,
+} from '@/lib/payroll/normativa-laboral';
 
 /* ─────────────────── Jornada máxima semanal — Ley 2101/2021 ─────────────────── */
 
@@ -31,7 +45,7 @@ export const JORNADA_GRADUALIDAD = [
   { desde: '2023-07-15', horasSemana: 47, divisorMes: 235 },
   { desde: '2024-07-15', horasSemana: 46, divisorMes: 230 },
   { desde: '2025-07-15', horasSemana: 44, divisorMes: 220 },
-  { desde: '2026-07-15', horasSemana: 42, divisorMes: 210 }, // franja vigente hoy
+  { desde: '2026-07-15', horasSemana: 42, divisorMes: 210 }, // fin de la gradualidad
 ] as const;
 
 /* ───────── Recargo dominical y festivo — Ley 2466/2025 (reforma laboral) ───────── */
@@ -52,7 +66,7 @@ export const JORNADA_GRADUALIDAD = [
 export const RECARGO_DOMINICAL_GRADUALIDAD = [
   { desde: '1950-08-05', recargo: 0.75, norma: 'Art. 179 CST (texto original)' },
   { desde: '2025-07-01', recargo: 0.8, norma: 'Ley 2466/2025 art. 14 — gradualidad' },
-  { desde: '2026-07-01', recargo: 0.9, norma: 'Ley 2466/2025 art. 14 — gradualidad' }, // vigente hoy
+  { desde: '2026-07-01', recargo: 0.9, norma: 'Ley 2466/2025 art. 14 — gradualidad' },
   { desde: '2027-07-01', recargo: 1.0, norma: 'Ley 2466/2025 art. 14 — plena aplicación' },
 ] as const;
 
@@ -99,7 +113,9 @@ export const ARL_TARIFAS = {
  * 1607/2012, ajustes Ley 2010/2019).
  * Fuente: https://normograma.dian.gov.co/dian/compilacion/docs/oficio_dian_7163_2019.htm
  *         https://www.gerencie.com/exoneracion-de-aportes-a-seguridad-social-y-parafiscales.html
- * Vigencia: vigente en 2026 sin modificación.
+ * Vigencia: esta es la regla hasta el 31-dic-2026. Desde el 01-ene-2027 la Ley
+ * 2646 de 2026 baja el umbral a 3 SMMLV y cobra una tarifa marginal sobre el
+ * exceso: ver `reglaExoneracion114_1` en `@/lib/payroll/normativa-laboral`.
  */
 export const EXONERACION_114_1 = {
   umbralSMMLV: 10,
@@ -111,89 +127,146 @@ export const EXONERACION_114_1 = {
     'Sociedades y personas jurídicas declarantes de renta; personas naturales empleadoras con 2 o más trabajadores.',
 } as const;
 
-/* ────────────────────────── Cifras del año ────────────────────────── */
+/* ─────────────────────── Franja por fecha ─────────────────────── */
 
-export const NORMATIVA_2026 = {
-  // Decreto 1469/2025 (29-dic-2025). El Consejo de Estado lo suspendió
-  // provisionalmente en feb-2026 y el Gobierno ratificó las mismas cifras con el
-  // Decreto transitorio 0159 del 19-feb-2026.
-  SMMLV: 1_750_905,
-  AUX_TRANSPORTE: 249_095, // Decreto 1470/2025
-  TOTAL_MINIMO: 2_000_000, // SMMLV + auxilio
+/** Última franja de la tabla cuyo `desde` ya se cumplió en `fecha`. */
+export function franjaVigente<T extends { readonly desde: string }>(
+  tabla: readonly T[],
+  fecha?: FechaLike,
+): T {
+  const iso = fechaISO(fecha);
+  let elegida = tabla[0];
+  for (const f of tabla) if (f.desde <= iso) elegida = f;
+  return elegida;
+}
 
-  // Ley 2101/2021: 42 h/semana desde el 15-jul-2026 (antes 44 h).
-  JORNADA_SEMANAL: 42,
-  /** Divisor mensual vigente hoy = (42 / 6) × 30. Ver JORNADA_GRADUALIDAD. */
-  HORAS_MES: 210,
-  /** SMMLV / 210 = $8.337,6 → $8.338. Coincide con las tablas publicadas 2026. */
-  HORA_ORDINARIA: 8_338,
+/* ────────────────────── Cifras del periodo ────────────────────── */
 
-  LIM_AUX_TRANSPORTE: 3_501_810, // 2 SMMLV — Art. 2 Decreto 1470/2025
-  /** 10 SMMLV — umbral de la exoneración del Art. 114-1 E.T. (salud + SENA + ICBF). */
-  LIM_EXENTO_PARAFISCAL: 17_509_050,
+/** Tasa anual de intereses a las cesantías — Ley 52/1975 art. 1. */
+export const TASA_INTERESES_CESANTIAS = 0.12;
 
-  // Resolución DIAN 000238 del 15-12-2025 (Art. 868 E.T.; IPC ingresos medios
-  // 01-oct-2024 → 01-oct-2025 certificado por el DANE en 5,17 %).
-  // Vigencia: 01-ene-2026 a 31-dic-2026. La UVT 2025 era $49.799 (Res. 000193/2024).
-  UVT: 52_374,
-
-  PILA: {
-    salud: { empleador: 0.085, empleado: 0.04 }, // Ley 100/1993 Art.204 — 8,5% exonerable (Art.114-1 E.T.)
-    pension: { empleador: 0.12, empleado: 0.04 }, // Ley 100/1993 Art.20
-    /** Valor INICIAL clase I, Decreto 1772/1994 art. 13. El 0,348% es el mínimo por reclasificación. */
-    arlClaseI: { empleador: ARL_TARIFAS.I.inicial, empleado: 0 },
-    ccf: { empleador: 0.04, empleado: 0 }, // Ley 21/1982 — NO exonerada
-    sena: { empleador: 0.02, empleado: 0, exentoBajo10SMMLV: true }, // Art. 114-1 E.T.
-    icbf: { empleador: 0.03, empleado: 0, exentoBajo10SMMLV: true }, // Art. 114-1 E.T.
-  },
-
-  /**
-   * Valores PILA al SMMLV, 30 días (para verificación rápida).
-   * Empleador con exoneración del Art. 114-1 E.T. (caso por defecto del módulo):
-   *   pensión 12 % + ARL 0,522 % + CCF 4 % = 16,522 % × 1.750.905 = $289.285.
-   * Empleador SIN exoneración: 30,022 % × 1.750.905 = $525.657
-   *   (salud 8,5 % + pensión 12 % + ARL 0,522 % + CCF 4 % + SENA 2 % + ICBF 3 %).
-   * Empleado: salud 4 % + pensión 4 % = 8 % × 1.750.905 = $140.072.
-   */
-  PILA_AL_SMMLV: {
-    empleadorTotal: 289_285,
-    empleadorTotalSinExoneracion: 525_657,
-    empleadoTotal: 140_072,
-  },
-
-  /**
-   * Recargos que NO cambian con la reforma laboral.
-   * El dominical/festivo vive en RECARGO_DOMINICAL_GRADUALIDAD porque es
-   * escalonado; los combinados (dominical nocturno, extras en dominical) los
-   * deriva `recargosVigentes()` en calc.ts sumando el dominical de la fecha.
-   */
-  RECARGOS: {
-    heDiurna: 0.25, // Art. 168 CST — hora extra diurna
-    heNocturna: 0.75, // Art. 168 CST — hora extra nocturna
-    // Art. 168 CST. Ley 2466/2025 art. 10 movió la jornada nocturna a las
-    // 7:00 p.m. (antes 9:00 p.m.) desde el 25-dic-2025; el porcentaje sigue en 35 %.
-    recargoNocturno: 0.35,
-  },
-
-  /**
-   * Provisión mensual de prestaciones — base = salario + auxilio = $2.000.000
-   * (vacaciones solo sobre salario).
-   */
-  PRESTACIONES: {
-    primaMensual: 166_667, // 30 días de salario/año · Art. 306 CST mod. Ley 1788/2016
-    cesantiasMensual: 166_667, // 1 mes de salario/año · Art. 249 CST · Ley 50/1990
-    // 12 % ANUAL sobre el saldo de cesantías (Ley 52/1975 art. 1): la provisión
-    // mensual es 12 % de la cesantía causada en el mes = $166.667 × 0,12.
-    interesesCesMensual: 20_000,
-    vacacionesMensual: 72_954, // 15 días hábiles/año · Art. 186 CST (solo salario)
-    totalMensual: 426_288,
-  },
-
-  /**
-   * Costo real del empleado al mínimo, con exoneración del Art. 114-1 E.T.:
-   * $2.000.000 devengado + $289.285 PILA empleador + $426.288 provisiones.
-   */
-  COSTO_REAL_EMPLEADO_MES: 2_715_573,
+/** Tarifas de aportes que no dependen del salario ni del año. */
+const PILA = {
+  salud: { empleador: 0.085, empleado: 0.04 }, // Ley 100/1993 Art.204 — empleado: tarifa hasta 3 SMMLV desde 2027
+  pension: { empleador: 0.12, empleado: 0.04 }, // Ley 100/1993 Art.20
+  /** Valor INICIAL clase I, Decreto 1772/1994 art. 13. El 0,348% es el mínimo por reclasificación. */
+  arlClaseI: { empleador: ARL_TARIFAS.I.inicial, empleado: 0 },
+  ccf: { empleador: 0.04, empleado: 0 }, // Ley 21/1982 — NO exonerada
+  sena: { empleador: 0.02, empleado: 0 }, // exonerable, Art. 114-1 E.T.
+  icbf: { empleador: 0.03, empleado: 0 }, // exonerable, Art. 114-1 E.T.
 } as const;
 
-export type Normativa2026 = typeof NORMATIVA_2026;
+/**
+ * Recargos que NO cambian con la reforma laboral.
+ * El dominical/festivo vive en RECARGO_DOMINICAL_GRADUALIDAD porque es
+ * escalonado; los combinados (dominical nocturno, extras en dominical) los
+ * deriva `recargosVigentes()` en calc.ts sumando el dominical de la fecha.
+ */
+const RECARGOS = {
+  heDiurna: 0.25, // Art. 168 CST — hora extra diurna
+  heNocturna: 0.75, // Art. 168 CST — hora extra nocturna
+  // Art. 168 CST. Ley 2466/2025 art. 10 movió la jornada nocturna a las
+  // 7:00 p.m. (antes 9:00 p.m.) desde el 25-dic-2025; el porcentaje sigue en 35 %.
+  recargoNocturno: 0.35,
+} as const;
+
+/** Provisión mensual; cada componente se redondea antes de sumar. */
+export function provisionMensual(salario: number, auxTransporte: number) {
+  const base = salario + auxTransporte;
+  const prima = Math.round(base / 12); // 30 días/año · Art. 306 CST mod. Ley 1788/2016
+  const cesantias = Math.round(base / 12); // 1 mes/año · Art. 249 CST · Ley 50/1990
+  const intereses = Math.round((base / 12) * TASA_INTERESES_CESANTIAS); // 12 % ANUAL · Ley 52/1975
+  const vacaciones = Math.round(salario / 24); // 15 días hábiles/año · Art. 186 CST (solo salario)
+  return { prima, cesantias, intereses, vacaciones, total: prima + cesantias + intereses + vacaciones };
+}
+
+/**
+ * Cifras normativas del periodo de `fecha` (por defecto hoy en America/Bogota).
+ * Lanza `RangeError` si el año no tiene SMMLV o auxilio expedidos: nunca se
+ * liquida con las cifras de otro año.
+ */
+export function normativaVigente(fecha?: FechaLike) {
+  const iso = fechaISO(fecha);
+  const anio = anioDe(iso);
+  const SMMLV = exigirParametro('SMMLV', anio);
+  const AUX_TRANSPORTE = exigirParametro('AUXILIO_TRANSPORTE', anio);
+  const uvt = parametroAnual('UVT', anio);
+  const jornada = franjaVigente(JORNADA_GRADUALIDAD, iso);
+  const exoneracion = reglaExoneracion114_1(iso);
+
+  // Aportes del empleador al mínimo: pensión + ARL I + caja, más salud, SENA e
+  // ICBF según la condición del empleador.
+  const fijosEmpleador =
+    PILA.pension.empleador + PILA.arlClaseI.empleador + PILA.ccf.empleador;
+  const exonerablesAlMinimo = (beneficiario: boolean) => {
+    const a = aportesExonerables({
+      devengadoMes: SMMLV,
+      baseSalud: SMMLV,
+      baseParafiscal: SMMLV,
+      beneficiario,
+      fecha: iso,
+    });
+    return a.salud + a.icbf + a.sena;
+  };
+  const empleadorTotal = Math.round(SMMLV * fijosEmpleador + exonerablesAlMinimo(true));
+  const prov = provisionMensual(SMMLV, AUX_TRANSPORTE);
+
+  return {
+    ANIO: anio,
+    SMMLV,
+    AUX_TRANSPORTE,
+    TOTAL_MINIMO: SMMLV + AUX_TRANSPORTE,
+
+    /** Ley 2101/2021. Ver JORNADA_GRADUALIDAD. */
+    JORNADA_SEMANAL: jornada.horasSemana as number,
+    HORAS_MES: jornada.divisorMes as number,
+    HORA_ORDINARIA: Math.round(SMMLV / jornada.divisorMes),
+
+    LIM_AUX_TRANSPORTE: TOPE_AUXILIO_SMMLV * SMMLV,
+    /** Umbral de la exoneración del Art. 114-1 E.T.: 10 SMMLV; 3 desde 2027. */
+    LIM_EXENTO_PARAFISCAL: exoneracion.umbralSmmlv * SMMLV,
+    EXONERACION: exoneracion,
+
+    /** null = N/D: sin resolución expedida no hay UVT para liquidar. */
+    UVT: valorParaLiquidar('UVT', anio),
+    /** Cifra de un proyecto de resolución: sólo para mostrarla rotulada. */
+    UVT_PROYECTO: uvt?.estado === 'proyecto' ? uvt.valorCop : null,
+
+    PILA,
+
+    /** Aportes al SMMLV, 30 días. `empleadorTotal` = empleador beneficiario. */
+    PILA_AL_SMMLV: {
+      empleadorTotal,
+      empleadorTotalSinExoneracion: Math.round(SMMLV * fijosEmpleador + exonerablesAlMinimo(false)),
+      empleadoTotal: Math.round(SMMLV * (PILA.salud.empleado + PILA.pension.empleado)),
+    },
+
+    RECARGOS,
+    /** Recargo dominical y festivo de la fecha (Ley 2466/2025). */
+    RECARGO_DOMINICAL: franjaVigente(RECARGO_DOMINICAL_GRADUALIDAD, iso).recargo as number,
+
+    /** Provisión mensual al mínimo: salario + auxilio (vacaciones sólo salario). */
+    PRESTACIONES: {
+      primaMensual: prov.prima,
+      cesantiasMensual: prov.cesantias,
+      interesesCesMensual: prov.intereses,
+      vacacionesMensual: prov.vacaciones,
+      totalMensual: prov.total,
+    },
+
+    /** Devengado + aportes del empleador beneficiario + provisiones, al mínimo. */
+    COSTO_REAL_EMPLEADO_MES: SMMLV + AUX_TRANSPORTE + empleadorTotal + prov.total,
+
+    /** Norma de cada cifra anual, para la nota gris de la pantalla. */
+    NORMAS: {
+      SMMLV: parametroAnual('SMMLV', anio)?.norma ?? '',
+      AUX_TRANSPORTE: parametroAnual('AUXILIO_TRANSPORTE', anio)?.norma ?? '',
+      UVT: uvt?.norma ?? '',
+    },
+  };
+}
+
+export type NormativaPeriodo = ReturnType<typeof normativaVigente>;
+
+/** Cifras de 2026 al cierre del año (jornada de 42 h, dominical del 90 %). */
+export const NORMATIVA_2026: NormativaPeriodo = normativaVigente('2026-12-31');

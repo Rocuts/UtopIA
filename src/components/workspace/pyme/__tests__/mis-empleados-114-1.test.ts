@@ -4,7 +4,12 @@
 // no permitía declararlos ni mostraba el estado: rotulaba «exonerado 114-1»
 // por un booleano y no enseñaba al dueño las notas ni el total incompleto
 // (Fondo de Solidaridad Pensional N/D, base sin costos).
-import { describe, it, expect } from 'vitest';
+import { afterAll, describe, it, expect, vi } from 'vitest';
+
+// El salario integral mínimo depende del año: el reloj se fija ANTES de importar.
+vi.hoisted(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-07T15:00:00Z') }));
+afterAll(() => vi.useRealTimers());
+
 import * as fs from 'node:fs';
 import path from 'node:path';
 

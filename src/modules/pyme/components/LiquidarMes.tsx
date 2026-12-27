@@ -12,8 +12,9 @@
  */
 import React, { useState } from 'react';
 import { PYME } from '../design/tokens';
-import { NORMATIVA_2026 as N } from '../data/normativa2026';
-import { liquidarMes } from '../data/calc';
+import { normativaVigente } from '../data/normativa2026';
+import { formatRate, liquidarMes, recargoDominicalVigente } from '../data/calc';
+import { NotasCalculo, SelectorPeriodo, periodoInicial } from './Periodo';
 import {
   SectionHeader,
   Card,
@@ -32,7 +33,11 @@ import {
 import type { ScreenProps } from './PymeShell';
 
 export function LiquidarMes({ go }: ScreenProps) {
-  const [salario, setSalario] = useState<number>(N.SMMLV);
+  const [fecha, setFecha] = useState<string>(periodoInicial);
+  const N = normativaVigente(fecha);
+  // Sin sueldo escrito, el mínimo del año del periodo.
+  const [salarioEscrito, setSalario] = useState<number | null>(null);
+  const salario = salarioEscrito ?? N.SMMLV;
   const [diasTrabajados, setDiasTrabajados] = useState<number>(30);
   const [horasExtraDiurnas, setHorasExtraDiurnas] = useState<number>(0);
   const [domingosTrabajados, setDomingosTrabajados] = useState<number>(0);
@@ -50,7 +55,19 @@ export function LiquidarMes({ go }: ScreenProps) {
     pilaEmpleador: pPatron,
     neto,
     costoReal,
-  } = liquidarMes({ salario, diasTrabajados, horasExtraDiurnas, domingosTrabajados, otrosDescuentos });
+    notas,
+  } = liquidarMes({ fecha, salario, diasTrabajados, horasExtraDiurnas, domingosTrabajados, otrosDescuentos });
+
+  // Con exoneración parcial (2027, > 3 SMMLV) la tarifa es sobre el exceso.
+  const marginal = pPatron.exoneracionParcial ? N.EXONERACION.marginal : null;
+  const tarifas = marginal ?? {
+    salud: N.PILA.salud.empleador,
+    sena: N.PILA.sena.empleador,
+    icbf: N.PILA.icbf.empleador,
+  };
+  const notaExceso = marginal
+    ? `sólo sobre lo que pasa de ${N.EXONERACION.umbralSmmlv} mínimos`
+    : undefined;
 
   return (
     <Stack gap={12}>
@@ -64,6 +81,10 @@ export function LiquidarMes({ go }: ScreenProps) {
       <Card>
         <div style={{ color: PYME.greenDark, fontSize: 13, fontWeight: 800, ...uiFont }}>
           ¿Cómo trabajó este mes?
+        </div>
+
+        <div style={{ marginTop: 12 }}>
+          <SelectorPeriodo fecha={fecha} onChange={setFecha} />
         </div>
 
         <div style={{ marginTop: 12 }}>
@@ -140,13 +161,16 @@ export function LiquidarMes({ go }: ScreenProps) {
         )}
 
         {extras > 0 && (
-          <KVRow label="Horas extra de día" nota="Art. 159 CST">
+          <KVRow label="Horas extra de día" nota="Art. 168 CST">
             <Money value={extras} kind="pos" />
           </KVRow>
         )}
 
         {dominicales > 0 && (
-          <KVRow label="Domingos / festivos">
+          <KVRow
+            label="Domingos / festivos"
+            nota={`recargo del ${formatRate(recargoDominicalVigente(fecha))} · Ley 2466/2025`}
+          >
             <Money value={dominicales} kind="pos" />
           </KVRow>
         )}
@@ -165,7 +189,7 @@ export function LiquidarMes({ go }: ScreenProps) {
         <KVRow
           label={
             <span>
-              Salud <Rate value={N.PILA.salud.empleado} size={11} />
+              Salud <Rate value={pEmpleado.tarifaSalud} size={11} />
             </span>
           }
         >
@@ -182,6 +206,16 @@ export function LiquidarMes({ go }: ScreenProps) {
           <Money value={pEmpleado.pension} kind="neg" prefix="−" />
         </KVRow>
 
+        {pEmpleado.fsp !== 0 && (
+          <KVRow label="Fondo de Solidaridad Pensional" nota="desde 4 mínimos · Ley 797/2003">
+            {pEmpleado.fsp === null ? (
+              <span style={{ color: PYME.navy, fontWeight: 700, ...uiFont }}>N/D</span>
+            ) : (
+              <Money value={pEmpleado.fsp} kind="neg" prefix="−" />
+            )}
+          </KVRow>
+        )}
+
         {otrosDescuentos > 0 && (
           <KVRow label="Otros (préstamos, etc.)">
             <Money value={otrosDescuentos} kind="neg" prefix="−" />
@@ -196,6 +230,8 @@ export function LiquidarMes({ go }: ScreenProps) {
       {/* ── Lo que se lleva a la casa ── */}
       <TotalCard label="Lo que se lleva a la casa" value={neto} />
 
+      <NotasCalculo notas={notas} />
+
       {/* ── Lo que te toca pagar a vos (patrón) ── */}
       <Card>
         <div style={{ color: PYME.greenDark, fontSize: 13, fontWeight: 800, ...uiFont }}>
@@ -205,9 +241,11 @@ export function LiquidarMes({ go }: ScreenProps) {
         <KVRow
           label={
             <span>
-              Salud <Rate value={N.PILA.salud.empleador} size={11} />
+              Salud{' '}
+              {!pPatron.exentoParafiscal && <Rate value={tarifas.salud} size={11} />}
             </span>
           }
+          nota={pPatron.exentoParafiscal ? 'exonerada con SENA e ICBF' : notaExceso}
         >
           <Money value={pPatron.salud} kind="neg" />
         </KVRow>
@@ -244,7 +282,9 @@ export function LiquidarMes({ go }: ScreenProps) {
         </KVRow>
 
         {pPatron.exentoParafiscal ? (
-          <KVRow label="SENA + ICBF" nota="exento por ganar menos de 10 mínimos">
+          <KVRow label="SENA + ICBF" 
+            nota={`exento por ganar ${N.EXONERACION.incluyeUmbral ? 'hasta' : 'menos de'} ${N.EXONERACION.umbralSmmlv} mínimos · ${N.EXONERACION.norma}`}
+          >
             <Money value={0} kind="neg" />
           </KVRow>
         ) : (
@@ -252,18 +292,20 @@ export function LiquidarMes({ go }: ScreenProps) {
             <KVRow
               label={
                 <span>
-                  SENA <Rate value={N.PILA.sena.empleador} size={11} />
+                  SENA <Rate value={tarifas.sena} size={11} />
                 </span>
               }
+              nota={notaExceso}
             >
               <Money value={pPatron.sena} kind="neg" />
             </KVRow>
             <KVRow
               label={
                 <span>
-                  ICBF <Rate value={N.PILA.icbf.empleador} size={11} />
+                  ICBF <Rate value={tarifas.icbf} size={11} />
                 </span>
               }
+              nota={notaExceso}
             >
               <Money value={pPatron.icbf} kind="neg" />
             </KVRow>

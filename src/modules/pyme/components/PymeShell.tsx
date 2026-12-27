@@ -23,6 +23,7 @@ import { Cifras2026 } from './Cifras2026';
 import { LiquidarMes } from './LiquidarMes';
 import { Prestaciones } from './Prestaciones';
 import { LiquidarContrato } from './LiquidarContrato';
+import { periodoInicial } from './Periodo';
 
 export type PymeView = 'equipo' | 'pagos' | 'prestaciones' | 'fechas' | 'liquidarContrato';
 
@@ -65,6 +66,7 @@ const TABS: { view: PymeView; icon: string; label: string }[] = [
 export function PymeShell() {
   const [view, setView] = useState<PymeView>('equipo');
   const go = (v: PymeView) => setView(v);
+  const anio = periodoInicial().slice(0, 4);
 
   const screen = (() => {
     switch (view) {
@@ -134,7 +136,7 @@ export function PymeShell() {
             borderRadius: 999,
           }}
         >
-          ✅ 2026
+          ✅ {anio}
         </span>
       </header>
 
@@ -167,7 +169,7 @@ export function PymeShell() {
         >
           <Logo11 size={22} />
           <div style={{ color: rgba(PYME.gold, 0.6), fontSize: 10, fontWeight: 600, lineHeight: 1.3 }}>
-            1+1 Financial Orchestrator · Colombia 2026
+            1+1 Financial Orchestrator · Colombia {anio}
           </div>
         </footer>
       </main>

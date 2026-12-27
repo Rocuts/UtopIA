@@ -10,8 +10,13 @@
  */
 import React, { useState } from 'react';
 import { PYME } from '../design/tokens';
-import { NORMATIVA_2026 as N } from '../data/normativa2026';
-import { auxTransporteAplicable, liquidacion, type CausaTerminacion } from '../data/calc';
+import { valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
+import {
+  liquidacionContrato,
+  type CausaTerminacion,
+  type ConceptoLiquidacion,
+} from '../data/calc';
+import { CampoFecha, NotasCalculo, periodoInicial } from './Periodo';
 import {
   SectionHeader,
   Card,
@@ -36,13 +41,44 @@ const CAUSAS: { value: CausaTerminacion; label: string }[] = [
   { value: 'justa_causa', label: 'Con justa causa' },
 ];
 
+const CONCEPTOS: Record<ConceptoLiquidacion, string> = {
+  cesantias: 'Cesantías',
+  intereses_cesantias: 'Intereses de cesantías',
+  prima: 'Prima proporcional',
+  vacaciones: 'Vacaciones',
+  indemnizacion: 'Indemnización por despido',
+};
+
 export function LiquidarContrato({ go }: ScreenProps) {
-  const [salario, setSalario] = useState<number>(N.SMMLV);
-  const [diasTotales, setDiasTotales] = useState<number>(360);
+  const [fechaRetiro, setFechaRetiro] = useState<string>(periodoInicial);
+  const [fechaIngreso, setFechaIngreso] = useState<string>(
+    () => `${Number(periodoInicial().slice(0, 4))}-01-01`,
+  );
+  const [salarioEscrito, setSalario] = useState<number | null>(null);
+  const [salarioAnteriorEscrito, setSalarioAnterior] = useState<number | null>(null);
+  const [vacacionesTomadas, setVacacionesTomadas] = useState<number>(0);
   const [causa, setCausa] = useState<CausaTerminacion>('renuncia');
 
-  const aux = auxTransporteAplicable(salario);
-  const r = liquidacion({ salario, auxTransporte: aux, diasTotales, causa });
+  // Sin sueldo escrito, el mínimo de cada año. Un año sin norma empieza en 0.
+  const anioRetiro = Number(fechaRetiro.slice(0, 4));
+  const minimo = (anio: number) => valorParaLiquidar('SMMLV', anio) ?? 0;
+  const salario = salarioEscrito ?? minimo(anioRetiro);
+  const cruzaAnio = fechaIngreso < `${anioRetiro}-01-01`;
+  const salarioAnterior = salarioAnteriorEscrito ?? salarioEscrito ?? minimo(anioRetiro - 1);
+
+  const r = liquidacionContrato({
+    fechaIngreso,
+    fechaRetiro,
+    salarios: cruzaAnio
+      ? [
+          { desde: fechaIngreso, salario: salarioAnterior },
+          { desde: `${anioRetiro}-01-01`, salario },
+        ]
+      : [{ desde: fechaIngreso, salario }],
+    causa,
+    diasVacacionesDisfrutados: vacacionesTomadas,
+  });
+  const tieneIndemnizacion = causa === 'despido_sin_justa_causa';
 
   return (
     <Stack gap={12}>
@@ -65,17 +101,45 @@ export function LiquidarContrato({ go }: ScreenProps) {
             ¿Quién se va y desde cuándo?
           </div>
 
+          <CampoFecha
+            label="Día en que entró"
+            fecha={fechaIngreso}
+            max={fechaRetiro}
+            onChange={(f) => f <= fechaRetiro && setFechaIngreso(f)}
+          />
+          <CampoFecha
+            label="Último día que trabaja"
+            fecha={fechaRetiro}
+            onChange={(f) => f >= fechaIngreso && setFechaRetiro(f)}
+          />
+          <NotaNormativa>
+            {r.diasTotales} días en total, contando meses de 30 días
+          </NotaNormativa>
+
           <div>
-            <FieldLabel>Sueldo</FieldLabel>
+            <FieldLabel>{cruzaAnio ? `Sueldo en ${anioRetiro}` : 'Sueldo'}</FieldLabel>
             <NumberInput value={salario} onChange={setSalario} step={50_000} />
           </div>
 
-          <div>
-            <FieldLabel>Días que trabajó en total</FieldLabel>
-            <NumberInput value={diasTotales} onChange={setDiasTotales} suffix="días" />
-            <div style={{ marginTop: 4 }}>
-              <NotaNormativa>cuenta desde que entró hasta el último día</NotaNormativa>
+          {cruzaAnio && (
+            <div>
+              <FieldLabel>Sueldo hasta diciembre de {anioRetiro - 1}</FieldLabel>
+              <NumberInput value={salarioAnterior} onChange={setSalarioAnterior} step={50_000} />
+              <div style={{ marginTop: 4 }}>
+                <NotaNormativa>
+                  las cesantías de {anioRetiro - 1} se liquidan con el sueldo de ese año
+                </NotaNormativa>
+              </div>
             </div>
+          )}
+
+          <div>
+            <FieldLabel>Días de vacaciones que ya tomó</FieldLabel>
+            <NumberInput
+              value={vacacionesTomadas}
+              onChange={setVacacionesTomadas}
+              suffix="hábiles"
+            />
           </div>
 
           <div>
@@ -91,27 +155,25 @@ export function LiquidarContrato({ go }: ScreenProps) {
           Lo que se le debe
         </div>
 
-        <KVRow label="Cesantías" nota="su ahorro acumulado">
-          <Money value={r.cesantias} kind="ink" />
-        </KVRow>
-
-        <KVRow label="Intereses de cesantías" nota="Ley 52/1975">
-          <Money value={r.interesesCesantias} kind="ink" />
-        </KVRow>
-
-        <KVRow label="Prima proporcional" nota="lo que alcanzó del semestre">
-          <Money value={r.primaProporcional} kind="ink" />
-        </KVRow>
-
-        <KVRow label="Vacaciones" nota="los días que no se tomó">
-          <Money value={r.vacaciones} kind="ink" />
-        </KVRow>
-
-        {r.tieneIndemnizacion ? (
-          <KVRow label="Indemnización por despido" nota="Art. 64 CST · Ley 789/2002">
-            <Money value={r.indemnizacion} kind="neg" />
+        {r.lineas.map((l) => (
+          <KVRow
+            key={`${l.concepto}-${l.desde}`}
+            label={
+              ['cesantias', 'intereses_cesantias'].includes(l.concepto)
+                ? `${CONCEPTOS[l.concepto]} ${l.anio}`
+                : CONCEPTOS[l.concepto]
+            }
+            nota={`${l.dias} días · ${l.norma}`}
+          >
+            {l.valor === null ? (
+              <span style={{ color: PYME.navy, fontWeight: 700 }}>N/D</span>
+            ) : (
+              <Money value={l.valor} kind={l.concepto === 'indemnizacion' ? 'neg' : 'ink'} />
+            )}
           </KVRow>
-        ) : (
+        ))}
+
+        {!tieneIndemnizacion && (
           <div style={{ marginTop: 10 }}>
             <Alert variant="green" icon="✅" title="Sin indemnización, y está bien">
               Como{' '}
@@ -124,19 +186,25 @@ export function LiquidarContrato({ go }: ScreenProps) {
         )}
 
         <KVRow label="Total a pagar" emphasis>
-          <Money value={r.total} kind="total" />
+          {r.total === null ? (
+            <span style={{ color: PYME.navy, fontWeight: 800 }}>N/D</span>
+          ) : (
+            <Money value={r.total} kind="total" />
+          )}
         </KVRow>
       </Card>
 
-      <TotalCard
-        label="En total, la liquidación queda en"
-        value={r.total}
-        hint={
-          r.tieneIndemnizacion
-            ? 'incluye la indemnización por despido'
-            : 'sin indemnización'
-        }
-      />
+      {r.total !== null && (
+        <TotalCard
+          label="En total, la liquidación queda en"
+          value={r.total}
+          hint={
+            tieneIndemnizacion ? 'incluye la indemnización por despido' : 'sin indemnización'
+          }
+        />
+      )}
+
+      <NotasCalculo notas={r.notas} />
 
       <AIBubble title="¿Dudas con la liquidación?" onAsk={() => go('equipo')}>
         Escríbele como le hablarías a tu contador de confianza: «¿y si lo despido sin justa
