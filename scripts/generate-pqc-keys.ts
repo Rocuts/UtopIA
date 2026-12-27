@@ -1,15 +1,21 @@
-// ─── CLI: semilla X-Wing del vault ──────────────────────────────────────────
+// ─── CLI: semillas del vault (X-Wing) y de la firma de informes ──────────────────────────────────────────
 //
-//   npx tsx scripts/generate-pqc-keys.ts                 genera una semilla nueva
+//   npx tsx scripts/generate-pqc-keys.ts                 genera semillas nuevas
 //   npx dotenv -e .env.local -- tsx scripts/generate-pqc-keys.ts --kid
 //                                                        kid de las configuradas
 //
-// No escribe archivos ni toca la base. La semilla sale por stdout UNA vez:
-// guárdela en el gestor de secretos y no la deje en el historial de la terminal.
+// No escribe archivos ni toca la base. Las semillas salen por stdout UNA vez:
+// guárdelas en el gestor de secretos y no las deje en el historial de la terminal.
 
 import { randomBytes } from 'node:crypto';
 
 import { deriveKeyPair, XWING } from '@/lib/security/pqc/hybrid-kem';
+import {
+  encodePublicKey,
+  generateSigningSeed,
+  getPublishedKeys,
+  keyPairFromSeed,
+} from '@/lib/security/pqc/hybrid-signature';
 
 function showConfiguredKids(): void {
   for (const name of ['UTOPIA_VAULT_PQ_SEED', 'UTOPIA_VAULT_PQ_SEED_PREV']) {
@@ -23,6 +29,9 @@ function showConfiguredKids(): void {
       `${name}: ${seed.length === XWING.seedBytes ? `kid ${deriveKeyPair(seed).kid}` : 'mal formada'}`,
     );
   }
+  const keys = getPublishedKeys();
+  if (keys.length === 0) console.log('Firma de informes: sin claves configuradas');
+  for (const key of keys) console.log(`Firma de informes: kid ${key.kid} (${key.status})`);
 }
 
 function generate(): void {
@@ -34,6 +43,14 @@ function generate(): void {
   console.log(`UTOPIA_VAULT_PQ_SEED=${seed.toString('base64')}`);
   console.log('# Al rotar, el valor anterior pasa a UTOPIA_VAULT_PQ_SEED_PREV hasta');
   console.log('# que scripts/reencrypt-vault.ts termine con pendientes=0.');
+
+  const signingSeed = generateSigningSeed();
+  const { publicKey } = keyPairFromSeed(signingSeed);
+  console.log(`\n# Firma de informes (Ed25519 + ML-DSA-65) — kid ${publicKey.kid}. Sólo producción.`);
+  console.log(`UTOPIA_SIGNING_SEED=${signingSeed}`);
+  console.log('# Clave pública (no es secreta). Al retirar esta semilla, añádala a');
+  console.log('# UTOPIA_SIGNING_PUBLIC_KEYS_PREV para seguir verificando lo ya firmado:');
+  console.log(`# ${encodePublicKey(publicKey)}`);
 }
 
 if (process.argv.includes('--kid')) showConfiguredKids();

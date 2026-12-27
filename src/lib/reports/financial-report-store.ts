@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 
 import { getDb } from '@/lib/db/client';
@@ -14,6 +15,8 @@ import {
 } from './financial-report-version';
 import type { AdjustmentsTrail } from './adjustment-ledger';
 import type { ReportProvenance, ReportRef } from './report-ref';
+import { readStoredSignature, signReportVersion, signatureSummary } from './report-signature';
+import type { SignedReportDeclaration } from './signed-declaration';
 
 // ---------------------------------------------------------------------------
 // Almacenamiento de versiones del informe en la tabla `reports`
@@ -39,9 +42,31 @@ export async function resolveReportWorkspaceId(): Promise<string | null> {
   }
 }
 
+/** Procedencia de la versión con el resumen de su firma, si está firmada. */
+function signedProvenance(reportId: string, data: FinancialReportVersionData): ReportProvenance {
+  const signature = signatureSummary(readStoredSignature({ reportId, reportHash: data.reportHash }, data.signature));
+  return { ...provenanceOf(reportId, data), ...(signature ? { signature } : {}) };
+}
+
 export type PersistVersionOutcome =
   | { status: 'persisted'; provenance: ReportProvenance }
   | { status: 'not_persisted'; reason: 'no_database' | 'no_workspace' | 'storage_error' };
+
+/**
+ * Declaración firmada de la versión que se va a insertar, o null sin semilla.
+ * Un fallo al firmar no impide guardar el informe: queda declarado sin firma.
+ */
+function signForInsert(version: FinancialReportVersionData): SignedReportDeclaration | null {
+  try {
+    return signReportVersion(randomUUID(), version);
+  } catch (err) {
+    console.error(
+      '[reports/financial-report-store] la versión se guarda sin firma:',
+      err instanceof Error ? err.message : 'unknown',
+    );
+    return null;
+  }
+}
 
 /** Inserta la versión como fila nueva del workspace (una fila por consolidación). */
 export async function persistFinancialReportVersion(args: {
@@ -56,19 +81,23 @@ export async function persistFinancialReportVersion(args: {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 200);
+  const signature = signForInsert(args.version);
+  const data = signature ? { ...args.version, signature } : args.version;
   try {
     const [row] = await getDb()
       .insert(reports)
       .values({
+        // La declaración firma el id de la fila: con firma lo fija el servidor.
+        ...(signature ? { id: signature.declaration.reportId } : {}),
         workspaceId: args.workspaceId,
         kind: FINANCIAL_REPORT_KIND,
         title,
-        data: args.version as unknown as Record<string, unknown>,
+        data: data as unknown as Record<string, unknown>,
         controlTotals: (args.controlTotals ?? null) as Record<string, unknown> | null,
       })
       .returning({ id: reports.id });
     if (!row?.id) return { status: 'not_persisted', reason: 'storage_error' };
-    return { status: 'persisted', provenance: provenanceOf(row.id, args.version) };
+    return { status: 'persisted', provenance: signedProvenance(row.id, data) };
   } catch (err) {
     console.error(
       '[reports/financial-report-store] no se pudo persistir la versión:',
@@ -105,7 +134,8 @@ const NOT_FOUND: LoadVersionOutcome = {
  *     (la respuesta no revela si la versión existe en otro tenant).
  *   - Misma fila con otra huella → 409 (la referencia no es la versión
  *     persistida: el cliente trae un informe distinto).
- *   - Fila cuya huella ya no reproduce su contenido → 409 (integridad).
+ *   - Fila cuya huella ya no reproduce su contenido, o con una firma que no es
+ *     la de esa versión → 409 (integridad). Sin firma se lee igual que siempre.
  *   - Error de consulta → 503.
  */
 export async function loadFinancialReportVersion(
@@ -150,8 +180,14 @@ export async function loadFinancialReportVersion(
     };
   }
   const verified = verifyFinancialReportVersion(row.data);
-  if (!verified.ok) {
-    console.error(`[reports/financial-report-store] versión ${row.id} sin integridad: ${verified.reason}`);
+  const integrityFailure = !verified.ok
+    ? verified.reason
+    : readStoredSignature({ reportId: row.id, reportHash: verified.data.reportHash }, verified.data.signature)
+          .state === 'invalid'
+      ? 'la firma guardada no corresponde a la versión'
+      : null;
+  if (!verified.ok || integrityFailure) {
+    console.error(`[reports/financial-report-store] versión ${row.id} sin integridad: ${integrityFailure}`);
     return {
       ok: false,
       status: 409,
@@ -163,7 +199,7 @@ export async function loadFinancialReportVersion(
     ok: true,
     report: verified.report,
     preprocessed: verified.preprocessed,
-    provenance: provenanceOf(row.id, verified.data),
+    provenance: signedProvenance(row.id, verified.data),
     adjustments: verified.adjustments,
     language: verified.language,
   };

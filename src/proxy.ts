@@ -182,6 +182,9 @@ const RATE_LIMITS: Record<string, number> = {
   // Workspace bootstrap
   '/api/workspace': 60,
 
+  // Verificación pública de firmas de informes (sin sesión).
+  '/api/verificar': 20,
+
   // API público de clientes (backstop por IP; la cuota REAL es por llave
   // dentro del handler — rpm_read/rpm_write de api_keys).
   '/api/v1': 120,
@@ -225,6 +228,10 @@ const CSRF_ALLOWLIST: readonly string[] = [
   // diseño. La autenticidad la da la llave Bearer dentro del handler
   // (withApiV1) y el rate limit sigue aplicando (RATE_LIMITS abajo).
   '/api/v1/',
+  // Verificación pública de firmas: la consultan sistemas de terceros sin
+  // Origin. No lee cookies ni modifica estado, así que no hay nada que un
+  // origen ajeno pueda falsificar; el rate limit sigue aplicando.
+  '/api/verificar',
 ];
 
 function getRateLimitConfig(pathname: string): { limit: number; id: string } {

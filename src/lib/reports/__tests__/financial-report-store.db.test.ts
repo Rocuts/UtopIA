@@ -88,6 +88,44 @@ describe.skipIf(!HAS_TEST_DB)('versión persistida del informe — Postgres', ()
     expect(tampered).toMatchObject({ ok: false, status: 409, code: 'REPORT_VERSION_INTEGRITY' });
   });
 
+  it('con semilla firma el id real de la fila; la consulta pública exige id y huella y sólo devuelve la firma', async () => {
+    vi.stubEnv('UTOPIA_SIGNING_SEED', Buffer.from(Array.from({ length: 32 }, (_, i) => i + 1)).toString('base64'));
+    try {
+      const { persistFinancialReportVersion, loadFinancialReportVersion } = await import('../financial-report-store');
+      const { lookupReportSignature } = await import('../report-signature-lookup');
+      const v = version();
+      const saved = await persistFinancialReportVersion({ workspaceId: W1, version: v, controlTotals: null });
+      if (saved.status !== 'persisted') throw new Error('no persistió');
+      const { reportId, reportHash } = saved.provenance;
+      expect(reportHash).toBe(v.reportHash);
+      expect(saved.provenance.signature?.state).toBe('valid');
+      const loaded = await loadFinancialReportVersion(W1, { reportId, reportHash });
+      expect(loaded.ok && loaded.provenance).toEqual(saved.provenance);
+
+      for (const hash of [reportHash, reportHash.slice(0, 18)]) {
+        const found = await lookupReportSignature({ reportId, hash });
+        expect(found).toMatchObject({ ok: true, stored: { state: 'valid', signed: { declaration: { reportId, reportHash } } } });
+      }
+      const otherHash = await lookupReportSignature({ reportId, hash: 'f'.repeat(64) });
+      const missing = await lookupReportSignature({ reportId: '33333333-3333-4333-8333-333333333333', hash: reportHash });
+      expect(otherHash).toEqual({ ok: false, reason: 'not_found' });
+      expect(missing).toEqual(otherHash);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    // Una versión sin firma (todas las anteriores) se consulta y se lee igual.
+    const { persistFinancialReportVersion } = await import('../financial-report-store');
+    const { lookupReportSignature } = await import('../report-signature-lookup');
+    vi.stubEnv('UTOPIA_SIGNING_SEED', '');
+    const plain = await persistFinancialReportVersion({ workspaceId: W1, version: version(), controlTotals: null });
+    vi.unstubAllEnvs();
+    if (plain.status !== 'persisted') throw new Error('no persistió');
+    expect(plain.provenance.signature).toBeUndefined();
+    expect(
+      await lookupReportSignature({ reportId: plain.provenance.reportId, hash: plain.provenance.reportHash }),
+    ).toEqual({ ok: true, stored: { state: 'unsigned' } });
+  });
+
   it('la frontera de las rutas resuelve el workspace de la sesión, nunca el del cuerpo', async () => {
     const { persistFinancialReportVersion } = await import('../financial-report-store');
     const { resolvePersistedReport } = await import('../persisted-report-request');

@@ -17,10 +17,13 @@ const USES_CRYPTO = [
 ];
 const usesCrypto = (source: string) => USES_CRYPTO.some((p) => p.test(source));
 
+/** Pruebas y código que genera `next build` (src/app/.well-known/workflow, en .gitignore). */
+const IGNORED_DIRS = new Set(['__tests__', 'workflow']);
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : sourceFiles(full);
+    if (entry.isDirectory()) return IGNORED_DIRS.has(entry.name) ? [] : sourceFiles(full);
     return /\.(?:[cm]?[jt]s|[jt]sx)$/.test(entry.name) ? [full] : [];
   });
 }

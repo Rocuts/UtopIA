@@ -403,6 +403,11 @@ export interface AppendixSpec {
   validationWarnings?: string[];
   /** Bloque mono completo de control totals (transparency artifact). */
   bindingTotalsBlock?: string;
+  /**
+   * Firma de integridad de la versión (o su ausencia declarada). La añade la
+   * ruta de exportación con `appendPdfProvenance`; el composer no la produce.
+   */
+  integritySeal?: { title: string; lines: string[] };
 }
 
 /**

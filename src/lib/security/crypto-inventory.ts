@@ -262,6 +262,18 @@ export const CRYPTO_INVENTORY: readonly CryptoAsset[] = [
     action: 'Ninguna; usar secretos aleatorios de 256 bits.',
   },
 
+  // ── Firmas ────────────────────────────────────────────────────────────────
+  {
+    id: 'firma-informes',
+    use: 'Firma híbrida de las versiones emitidas de un informe',
+    purpose: 'autenticidad',
+    algorithm: 'Ed25519 + ML-DSA-65 (FIPS 204); subclaves con HKDF-SHA-256',
+    files: ['src/lib/security/pqc/hybrid-signature.ts', 'src/lib/reports/financial-report-store.ts'],
+    quantum: 'resistente',
+    harvestNowDecryptLater: false,
+    action: 'Configurar UTOPIA_SIGNING_SEED en producción; ver docs/security/FIRMA_INFORMES.md.',
+  },
+
   // ── Huellas de integridad ─────────────────────────────────────────────────
   {
     id: 'huella-informes',
@@ -271,7 +283,17 @@ export const CRYPTO_INVENTORY: readonly CryptoAsset[] = [
     files: ['src/lib/reports/canonical.ts', 'src/lib/preprocessing/v8-helpers.ts'],
     quantum: 'resistente',
     harvestNowDecryptLater: false,
-    action: 'Ninguna. Es una huella, no una firma: no acredita autoría.',
+    action: 'Ninguna. Es una huella: la autoría la acredita la firma híbrida (firma-informes).',
+  },
+  {
+    id: 'reserva-auditoria',
+    use: 'Identificador determinista y token de la reserva de las Partes IV/V',
+    purpose: 'identificador',
+    algorithm: 'SHA-256 y UUID v4',
+    files: ['src/lib/reports/audit-result-slot.ts'],
+    quantum: 'resistente',
+    harvestNowDecryptLater: false,
+    action: 'Ninguna.',
   },
   {
     id: 'cadena-cierres',

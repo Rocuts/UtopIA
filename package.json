@@ -29,7 +29,8 @@
     "pqc:keys": "tsx scripts/generate-pqc-keys.ts",
     "pqc:check-tls": "tsx scripts/check-pq-tls.ts",
     "api:create-key": "dotenv -e .env.local -- tsx scripts/create-api-key.ts",
-    "lint:strict-mode": "node scripts/lint-strict-mode.mjs"
+    "lint:strict-mode": "node scripts/lint-strict-mode.mjs",
+    "verify:report-signature": "tsx scripts/verify-report-signature.ts"
   },
   "dependencies": {
     "@ai-sdk/cohere": "^3.0.84",

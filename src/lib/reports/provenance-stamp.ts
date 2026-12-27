@@ -1,6 +1,7 @@
 import type { FinancialReport } from '@/lib/agents/financial/types';
 import { dict } from '@/lib/i18n/dictionaries';
 import type { ReportProvenance } from './report-ref';
+import { signatureTexts } from './signature-texts';
 import type { AuditResultProvenance } from './audit-result-version';
 import { FINANCIAL_REPORT_CONTRACT_VERSION } from './financial-report-version';
 import { adjustmentTrailRows, appliedAdjustmentsCount, type AdjustmentsTrail } from './adjustment-ledger';
@@ -19,8 +20,13 @@ import { adjustmentTrailRows, appliedAdjustmentsCount, type AdjustmentsTrail } f
 // la ruta sin tocar su composición:
 //   - Excel: bloque al inicio del texto de la hoja "Resumen" (sobre una copia
 //     del informe: la versión persistida y su huella no cambian);
-//   - PDF: renglones en las advertencias del Anexo Normativo;
+//   - PDF: renglones en las advertencias del Anexo Normativo y, aparte, la
+//     sección de firma del mismo anexo (`appendix.integritySeal`);
 //   - HTML: comentario + <meta> y un aviso visible tras <body>.
+//
+// La firma de integridad (código, clave, algoritmo y URL) sale del resumen que
+// el servidor adjunta a la procedencia al cargar la versión. Sin firma, el sello
+// lo declara: nunca se omite en silencio.
 // ---------------------------------------------------------------------------
 
 /**
@@ -152,8 +158,33 @@ function draftReasonLine(r: DraftReason, language: Lang): string {
   return fill(t.draftWatermarkLine, { mark: r.subtitle ? `${mark} (${r.subtitle})` : mark });
 }
 
-/** Título + cuerpo + detalle de la procedencia, en el idioma del entregable. */
+/** Bloque de la firma de integridad: título y renglones, en el idioma del entregable. */
+export function signatureSeal(p: ArtifactProvenance, language: Lang): { title: string; lines: string[] } {
+  const t = signatureTexts[language];
+  const s = p.kind === 'verified' ? p.provenance.signature : undefined;
+  if (!s) return { title: t.unsignedTitle, lines: [t.unsignedBody] };
+  const known = s.state === 'valid';
+  return {
+    title: known ? t.signedTitle : t.unknownKeyTitle,
+    lines: [
+      ...(known ? [] : [t.unknownKeyBody]),
+      ...(known && s.status === 'borrador' ? [t.draftStatus] : []),
+      fill(t.codeLine, { code: s.code }),
+      fill(t.keyLine, { kid: s.kid, alg: s.alg }),
+      fill(t.urlLine, { url: s.verifyUrl }),
+      t.contentLimit,
+      t.legalNature,
+    ],
+  };
+}
+
+/** Título + cuerpo + detalle de la procedencia y la firma, en el idioma del entregable. */
 export function provenanceLines(p: ArtifactProvenance, language: Lang): string[] {
+  const seal = signatureSeal(p, language);
+  return [...originLines(p, language), seal.title, ...seal.lines];
+}
+
+function originLines(p: ArtifactProvenance, language: Lang): string[] {
   const t = dict[language].reportProvenance;
   const draft =
     p.draft === true
@@ -231,6 +262,12 @@ export function provenanceHeaders(p: ArtifactProvenance): Record<string, string>
     'X-Report-Hash': p.provenance.reportHash,
     'X-Report-Contract': p.provenance.contractVersion,
     'X-Report-Rendered-Contract': renderedContract(p),
+    ...(p.provenance.signature
+      ? {
+          'X-Report-Signature': p.provenance.signature.state === 'valid' ? 'valid' : 'unknown-key',
+          'X-Report-Signature-Kid': p.provenance.signature.kid,
+        }
+      : {}),
     ...(p.auditResults?.audit
       ? { 'X-Audit-Result-Id': p.auditResults.audit.resultId, 'X-Audit-Result-Hash': p.auditResults.audit.resultHash }
       : {}),
@@ -256,18 +293,24 @@ export function withExcelProvenance(
   return { ...report, consolidatedReport: `${block}\n\n${report.consolidatedReport ?? ''}` };
 }
 
-/** Añade la procedencia a las advertencias del Anexo Normativo del PDF. */
-export function appendPdfProvenance<T extends { appendix?: { validationWarnings?: string[] } }>(
+/**
+ * Añade la procedencia a las advertencias del Anexo Normativo del PDF y la
+ * firma a su propia sección (una firma no es una advertencia).
+ */
+export function appendPdfProvenance<
+  T extends { appendix?: { validationWarnings?: string[]; integritySeal?: { title: string; lines: string[] } } },
+>(
   doc: T,
   p: ArtifactProvenance,
   language: Lang,
 ): T {
-  const [title, ...rest] = provenanceLines(p, language);
+  const [title, ...rest] = originLines(p, language);
   const line = `${title} — ${rest.join(' · ')}`;
   const appendix = doc.appendix ?? {};
   doc.appendix = {
     ...appendix,
     validationWarnings: [...(appendix.validationWarnings ?? []), line],
+    integritySeal: signatureSeal(p, language),
   };
   return doc;
 }
@@ -330,7 +373,10 @@ export function stampHtmlProvenance(html: string, p: ArtifactProvenance, languag
     (p.kind === 'verified'
       ? `status=${status}; report=${p.provenance.reportId}; hash=${p.provenance.reportHash}; ` +
         `source=${p.provenance.sourceHash ?? 'none'}; contract=${p.provenance.contractVersion}; ` +
-        `rendered=${renderedContract(p)}`
+        `rendered=${renderedContract(p)}; ` +
+        (p.provenance.signature
+          ? `signature=${p.provenance.signature.state}; kid=${p.provenance.signature.kid}; code=${p.provenance.signature.code}`
+          : 'signature=none')
       : `status=${status}`) + draft;
   const comment = `<!-- REPORT_PROVENANCE: ${machine.replace(/--/g, '- -')} -->`;
   const meta = `<meta name="utopia-report-provenance" content="${escapeHtml(machine)}">`;

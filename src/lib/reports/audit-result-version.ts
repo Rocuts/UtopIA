@@ -29,7 +29,7 @@ export const AUDIT_RESULT_FORMAT = 'utopia.financial-audit-result.v1';
  * ellos: un resultado emitido con otra versión no se reutiliza (sigue siendo
  * exportable, porque su huella no cambia).
  */
-export const AUDIT_CONTRACT_VERSION = 'dictamenes-2026-12-27.1';
+export const AUDIT_CONTRACT_VERSION = 'dictamenes-2026-12-27.2';
 
 /** Parte IV: los cuatro dictámenes; Parte V: la meta-auditoría de calidad. */
 export type AuditResultPart = 'iv' | 'v';

@@ -24,6 +24,24 @@ export interface ReportProvenance extends ReportRef {
   preprocessorVersion: string;
   /** ISO 8601 de la persistencia. */
   createdAt: string;
+  /** Firma de integridad de la versión; ausente si no está firmada. */
+  signature?: ReportSignatureSummary;
+}
+
+/**
+ * Resumen de la firma de integridad que se imprime en los documentos. Lo
+ * calcula el servidor al persistir o al cargar la versión.
+ */
+export interface ReportSignatureSummary {
+  /** `unknown_key`: hay firma, pero su clave no está entre las publicadas. */
+  state: 'valid' | 'unknown_key';
+  alg: string;
+  kid: string;
+  /** Código de verificación (id de la versión + prefijo de su huella). */
+  code: string;
+  /** Estado declarado de la versión al emitirla. */
+  status: 'sellado' | 'borrador';
+  verifyUrl: string;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -14,7 +14,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import type { SQL } from 'drizzle-orm';
+import { SQL, is } from 'drizzle-orm';
 import { makeExportableReport } from '@/lib/agents/financial/__fixtures__/coherent-niif-report';
 import { preprocessUploadedTrialBalanceText } from '@/lib/preprocessing/raw-data';
 import { withCoherentParts } from './coherent-parts';
@@ -123,7 +123,26 @@ export function makeReportsTableFake() {
       value: q.params[Number(m[2]) - 1],
     }));
     if (clauses.some((c) => !c.field)) throw new Error(`columna no soportada en el fake: ${q.sql}`);
-    return (row: FakeReportRow) => clauses.every((c) => row[c.field] === c.value);
+    // Prefijo de una clave de `data` (consulta pública de la firma).
+    const prefixes = [...q.sql.matchAll(/left\("reports"\."data"->>'(\w+)', \$(\d+)::int\) = \$(\d+)/g)].map((m) => ({
+      key: m[1],
+      length: Number(q.params[Number(m[2]) - 1]),
+      value: q.params[Number(m[3]) - 1],
+    }));
+    if (clauses.length + prefixes.length !== q.params.length - prefixes.length) {
+      throw new Error(`condición no soportada en el fake: ${q.sql}`);
+    }
+    return (row: FakeReportRow) =>
+      clauses.every((c) => row[c.field] === c.value) &&
+      prefixes.every((c) => String((row.data as Record<string, unknown>)[c.key]).slice(0, c.length) === c.value);
+  };
+
+  /** Columna proyectada: por nombre, o una clave de `data` (`data->'k'`, `data->>'k'`). */
+  const project = (row: FakeReportRow, key: string, column: unknown): unknown => {
+    if (!is(column, SQL)) return (row as unknown as Record<string, unknown>)[key];
+    const m = dialect.sqlToQuery(column).sql.match(/^"reports"\."data"->>?'(\w+)'$/);
+    if (!m) throw new Error('proyección no soportada en el fake');
+    return (row.data as Record<string, unknown>)[m[1]] ?? null;
   };
 
   const db = {
@@ -180,7 +199,7 @@ export function makeReportsTableFake() {
               .map((r) =>
                 projection
                   ? Object.fromEntries(
-                      Object.keys(projection).map((k) => [k, (r as unknown as Record<string, unknown>)[k]]),
+                      Object.entries(projection).map(([k, column]) => [k, project(r, k, column)]),
                     )
                   : r,
               ),
