@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_PASE, paseValido } from '@/lib/acceso/pase';
-import { claveDeAcceso, estadoAcceso } from '@/lib/config/modo-sin-base';
+import { cerraduraDeAcceso, estadoAcceso } from '@/lib/config/modo-sin-base';
 import { FormularioAcceso } from './FormularioAcceso';
 
 export const metadata: Metadata = {
@@ -28,8 +28,8 @@ export default async function AccesoPage({
   if (estado === 'abierta') redirect('/workspace');
 
   const destino = destinoSeguro((await searchParams).next);
-  const clave = claveDeAcceso();
-  if (clave && paseValido((await cookies()).get(COOKIE_PASE)?.value, clave)) redirect(destino);
+  const cerradura = cerraduraDeAcceso();
+  if (cerradura && paseValido((await cookies()).get(COOKIE_PASE)?.value, cerradura)) redirect(destino);
 
-  return <FormularioAcceso destino={destino} falta={clave ? null : estado === 'clave_corta' ? 'corta' : 'sin_clave'} />;
+  return <FormularioAcceso destino={destino} falta={cerradura ? null : estado === 'clave_corta' ? 'corta' : 'sin_clave'} />;
 }

@@ -1,9 +1,13 @@
 # Modo de pruebas sin base de datos
 
-Permite usar la aplicación sin pagar una base de datos. Lo enciende una sola variable del servidor:
-`UTOPIA_CLAVE_ACCESO`.
+Permite usar la aplicación sin pagar una base de datos. Se entra con una clave.
 
-## Encenderlo
+**Estado actual:** encendido en lo que publica Vercel, con la huella de una clave en `next.config.ts` (bloque `env`).
+La huella es pública y no permite averiguar la clave, que tiene el administrador. No depende de ninguna variable.
+
+## Poner una clave propia
+
+La variable `UTOPIA_CLAVE_ACCESO` reemplaza a la clave de la huella.
 
 1. Elegir una clave de 12 caracteres o más. Quien la tenga puede entrar y gastar el saldo de OpenAI.
 2. Crearla en el proyecto de Vercel (Settings, Environment Variables) con el nombre `UTOPIA_CLAVE_ACCESO`, para
@@ -30,7 +34,14 @@ Si la persona borra los datos del navegador o cambia de equipo, pierde sus infor
 
 Cambiar la clave y volver a publicar cierra la entrada de todos a la vez.
 
+## Cambiar la clave sin entrar a Vercel
+
+La clave debe ser aleatoria y larga (24 letras y números), porque su huella queda a la vista. La huella es
+`sha256(base64url(sha256("utopia-pase:v2:" + clave)))` en hexadecimal; se reemplaza en `next.config.ts`.
+
 ## Estados de la entrada
+
+Sin la huella (fuera de Vercel, o si se borra el bloque de `next.config.ts`):
 
 | `UTOPIA_CLAVE_ACCESO` | `DATABASE_URL` | Resultado |
 |---|---|---|
@@ -44,7 +55,7 @@ Cambiar la clave y volver a publicar cierra la entrada de todos a la vez.
 
 1. Crear la base y poner su dirección en `DATABASE_URL`.
 2. Correr `npm run db:actualizar` y, para que el asistente encuentre normas, `npm run db:ingest`.
-3. Borrar `UTOPIA_CLAVE_ACCESO` y volver a publicar.
+3. Borrar `UTOPIA_CLAVE_ACCESO` y el bloque `env` de `next.config.ts`, y volver a publicar.
 
 Las secciones ocultas reaparecen. Los informes guardados en el navegador no se copian a la base.
 

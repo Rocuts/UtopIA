@@ -25,8 +25,8 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
 
 ## Modo sin base de datos
 
-La base de Neon se borró para no pagarla durante las pruebas. `UTOPIA_CLAVE_ACCESO` enciende el modo
-([guía](../MODO_SIN_BASE.md)): ninguna conexión a Postgres, sin cuentas, entrada con clave en el proxy
+La base de Neon se borró para no pagarla durante las pruebas. Lo enciende en Vercel la huella
+de una clave en `next.config.ts`, o `UTOPIA_CLAVE_ACCESO` ([guía](../MODO_SIN_BASE.md)): ninguna conexión a Postgres, sin cuentas, entrada con clave en el proxy
 (`src/lib/acceso`), normas buscadas en `src/data/tax_docs` (`src/lib/rag/normas-locales.ts`) y secciones con base
 ocultas (`src/lib/config/modo-sin-base.ts`). Código nuevo que lea o escriba la base: usar `hayBase()`, no
 `process.env.DATABASE_URL`, y si añade una pantalla o ruta que la necesite, sumarla a esas listas.

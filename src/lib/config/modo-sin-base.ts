@@ -1,13 +1,14 @@
 // ---------------------------------------------------------------------------
 // Modo de pruebas sin base de datos.
 //
-// Lo enciende UNA variable: UTOPIA_CLAVE_ACCESO. Con ella puesta la aplicación
+// Lo enciende la clave de entrada: la variable UTOPIA_CLAVE_ACCESO o, si falta,
+// la huella de una clave que next.config.ts fija al compilar en Vercel. Con ella la aplicación
 // no abre ninguna conexión (aunque haya quedado una DATABASE_URL vieja en el
 // despliegue), las cuentas de usuario se apagan y se entra con esa clave. Las
 // secciones que sólo existen si se guarda algo en el servidor se ocultan.
 //
 // Para volver a trabajar con base: crearla, correr `npm run db:actualizar` y
-// quitar la variable. Guía: docs/MODO_SIN_BASE.md
+// quitar la variable y la huella. Guía: docs/MODO_SIN_BASE.md
 //
 // Módulo puro: lo importan el proxy, el servidor y la interfaz.
 // ---------------------------------------------------------------------------
@@ -21,8 +22,13 @@ function clave(env: EntornoModo): string {
   return env.UTOPIA_CLAVE_ACCESO?.trim() ?? '';
 }
 
+/** Escrita completa para que la compilación la sustituya por su valor. */
+function huella(env: EntornoModo): string {
+  return env.UTOPIA_HUELLA_CLAVE || process.env.UTOPIA_HUELLA_CLAVE || '';
+}
+
 export function esModoSinBase(env: EntornoModo = process.env): boolean {
-  return clave(env) !== '';
+  return clave(env) !== '' || huella(env) !== '';
 }
 
 /** ¿Hay una base de datos que se pueda usar? */
@@ -41,15 +47,18 @@ export function hayBase(env: EntornoModo = process.env): boolean {
 export type EstadoAcceso = 'con_base' | 'abierta' | 'con_clave' | 'clave_corta' | 'sin_clave';
 
 export function estadoAcceso(env: EntornoModo = process.env): EstadoAcceso {
-  if (esModoSinBase(env)) {
-    return clave(env).length >= LARGO_MINIMO_CLAVE ? 'con_clave' : 'clave_corta';
-  }
+  if (clave(env)) return clave(env).length >= LARGO_MINIMO_CLAVE ? 'con_clave' : 'clave_corta';
+  if (huella(env)) return 'con_clave';
   if (env.DATABASE_URL) return 'con_base';
   return env.NODE_ENV === 'production' ? 'sin_clave' : 'abierta';
 }
 
-export function claveDeAcceso(env: EntornoModo = process.env): string | null {
-  return estadoAcceso(env) === 'con_clave' ? clave(env) : null;
+/** Con qué se comprueba la clave: ella misma, o sólo su huella. */
+export type Cerradura = { clave: string } | { huella: string };
+
+export function cerraduraDeAcceso(env: EntornoModo = process.env): Cerradura | null {
+  if (estadoAcceso(env) !== 'con_clave') return null;
+  return clave(env) ? { clave: clave(env) } : { huella: huella(env) };
 }
 
 /** Pantallas que sólo muestran lo guardado en la base. */
@@ -67,7 +76,7 @@ export function bajoRuta(pathname: string, rutas: readonly string[]): boolean {
 
 export class ModoSinBaseError extends Error {
   constructor() {
-    super('La aplicación está en modo de pruebas sin base de datos (UTOPIA_CLAVE_ACCESO).');
+    super('La aplicación está en modo de pruebas sin base de datos.');
     this.name = 'ModoSinBaseError';
   }
 }

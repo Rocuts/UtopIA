@@ -1,6 +1,6 @@
 import {
   bajoRuta,
-  claveDeAcceso,
+  cerraduraDeAcceso,
   estadoAcceso,
   PANTALLAS_CON_BASE,
   type EntornoModo,
@@ -72,8 +72,8 @@ export function decidirEntrada(
   }
   if (bajoRuta(ruta, DE_CUENTAS)) return { tipo: 'ir', a: '/acceso' };
 
-  const clave = claveDeAcceso(env);
-  if (!clave || !paseValido(pase, clave, ahora)) {
+  const cerradura = cerraduraDeAcceso(env);
+  if (!cerradura || !paseValido(pase, cerradura, ahora)) {
     if (esApi) return { tipo: 'responder', status: 401, cuerpo: { error: 'Unauthorized' } };
     return { tipo: 'ir', a: `/acceso?next=${encodeURIComponent(ruta + busqueda)}` };
   }

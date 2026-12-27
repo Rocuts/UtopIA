@@ -63,6 +63,14 @@ const nextConfig: NextConfig = {
   // File tracing hints for Vercel Fluid Compute.
   // - Excludes: legacy paths que ya no se bundlean (RAG migrado a Neon
   //   pgvector en Ola 0.D — el index 285 MB ya no vive en el filesystem).
+  // Modo de pruebas sin base (docs/MODO_SIN_BASE.md): huella de la clave de entrada,
+  // sólo en lo que compila Vercel. Es pública a propósito: la clave es aleatoria, de
+  // unos 118 bits, y no se puede deducir de aquí. UTOPIA_CLAVE_ACCESO la reemplaza.
+  // Para volver a la base de datos, borrar este bloque.
+  env: process.env.VERCEL
+    ? { UTOPIA_HUELLA_CLAVE: 'aa113805fb7fe510f736bf54bfa52c9c7f57da28975c2d933036ec14217b3a6f' }
+    : {},
+
   // La búsqueda de normas del modo sin base lee estos archivos en ejecución.
   outputFileTracingIncludes: {
     '/api/chat': ['./src/data/tax_docs/**/*'],

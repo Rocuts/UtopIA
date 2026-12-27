@@ -1,11 +1,18 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { estadoAcceso, hayBase } from '@/lib/config/modo-sin-base';
-import { claveCorrecta, crearPase, DURACION_PASE_S, paseValido } from '../pase';
+import { abrir, DURACION_PASE_S, huellaDePase, paseValido } from '../pase';
 import { decidirEntrada } from '../puerta';
 
 const CLAVE = 'clave-de-prueba-larga';
 const ENV = { NODE_ENV: 'production', UTOPIA_CLAVE_ACCESO: CLAVE, DATABASE_URL: 'postgres://vieja' };
 const AHORA = Date.UTC(2026, 11, 27);
+const CERRADURA = { clave: CLAVE };
+const PASE = abrir(CLAVE, CERRADURA, AHORA)!;
+
+// Lo que se publica en next.config.ts: la huella, nunca la clave.
+const PASE_HUELLA = createHash('sha256').update(`utopia-pase:v2:${CLAVE}`).digest('base64url');
+const POR_HUELLA = { huella: huellaDePase(PASE_HUELLA) };
 
 const pedir = (ruta: string, opciones: { metodo?: string; pase?: string; busqueda?: string; env?: Record<string, string> } = {}) =>
   decidirEntrada(
@@ -31,29 +38,38 @@ describe('estado de la entrada', () => {
 
 describe('pase', () => {
   it('vale hasta que vence', () => {
-    const pase = crearPase(CLAVE, AHORA);
-    expect(paseValido(pase, CLAVE, AHORA)).toBe(true);
-    expect(paseValido(pase, CLAVE, AHORA + DURACION_PASE_S * 1000 + 1000)).toBe(false);
+    const pase = PASE;
+    expect(paseValido(pase, CERRADURA, AHORA)).toBe(true);
+    expect(paseValido(pase, CERRADURA, AHORA + DURACION_PASE_S * 1000 + 1000)).toBe(false);
   });
 
   it('no vale con otra clave, con la fecha cambiada ni con otra forma', () => {
-    const pase = crearPase(CLAVE, AHORA);
+    const pase = PASE;
     const [vence, sello] = pase.split('.');
-    expect(paseValido(pase, 'otra-clave-distinta', AHORA)).toBe(false);
-    expect(paseValido(`${Number(vence) + 1}.${sello}`, CLAVE, AHORA)).toBe(false);
+    expect(paseValido(pase, { clave: 'otra-clave-distinta' }, AHORA)).toBe(false);
+    expect(paseValido(`${Number(vence) + 1}.${sello}`, CERRADURA, AHORA)).toBe(false);
     for (const falso of [undefined, '', '.', vence, `${pase}.x`, `NaN.${sello}`]) {
-      expect(paseValido(falso, CLAVE, AHORA)).toBe(false);
+      expect(paseValido(falso, CERRADURA, AHORA)).toBe(false);
     }
   });
 
   it('acepta la clave con espacios alrededor, no otra', () => {
-    expect(claveCorrecta(` ${CLAVE} `, CLAVE)).toBe(true);
-    expect(claveCorrecta(CLAVE.toUpperCase(), CLAVE)).toBe(false);
+    expect(abrir(` ${CLAVE} `, CERRADURA)).not.toBeNull();
+    expect(abrir(CLAVE.toUpperCase(), CERRADURA)).toBeNull();
+  });
+
+  it('con sólo la huella abre la misma clave, y la huella no sirve de pase ni de clave', () => {
+    expect(abrir(CLAVE, POR_HUELLA)).toBe(PASE_HUELLA);
+    expect(paseValido(PASE_HUELLA, POR_HUELLA)).toBe(true);
+    expect(abrir(POR_HUELLA.huella, POR_HUELLA)).toBeNull();
+    for (const falso of [undefined, '', CLAVE, PASE, POR_HUELLA.huella]) {
+      expect(paseValido(falso, POR_HUELLA)).toBe(false);
+    }
   });
 });
 
 describe('puerta', () => {
-  const pase = crearPase(CLAVE, AHORA);
+  const pase = PASE;
 
   it('no interviene cuando hay base', () => {
     const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x' };
@@ -88,6 +104,16 @@ describe('puerta', () => {
     expect(pedir('/workspace/contabilidad/asientos', { pase })).toEqual({ tipo: 'ir', a: '/workspace' });
     expect(pedir('/verificar', { pase })).toEqual({ tipo: 'ir', a: '/workspace' });
     expect(pedir('/api/pyme/books', { pase })).toMatchObject({ status: 503, cuerpo: { error: 'sin_base' } });
+  });
+
+  it('la huella publicada cierra igual aunque quede una DATABASE_URL', () => {
+    const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://vieja', UTOPIA_HUELLA_CLAVE: POR_HUELLA.huella };
+    expect(hayBase(env)).toBe(false);
+    expect(pedir('/api/chat', { env, metodo: 'POST' })).toMatchObject({ status: 401 });
+    expect(pedir('/api/chat', { env, metodo: 'POST', pase: PASE_HUELLA })).toEqual({ tipo: 'pasar' });
+    // La clave del servidor manda sobre la huella.
+    expect(pedir('/api/chat', { env: { ...env, UTOPIA_CLAVE_ACCESO: 'otra-clave-del-servidor' }, metodo: 'POST', pase: PASE_HUELLA }))
+      .toMatchObject({ status: 401 });
   });
 
   it('las cuentas llevan a la clave y las tareas programadas se dan por hechas', () => {

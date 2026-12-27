@@ -20,7 +20,7 @@ describe('/api/acceso', () => {
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=lax/i);
     expect(cookie).not.toContain(CLAVE);
-    expect(paseValido(cookie.split(';')[0].slice(COOKIE_PASE.length + 1), CLAVE)).toBe(true);
+    expect(paseValido(cookie.split(';')[0].slice(COOKIE_PASE.length + 1), { clave: CLAVE })).toBe(true);
   });
 
   it('rechaza otra clave y cuerpos mal formados', async () => {
