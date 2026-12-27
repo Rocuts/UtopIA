@@ -19,7 +19,7 @@
  */
 
 import type { NextRequest } from 'next/server';
-import { eq, desc, or } from 'drizzle-orm';
+import { and, eq, desc, or, sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { workspaces, accountingPeriods, reports } from '@/lib/db/schema';
 import { runForensicScan } from '@/lib/agents/financial/audit/forensic';
@@ -161,34 +161,20 @@ export async function GET(request: NextRequest) {
       const periodLabel = `${p.year}-${String(p.month).padStart(2, '0')}`;
       const idempotencyKey = buildIdempotencyKey(ws.id, p.id);
 
-      // 5. Idempotency check — si ya existe un report con este key hoy, skip.
-      const existing = await db
+      // 5. Un escaneo por periodo y día. La clave se busca en SQL: mirar sólo las
+      // últimas filas dejaba de encontrarla en empresas con muchos informes.
+      const duplicado = await db
         .select({ id: reports.id })
         .from(reports)
-        .where(eq(reports.workspaceId, ws.id))
-        .orderBy(desc(reports.createdAt))
-        .limit(20);
+        .where(
+          and(
+            eq(reports.workspaceId, ws.id),
+            sql`${reports.data}->>'idempotencyKey' = ${idempotencyKey}`,
+          ),
+        )
+        .limit(1);
 
-      const alreadyScanned = existing.some((r) => {
-        const data = r as unknown as { id: string };
-        // Verificamos en el campo data el idempotencyKey (almacenado como metadata).
-        return false; // Se hace via el campo data.idempotencyKey abajo.
-      });
-
-      // Idempotency más precisa: buscar en la data del report el key.
-      const existingWithKey = await db
-        .select({ id: reports.id, data: reports.data })
-        .from(reports)
-        .where(eq(reports.workspaceId, ws.id))
-        .orderBy(desc(reports.createdAt))
-        .limit(50);
-
-      const isDuplicate = existingWithKey.some((r) => {
-        const d = r.data as Record<string, unknown>;
-        return d?.idempotencyKey === idempotencyKey;
-      });
-
-      if (isDuplicate) {
+      if (duplicado.length > 0) {
         summary.push({
           workspaceId: ws.id,
           periodId: p.id,
