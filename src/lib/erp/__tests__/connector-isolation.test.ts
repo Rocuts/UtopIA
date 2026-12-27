@@ -12,6 +12,12 @@ import { OracleFusionConnector } from '../providers/oracle-fusion';
 import type { BaseERPConnector } from '../connector';
 import type { ERPCredentials, ERPProvider } from '../types';
 
+// Los conectores salen por `fetchPublic` (conexión vigilada); estas pruebas
+// simulan esa frontera con el `fetch` global que cada caso sustituye.
+vi.mock('@/lib/security/ssrf-fetch', () => ({
+  fetchPublic: (url: string, init?: RequestInit) => fetch(url, init),
+}));
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 }

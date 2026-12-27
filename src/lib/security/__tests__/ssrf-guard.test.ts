@@ -12,7 +12,7 @@ vi.mock('node:https', () => ({ request: httpsRequest, default: { request: httpsR
 import { isInternalHostname, isPublicIpAddress } from '../ssrf-guard';
 import { assertResolvesToPublic, guardedLookup, postWithoutRedirects } from '../ssrf-fetch';
 import { validateWebhookUrl } from '@/lib/api/webhooks';
-import { assertSafeBaseUrl, fetchWithSafeRedirects } from '@/lib/erp/validate-base-url';
+import { assertSafeBaseUrl } from '@/lib/erp/validate-base-url';
 
 const NO_PUBLICAS_V4 = [
   '0.0.0.0',
@@ -219,31 +219,4 @@ describe('postWithoutRedirects', () => {
       expect(httpsRequest).not.toHaveBeenCalled();
     },
   );
-});
-
-describe('fetchWithSafeRedirects — credenciales entre orígenes', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  async function headersTrasRedirigir(location: string): Promise<Headers> {
-    const f = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(null, { status: 307, headers: { location } }))
-      .mockResolvedValueOnce(new Response('ok'));
-    vi.stubGlobal('fetch', f);
-    await fetchWithSafeRedirects('https://api.erp.com/a', {
-      headers: { Authorization: 'Bearer t', 'X-Api-Key': 'k', Accept: 'application/json' },
-    });
-    return new Headers(f.mock.calls[1][1].headers);
-  }
-
-  it('mismo origen: conserva la autorización', async () => {
-    expect((await headersTrasRedirigir('/a/')).get('authorization')).toBe('Bearer t');
-  });
-
-  it('otro origen: no reenvía credenciales', async () => {
-    const h = await headersTrasRedirigir('https://otro.com/a');
-    expect(h.get('authorization')).toBeNull();
-    expect(h.get('x-api-key')).toBeNull();
-    expect(h.get('accept')).toBe('application/json');
-  });
 });

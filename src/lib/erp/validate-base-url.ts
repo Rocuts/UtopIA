@@ -1,14 +1,7 @@
-// NOTA (auditoría OWASP 2026-08): este módulo tenía `import 'server-only'`. Hubo
-// que retirarlo cuando los conectores ERP pasaron a auto-validar sus destinos:
-// `sap-s4hana.ts` (y sus hermanos) entran en el grafo de cliente por la cadena
-// registry → adapter → service → kpis/live → ExecutiveDashboard, así que el
-// marcador rompía el build del bundle de navegador.
-//
-// Retirarlo es seguro AQUÍ: el módulo no lee `process.env`, no toca la DB y no
-// contiene secretos — es aritmética de rangos IP y parsing de URL. Lo que sí
-// señala es un problema de fondo preexistente: los conectores ERP no deberían
-// estar en el bundle del cliente. Mientras esa cadena no se corte, cualquier
-// `server-only` que se añada bajo `src/lib/erp/` volverá a romper el build.
+// Sólo servidor: `fetchWithSafeRedirects` abre conexiones con `node:https`. Los
+// conectores ERP ya no forman parte del grafo del cliente (lo comprueba
+// `__tests__/grafo-cliente.test.ts`); si un componente vuelve a alcanzarlos, el
+// build del navegador fallará por `node:https`.
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -27,6 +20,7 @@
 // webhooks del API v1.
 // ---------------------------------------------------------------------------
 
+import { fetchPublic } from '@/lib/security/ssrf-fetch';
 import { isInternalHostname, isPublicIpAddress, normalizeHostname } from '@/lib/security/ssrf-guard';
 
 /**
@@ -151,7 +145,8 @@ function withoutCredentials(init: RequestInit): RequestInit {
 }
 
 /**
- * `fetch` que sigue redirecciones pasando cada destino por `assertSafeBaseUrl`.
+ * `fetch` que sigue redirecciones pasando cada destino por `assertSafeBaseUrl`
+ * y abriendo cada salto con `fetchPublic`, que valida la dirección al conectar.
  * Úsalo en todo fetch de conector ERP hacia una URL derivada de input del cliente.
  */
 export async function fetchWithSafeRedirects(
@@ -162,12 +157,14 @@ export async function fetchWithSafeRedirects(
   let currentInit: RequestInit = { ...init, redirect: 'manual' };
 
   for (let hop = 0; ; hop++) {
-    const res = await fetch(currentUrl, currentInit);
+    const res = await fetchPublic(currentUrl, currentInit);
 
     const location = isRedirectStatus(res.status)
       ? res.headers.get('location')
       : null;
     if (!location) return res;
+    // El cuerpo de un salto intermedio no se usa: se cierra esa conexión.
+    await res.body?.cancel();
 
     if (hop >= MAX_REDIRECT_HOPS) {
       throw new Error(

@@ -11,6 +11,12 @@ import { SiigoNubeConnector } from '../providers/siigo-nube';
 import { ERPSessionStore, sharedERPSessionStore } from '../session-store';
 import type { ERPCredentials } from '../types';
 
+// Los conectores salen por `fetchPublic` (conexión vigilada); estas pruebas
+// simulan esa frontera con el `fetch` global que cada caso sustituye.
+vi.mock('@/lib/security/ssrf-fetch', () => ({
+  fetchPublic: (url: string, init?: RequestInit) => fetch(url, init),
+}));
+
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 
