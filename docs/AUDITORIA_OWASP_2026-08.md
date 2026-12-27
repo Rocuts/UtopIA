@@ -141,7 +141,6 @@ Segunda pasada, contrastada con OWASP Top 10 (2025). Sólo se lista lo corregido
 
 - CI con token de sólo lectura, `npm audit` crítico de producción como puerta, SBOM CycloneDX,
   CodeQL y Dependabot agrupado.
-- `SECURITY.md` y `/.well-known/security.txt`.
 
 ### Archivos y cuerpos (A06 / A08)
 
