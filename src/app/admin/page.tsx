@@ -1,6 +1,7 @@
 'use client';
 
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { ShieldCheck, Terminal } from 'lucide-react';
 
 // Panel administrativo separado del workspace. NO indexar.
@@ -47,7 +48,7 @@ export default function AdminPage() {
       <div className="max-w-6xl mx-auto space-y-6">
 
         {/* Back link */}
-        <a
+        <Link
           href="/workspace"
           className="inline-flex items-center gap-2 text-n-600 hover:text-n-1000 text-sm transition-colors"
         >
@@ -55,7 +56,7 @@ export default function AdminPage() {
             <path d="M19 12H5M12 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
           Volver al Comando
-        </a>
+        </Link>
 
         {/* Page header */}
         <div className="pb-2">

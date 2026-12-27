@@ -22,6 +22,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { dict } from '@/lib/i18n/dictionaries';
 import { useIntakePersistence } from './useIntakePersistence';
 import { IntakePreview } from './IntakePreview';
+import { SupportDocsNote } from './SupportDocsNote';
 import { useDocumentExtraction, type FieldConfidence } from './useDocumentExtraction';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -453,13 +454,7 @@ export function DianDefenseIntake() {
         <h3 className="text-sm font-semibold text-n-900 mb-1">{c.supportDocsTitle}</h3>
         <p className="text-xs text-n-700">{t.docsDesc}</p>
       </div>
-      <FileUploadZone
-        onUpload={async (_file: File) => { await new Promise((resolve) => setTimeout(resolve, 800)); }}
-        label={t.docsLabel}
-        sublabel={c.fileTypesHint}
-        accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.jpg,.jpeg,.png"
-        maxSizeMB={100}
-      />
+      <SupportDocsNote documents={t.docsLabel}>{c.supportDocsInChat}</SupportDocsNote>
     </div>
   );
 

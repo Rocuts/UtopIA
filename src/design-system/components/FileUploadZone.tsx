@@ -115,16 +115,15 @@ export function FileUploadZone({
         onClick={() => !disabled && inputRef.current?.click()}
         className={cn(
           'relative rounded-lg border-2 border-dashed p-8 text-center cursor-pointer transition-all',
-          state === 'dragover' && 'border-[#D4A017] bg-[#FEF9EC]',
-          state === 'uploading' && 'border-[#D4A017] bg-[#FEF9EC]/50 pointer-events-none',
+          state === 'dragover' && 'border-[#D4A017] bg-gold-500/10',
+          state === 'uploading' && 'border-[#D4A017] bg-gold-500/10 pointer-events-none',
           state === 'success' && 'border-[#22C55E] bg-[#F0FDF4]',
           state === 'error' && 'border-[#EF4444] bg-[#FEF2F2]',
-          state === 'idle' && 'border-[#e5e5e5] hover:border-[#D4A017] hover:bg-[#FEF9EC]/30',
+          state === 'idle' && 'border-[#e5e5e5] hover:border-[#D4A017] hover:bg-gold-500/5',
           disabled && 'opacity-50 pointer-events-none',
         )}
         role="button"
         tabIndex={0}
-        aria-label={label}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputRef.current?.click(); } }}
       >
         <input
@@ -217,7 +216,7 @@ export function FileUploadZone({
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); removeFile(f.name); }}
-                className="p-0.5 text-n-600 hover:text-danger transition-colors"
+                className="p-1.5 text-n-600 hover:text-danger transition-colors"
                 aria-label={`Remover ${f.name}`}
               >
                 <X className="w-3 h-3" />

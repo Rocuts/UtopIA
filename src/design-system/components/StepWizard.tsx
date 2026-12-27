@@ -72,7 +72,7 @@ export function StepWizard({
                         'w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition-colors',
                         i < currentStep && 'bg-[#0a0a0a] text-white',
                         i === currentStep && 'bg-[#D4A017] text-white',
-                        i > currentStep && 'bg-[#f5f5f5] text-[#a3a3a3] border border-[#e5e5e5]',
+                        i > currentStep && 'bg-n-100 text-n-600 border border-n-200',
                       )}
                     >
                       {i < currentStep ? '\u2713' : i + 1}
@@ -80,7 +80,7 @@ export function StepWizard({
                     <span
                       className={cn(
                         'text-xs font-medium hidden sm:block truncate',
-                        i === currentStep ? 'text-[#0a0a0a]' : 'text-[#a3a3a3]',
+                        i === currentStep ? 'text-n-1000' : 'text-n-600',
                       )}
                     >
                       {step.label}
@@ -133,8 +133,8 @@ export function StepWizard({
           className={cn(
             'flex items-center gap-1.5 px-4 py-2 rounded text-sm font-medium transition-colors',
             isFirst
-              ? 'text-[#d4d4d4] cursor-not-allowed'
-              : 'text-[#525252] hover:bg-[#fafafa]',
+              ? 'text-n-600 cursor-not-allowed'
+              : 'text-n-700 hover:bg-n-100',
           )}
         >
           <ChevronLeft className="w-4 h-4" />
@@ -150,7 +150,7 @@ export function StepWizard({
               'flex items-center gap-1.5 px-6 py-2.5 rounded text-sm font-semibold transition-colors',
               current.isValid
                 ? 'bg-[#D4A017] hover:bg-[#A87C10] text-white'
-                : 'bg-[#e5e5e5] text-[#a3a3a3] cursor-not-allowed',
+                : 'bg-n-100 text-n-600 cursor-not-allowed',
             )}
           >
             <Rocket className="w-4 h-4" />
@@ -165,7 +165,7 @@ export function StepWizard({
               'flex items-center gap-1.5 px-5 py-2 rounded text-sm font-medium transition-colors',
               current.isValid
                 ? 'bg-[#0a0a0a] hover:bg-[#262626] text-white'
-                : 'bg-[#e5e5e5] text-[#a3a3a3] cursor-not-allowed',
+                : 'bg-n-100 text-n-600 cursor-not-allowed',
             )}
           >
             {t.next}
