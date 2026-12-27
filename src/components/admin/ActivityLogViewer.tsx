@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { CAMPO, ENLACE, ETIQUETA, FOCO } from '@/components/privacy/estilos';
 import { Button } from '@/components/ui/Button';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 
 // ── Tipos (espejo de la respuesta del endpoint) ────────────────────────────
 
@@ -183,11 +184,8 @@ export function ActivityLogViewer({
     : null;
 
   // Auto-refresh sólo en la primera página (no interrumpe la paginación).
-  useEffect(() => {
-    if (!autoRefresh || page !== 0) return;
-    const id = setInterval(() => void reload({ silent: true }), AUTO_REFRESH_MS);
-    return () => clearInterval(id);
-  }, [autoRefresh, page, reload]);
+  const refreshSilently = useCallback(() => void reload({ silent: true }), [reload]);
+  useVisibleInterval(refreshSilently, autoRefresh && page === 0 ? AUTO_REFRESH_MS : null);
 
   const events = data?.events ?? [];
   const total = data?.total ?? 0;

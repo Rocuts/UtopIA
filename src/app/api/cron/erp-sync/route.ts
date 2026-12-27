@@ -2,7 +2,7 @@
  * GET /api/cron/erp-sync
  *
  * Vercel Cron polling job for ERPs that do NOT support push webhooks.
- * Runs every 2 hours (schedule configured in vercel.ts).
+ * Sin horario en vercel.ts: mientras no guarde nada (ver abajo) sólo gastaría base.
  *
  * Auth: `Authorization: Bearer ${CRON_SECRET}` only (checkCronAuth, timing-safe).
  * The `x-vercel-cron-id` header is NOT trusted — it's a plain request header

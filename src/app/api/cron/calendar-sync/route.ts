@@ -1,7 +1,7 @@
 /**
  * CRON — Calendar Sync (DIAN)
  * ===========================
- * Schedule:  0 11 * * *  (UTC)  ≡  06:00 COT (Bogotá UTC-5, sin DST)
+ * Schedule:  1 9 * * *  (UTC)  ≡  04:01 COT (Bogotá UTC-5, sin DST)
  * Auth:      Vercel Cron envía `Authorization: Bearer ${CRON_SECRET}`.
  * Persist:   Postgres (Neon) — tabla `verifiedCalendars`.
  *

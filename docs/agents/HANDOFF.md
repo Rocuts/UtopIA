@@ -93,6 +93,8 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
    en una transacción lo que falte de 0000–0025 y el índice de 0020, deja al día el registro y desde ahí `db:migrate`
    sirve. Hasta aplicar la 0024 `/api/privacidad/*` responde 503 y no queda constancia de las autorizaciones; sin la
    0023 falla la lectura de `workspaces`. Qué garantiza: `src/lib/db/actualizar-base.ts`.
+   Costo: la base duerme tras 5 minutos sin uso. Las tareas diarias van juntas (`vercel.ts`) y nada debe consultar
+   desde una pestaña oculta (`src/hooks/useVisibleInterval.ts`). En pruebas basta el plan gratuito de Neon.
 2. `npm run db:seed-tax-rules` (antes fallaba siempre), `npm run db:seed-calendar` y `npm run db:ingest`.
 3. Cifrado: con este código en **todos** los entornos, seguir `docs/security/CRIPTOGRAFIA_POSCUANTICA.md`. Respaldar la
    semilla antes de usarla; perderla hace irrecuperable lo cifrado con ella. Esperar 30 horas antes de recifrar.

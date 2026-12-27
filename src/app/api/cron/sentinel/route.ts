@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// /api/cron/sentinel — Ejecutor periódico del Sentinel (cada 6h en producción).
+// /api/cron/sentinel — Ejecutor periódico del Sentinel (una vez al día en producción).
 // ---------------------------------------------------------------------------
 // Vercel Cron lo invoca con header `x-vercel-cron-id`. Itera todos los
 // workspaces con periodos abiertos y dispara `runSentinelCheck` por cada uno.

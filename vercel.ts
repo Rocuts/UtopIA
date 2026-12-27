@@ -95,21 +95,23 @@ export const config: VercelConfig = {
 
   // Cron jobs (production deployment only). Endpoints under /api/cron/* are
   // exempted from the proxy CSRF check (see src/proxy.ts CSRF_ALLOWLIST).
+  //
+  // Las diarias van seguidas a propósito: Neon cobra por el tiempo que la base
+  // pasa despierta y la duerme tras 5 minutos sin uso, así que juntas la
+  // despiertan una sola vez. Antes de separar una o repetirla en el día, cuente
+  // ese costo.
   crons: [
-    { path: '/api/cron/calendar-sync', schedule: '0 11 * * *' },
     // WS5: 1ro de cada mes a las 06:00 UTC = 01:00 Colombia (UTC-5).
     { path: '/api/cron/monthly-close', schedule: '0 6 1 * *' },
-    // D5.3: escaneo forense nocturno — 04:00 UTC = 23:00 Colombia (UTC-5).
-    { path: '/api/cron/anomaly-detection', schedule: '0 4 * * *' },
-    // Ola Élite Sentinel: cada 6 horas — chequea los 4 triggers de pilares
-    // y escala alerts >48h sin acción. Suficiente cadencia para insights
-    // financieros (no necesita real-time).
-    { path: '/api/cron/sentinel', schedule: '0 */6 * * *' },
-    // ERP polling sync: cada 2 horas — ERPs sin push nativo (Alegra, Helisa,
-    // World Office, ContaPyme). Horario laboral en Colombia: 06:00-22:00 COT.
-    { path: '/api/cron/erp-sync', schedule: '0 */2 * * *' },
-    // Macro Colombia: 12:00 UTC = 07:00 COT (antes de apertura mercados).
-    // Actualiza IPC (DANE), TRM y Tasa BanRep desde datos.gov.co.
-    { path: '/api/cron/macro-refresh', schedule: '0 12 * * *' },
+    // Diarias, desde las 09:00 UTC = 04:00 Colombia.
+    // Macro Colombia: IPC (DANE), TRM y Tasa BanRep desde datos.gov.co.
+    { path: '/api/cron/macro-refresh', schedule: '0 9 * * *' },
+    { path: '/api/cron/calendar-sync', schedule: '1 9 * * *' },
+    // Sentinel: evalúa los pilares y escala alertas con más de 48 h sin acción.
+    { path: '/api/cron/sentinel', schedule: '2 9 * * *' },
+    // D5.3: escaneo forense.
+    { path: '/api/cron/anomaly-detection', schedule: '3 9 * * *' },
+    // `/api/cron/erp-sync` no se programa: mientras la importación no guarde
+    // nada sólo comprueba credenciales, y despertaba la base cada 2 horas.
   ],
 };

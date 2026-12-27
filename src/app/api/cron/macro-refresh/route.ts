@@ -1,6 +1,6 @@
 /**
  * Cron: actualización diaria de factores macro Colombia.
- * Schedule: 0 12 * * * (12:00 UTC = 07:00 COT) — definido en vercel.ts.
+ * Schedule: 0 9 * * * (09:00 UTC = 04:00 COT) — definido en vercel.ts.
  *
  * Auth: Bearer ${CRON_SECRET} — Vercel inyecta este header automáticamente
  * en los cron jobs (verifica contra process.env.CRON_SECRET).

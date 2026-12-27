@@ -1,11 +1,12 @@
 'use client';
 
-/** Campana de la cabecera: cuenta las alertas pendientes (cada 60 s) y abre la bandeja. */
+/** Campana de la cabecera: cuenta las alertas pendientes (al entrar y cada hora) y abre la bandeja. */
 
 import { useCallback, useEffect, useState } from 'react';
 
 import { BellIcon } from '@/components/ui/icons';
 import { useLanguage } from '@/context/LanguageContext';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { cn } from '@/lib/utils';
 
 import { InsightInbox } from './InsightInbox';
@@ -15,7 +16,8 @@ interface CountResponse {
   pendingCritical: number;
 }
 
-const POLL_INTERVAL_MS = 60_000;
+/** Las alertas nacen en la revisión diaria: consultar más seguido sólo gasta base de datos. */
+const REFRESH_MS = 60 * 60_000;
 
 export function InsightInboxButton({ className }: { className?: string }) {
   const { t } = useLanguage();
@@ -37,9 +39,8 @@ export function InsightInboxButton({ className }: { className?: string }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchCounts();
-    const interval = setInterval(fetchCounts, POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
   }, [fetchCounts]);
+  useVisibleInterval(fetchCounts, REFRESH_MS);
 
   const total = counts.pendingTotal;
 

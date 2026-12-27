@@ -1,7 +1,7 @@
 /**
  * CRON — Forensic Anomaly Detection (D5.3)
  * ==========================================
- * Schedule:  0 4 * * *  (UTC)  ≡  23:00 COT (Bogotá UTC-5)
+ * Schedule:  3 9 * * *  (UTC)  ≡  04:03 COT (Bogotá UTC-5)
  * Auth:      Vercel Cron envía `Authorization: Bearer ${CRON_SECRET}`.
  * Flag:      UTOPIA_ENABLE_ANOMALY_DETECTION=true (OFF por defecto).
  *
