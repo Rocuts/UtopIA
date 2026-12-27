@@ -39,6 +39,13 @@ import {
   parseIcaPorMilInput,
   parseMarginInput,
 } from '@/components/workspace/pyme/regimen-display';
+import {
+  ANIO_REFERENCIA,
+  VIGENCIA_COPY,
+  conAnio,
+  motivosND,
+} from '@/components/workspace/pyme/vigencia-copy';
+import { anioBogota } from '@/data/calendars/vigencia';
 import { PymeSubpageShell } from '@/components/workspace/pyme/PymeSubpageShell';
 import { usePymeDeadlines } from '@/components/workspace/pyme/usePymeData';
 
@@ -128,8 +135,14 @@ function BalanzaCard({
 // ─── View ────────────────────────────────────────────────────────────────────
 
 export function MisPagosView() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const pt = t.pyme.pagos;
+  const vt = VIGENCIA_COPY[language];
+  // Año gravable en curso; las reglas de 2026 sólo se ven si el usuario las pide.
+  const anioActual = anioBogota();
+  const [verReferencia, setVerReferencia] = useState(false);
+  const anioGravable = verReferencia ? ANIO_REFERENCIA : anioActual;
+  const esReferencia = anioGravable !== anioActual;
   const [open, setOpen] = useState(false);
   const [monthly, setMonthly] = useState(8_166_000);
   const [saving, setSaving] = useState(false);
@@ -151,9 +164,19 @@ export function MisPagosView() {
     semaforo,
     ordinarioDisponible,
     advertencias,
-  } = useTaxCalculator(annual, { group: 'tiendas', margin, icaRate, tipoContribuyente: tipo });
+    estado,
+    motivo,
+    avisos,
+  } = useTaxCalculator(annual, {
+    group: 'tiendas',
+    margin,
+    icaRate,
+    tipoContribuyente: tipo,
+    anioGravable,
+  });
+  const esND = estado === 'nd';
   const faltantes = faltantesOrdinario({ margin, icaRate }, pt);
-  const ordinarioNote = ordinarioDisponible
+  const ordinarioNote = esND ? undefined : ordinarioDisponible
     ? tipo === 'persona_juridica'
       ? pt.baseLegalPJ
       : pt.baseLegalPN
@@ -163,7 +186,7 @@ export function MisPagosView() {
   // Optar por el SIMPLE es IRREVOCABLE durante el año gravable (Art. 909 E.T.),
   // así que en ese caso la pantalla NO señala ganador ni promete ahorro.
   const rstWin = recommended === 'RST';
-  const savingsRounded = Math.round(savings / 1000) * 1000;
+  const savingsRounded = Math.round((savings ?? 0) / 1000) * 1000;
 
   // Precarga el último cálculo guardado del workspace (Ola 8 — historial en
   // pyme_tax_calculations). Si nunca guardó, el slider queda en el default.
@@ -193,6 +216,8 @@ export function MisPagosView() {
   }, []);
 
   const saveCalculation = async () => {
+    // El historial no guarda el año gravable: sólo entra el del año en curso.
+    if (!comparable || esReferencia || !semaforo) return;
     setSaving(true);
     try {
       const res = await fetch('/api/pyme/tax-calculations', {
@@ -325,6 +350,38 @@ export function MisPagosView() {
 
       {open && (
         <div id="balanza-panel" className="animate-elite-fade">
+          {esND && (
+            <div role="status" className="mb-3.5 rounded-xl border border-n-300 bg-n-100 px-5 py-4">
+              <div className="text-[15px] font-bold text-n-1000">{conAnio(vt.ndTitulo, anioGravable)}</div>
+              <p className="mt-0.5 text-sm text-n-700">{conAnio(vt.ndCuerpo, anioGravable)}</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-snug text-n-700">
+                {motivosND({ motivo, avisos }, language).map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => setVerReferencia(true)}
+                className="mt-3 inline-flex h-9 items-center rounded-md border border-n-300 bg-n-0 px-3 text-sm font-semibold text-n-800 transition-colors hover:text-n-1000 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-area-pyme"
+              >
+                {conAnio(vt.verReferencia, ANIO_REFERENCIA)}
+              </button>
+            </div>
+          )}
+          {esReferencia && (
+            <div role="status" className="mb-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-n-300 bg-n-100 px-5 py-3.5">
+              <span className="text-sm font-semibold text-n-1000">
+                {conAnio(vt.rotulo, anioGravable, anioActual)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setVerReferencia(false)}
+                className="inline-flex h-9 items-center rounded-md border border-n-300 bg-n-0 px-3 text-sm font-semibold text-n-800 transition-colors hover:text-n-1000 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-area-pyme"
+              >
+                {conAnio(vt.volver, anioActual)}
+              </button>
+            </div>
+          )}
           {/* Calculadora */}
           <div className="mb-3.5 rounded-xl border border-area-pyme/35 bg-n-0 px-5 py-4">
             <div className="flex items-center justify-between text-sm font-semibold text-n-800">
@@ -386,6 +443,7 @@ export function MisPagosView() {
             <p className="mt-2 text-xs text-n-600">{pt.inputsHelp}</p>
 
             {/* Semáforo */}
+            {semaforo && (
             <div className="mt-4">
               <div className="h-2.5 overflow-hidden rounded-full bg-n-100">
                 <div
@@ -401,18 +459,20 @@ export function MisPagosView() {
                 Sus ventas: {pesos(annual)} · Tope: {pesos(semaforo.tope)}
               </div>
             </div>
+            )}
           </div>
 
           {/* Balanza RST vs Ordinario */}
           <div className="grid grid-cols-1 gap-3.5 min-[521px]:grid-cols-2">
             <BalanzaCard
               title="Régimen Simple (RST)"
-              value={fmtM(rst)}
+              value={rst === null ? pt.notAvailable : fmtM(rst)}
+              nd={rst === null}
               win={comparable && rstWin}
             />
             <BalanzaCard
               title="Régimen Ordinario"
-              value={ordinarioDisponible ? fmtM(ordinario) : pt.notAvailable}
+              value={ordinarioDisponible && ordinario !== null ? fmtM(ordinario) : pt.notAvailable}
               nd={!ordinarioDisponible}
               note={ordinarioNote}
               win={comparable && !rstWin}
@@ -433,7 +493,7 @@ export function MisPagosView() {
                 </div>
               </div>
             </div>
-          ) : (
+          ) : esND ? null : (
             <div className="mt-3.5 flex items-center gap-3.5 rounded-xl border border-n-300 bg-n-100 px-5 py-4">
               <PiggyBank className="h-6 w-6 shrink-0 text-n-600" strokeWidth={1.75} aria-hidden="true" />
               <div>
@@ -462,16 +522,20 @@ export function MisPagosView() {
 
           {/* Guardar en el historial */}
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={saveCalculation}
-              disabled={saving || !comparable}
-              className="inline-flex h-10 items-center gap-2 rounded-md border border-area-pyme/40 px-4 text-sm font-semibold text-[#2A5E1F] transition-colors hover:bg-area-pyme/10 disabled:cursor-not-allowed disabled:opacity-60 dark:text-area-pyme focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-area-pyme"
-            >
-              <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              {saving ? 'Guardando…' : 'Guardar cálculo'}
-            </button>
-            {!comparable && <span className="text-xs text-n-600">{pt.saveDisabled}</span>}
+            {esReferencia ? (
+              <span className="text-xs text-n-600">{vt.noGuardar}</span>
+            ) : (
+              <button
+                type="button"
+                onClick={saveCalculation}
+                disabled={saving || !comparable}
+                className="inline-flex h-10 items-center gap-2 rounded-md border border-area-pyme/40 px-4 text-sm font-semibold text-[#2A5E1F] transition-colors hover:bg-area-pyme/10 disabled:cursor-not-allowed disabled:opacity-60 dark:text-area-pyme focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-area-pyme"
+              >
+                <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                {saving ? 'Guardando…' : 'Guardar cálculo'}
+              </button>
+            )}
+            {!comparable && !esND && !esReferencia && <span className="text-xs text-n-600">{pt.saveDisabled}</span>}
             {savedAt && (
               <span className="text-xs text-n-500">
                 Último guardado:{' '}

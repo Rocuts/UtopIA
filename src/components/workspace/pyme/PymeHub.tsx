@@ -42,7 +42,10 @@ import { useSyncExternalStore } from 'react';
 import { useSyncStatus } from '@/hooks/pyme/useSyncStatus';
 import { cn } from '@/lib/utils';
 import { formatPesosInteger } from '@/lib/format/cop';
-import { umbralNoResponsableIvaInc } from '@/lib/tax/taxCalculator';
+import { AnioGravableNoDisponibleError, umbralNoResponsableIvaInc } from '@/lib/tax/taxCalculator';
+import { fechaBogota } from '@/data/calendars/vigencia';
+import { useLanguage } from '@/context/LanguageContext';
+import { VIGENCIA_COPY, conAnio } from '@/components/workspace/pyme/vigencia-copy';
 import { AreaFX } from '@/components/workspace/AreaFX';
 import {
   usePymeBook,
@@ -157,16 +160,27 @@ const QUICK_CARDS: QuickCard[] = [
 // Component
 // ---------------------------------------------------------------------------
 
+/** Umbral de IVA/INC del año en pesos; `null` si aún no hay UVT oficial. */
+function umbralIvaDelAnio(anio: number): number | null {
+  try {
+    return umbralNoResponsableIvaInc(anio);
+  } catch (e) {
+    if (e instanceof AnioGravableNoDisponibleError) return null;
+    throw e;
+  }
+}
+
 export function PymeHub() {
+  const { language } = useLanguage();
   const greetingSlot = useGreetingSlot();
   const greeting = GREETING[greetingSlot];
 
-  const now = new Date();
+  const [anio, mes] = fechaBogota().split('-').map(Number);
   const { book, loading: bookLoading } = usePymeBook();
   const { summary, loading: summaryLoading } = usePymeSummary(
     book?.id ?? null,
-    now.getFullYear(),
-    now.getMonth() + 1,
+    anio,
+    mes,
   );
   const { upcoming, loading: deadlinesLoading } = usePymeDeadlines();
 
@@ -174,8 +188,8 @@ export function PymeHub() {
   // Umbral de NO responsable de IVA / INC (3.500 UVT). No es el tope del
   // Régimen Simple: superarlo obliga a inscribirse como responsable de IVA,
   // no a cambiar de régimen.
-  const umbralIva = umbralNoResponsableIvaInc();
-  const ivaFraction = summary ? Math.min(summary.yearIngresos / umbralIva, 1) : 0;
+  const umbralIva = umbralIvaDelAnio(anio);
+  const ivaFraction = summary && umbralIva !== null ? Math.min(summary.yearIngresos / umbralIva, 1) : 0;
   const semaforoLevel: 'verde' | 'amarillo' | 'rojo' =
     ivaFraction >= 1 ? 'rojo' : ivaFraction >= 0.8 ? 'amarillo' : 'verde';
 
@@ -419,7 +433,24 @@ export function PymeHub() {
           ¿Cómo voy con los impuestos?
         </h2>
         <div className="rounded-xl border border-area-pyme/20 bg-area-pyme/[0.04] p-6">
-          {dataReady ? (
+          {dataReady && umbralIva === null ? (
+            <div className="flex items-start gap-4">
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-n-100 text-n-600">
+                <AlertTriangle className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+              </span>
+              <div>
+                <div className="text-lg font-semibold text-n-1000">
+                  {conAnio(VIGENCIA_COPY[language].ivaNdTitulo, anio)}
+                </div>
+                <div className="mt-1 text-sm text-n-700">
+                  {conAnio(VIGENCIA_COPY[language].ivaNdCuerpo, anio)}
+                </div>
+                <div className="mt-2 text-xs text-n-600">
+                  Sus ventas del año: {copM(summary!.yearIngresos)}
+                </div>
+              </div>
+            </div>
+          ) : dataReady && umbralIva !== null ? (
             <>
               {/* Lamp + text */}
               <div className="flex items-start gap-4">

@@ -3,7 +3,7 @@
 /**
  * useTaxCalculator — hook React sobre src/lib/tax/taxCalculator.
  *
- * Envuelve `compare()` (SIMPLE vs Ordinario + semáforos) en un useMemo.
+ * Envuelve `compararRegimenes()` (SIMPLE vs Ordinario + semáforos) en un useMemo.
  * Port del archivo de referencia del handoff
  * (handoff/1-1/project/handoff/useTaxCalculator.js).
  *
@@ -15,16 +15,22 @@
  * UI debe mostrar N/D con `ordinarioMotivoND` en lugar de la cifra ordinaria
  * (auditoría 2026-09, tributario-calc-11). Ver la cabecera de
  * src/lib/tax/taxCalculator.ts.
+ *
+ * AÑO GRAVABLE: por defecto el año en curso en Colombia. Si ese año no tiene
+ * reglas verificadas (2027: Ley 2646 de 2026) `estado` es 'nd', las cifras son
+ * `null` y `motivo` explica por qué; nunca se calcula con otro año en silencio.
  */
 
 import { useMemo } from 'react';
 import {
-  compare,
+  compararRegimenes,
   type CompareResult,
   type RstGroup,
   type Semaforo,
   type TipoContribuyenteRenta,
 } from '@/lib/tax/taxCalculator';
+import { anioBogota } from '@/data/calendars/vigencia';
+import type { AvisoVigencia } from '@/lib/normativa/reformas/ley-2646-2026';
 
 export interface UseTaxCalculatorOptions {
   group?: RstGroup;
@@ -35,34 +41,41 @@ export interface UseTaxCalculatorOptions {
   icaRate?: number;
   /** Persona natural (Art. 241 E.T.) o jurídica (Art. 240 E.T.). */
   tipoContribuyente?: TipoContribuyenteRenta;
+  /** Año gravable. Por defecto, el año en curso en Colombia. */
+  anioGravable?: number;
 }
 
 export interface UseTaxCalculatorReturn {
-  result: CompareResult;
-  rst: number;
-  ordinario: number;
+  /** 'nd' ⇒ el año no tiene reglas verificadas: mostrar `motivo`, sin cifras. */
+  estado: 'liquidado' | 'nd';
+  anioGravable: number;
+  motivo: string | null;
+  avisos: readonly AvisoVigencia[];
+  result: CompareResult | null;
+  rst: number | null;
+  ordinario: number | null;
   /** `null` cuando falta un dato verificado del usuario — ver cabecera. */
   recommended: 'RST' | 'Ordinario' | null;
   /** `false` cuando `recommended` es null: la comparación no es concluyente. */
   comparable: boolean;
-  savings: number;
+  savings: number | null;
   /** Semáforo de pertenencia al SIMPLE (tope 100.000 UVT, Art. 905 E.T.). */
-  semaforo: Semaforo;
+  semaforo: Semaforo | null;
   /** false ⇒ mostrar N/D con `ordinarioMotivoND` en lugar de `ordinario`. */
   ordinarioDisponible: boolean;
   ordinarioMotivoND: string | null;
   /** Rótulo de la tarifa de renta aplicada (Art. 241 PN / Art. 240 PJ). */
-  ordinarioBaseLegal: string;
+  ordinarioBaseLegal: string | null;
   advertencias: string[];
 }
 
 /**
  * @param annualSales Ventas anuales en COP.
- * @param opts        { group, margin, aportesPension, icaRate, tipoContribuyente }
+ * @param opts        { group, margin, aportesPension, icaRate, tipoContribuyente, anioGravable }
  *
  * Ejemplo:
  *   const { rst, ordinarioDisponible, ordinarioMotivoND, semaforo } =
- *     useTaxCalculator(97_992_000, { group: 'tiendas' });
+ *     useTaxCalculator(97_992_000, { group: 'tiendas', anioGravable: 2026 });
  *   // Sin margen ni tarifa de ICA → ordinarioDisponible === false: la UI
  *   // muestra N/D con ordinarioMotivoND y no recomienda régimen.
  *   // semaforo mide el TOPE del SIMPLE (100.000 UVT = $5.237.400.000); los
@@ -74,15 +87,41 @@ export function useTaxCalculator(
   opts: UseTaxCalculatorOptions = {},
 ): UseTaxCalculatorReturn {
   const { group, margin, aportesPension, icaRate, tipoContribuyente } = opts;
-  return useMemo(() => {
-    const result = compare(annualSales || 0, {
+  const anioGravable = opts.anioGravable ?? anioBogota();
+  return useMemo((): UseTaxCalculatorReturn => {
+    const comparacion = compararRegimenes(annualSales || 0, {
       group: group ?? 'tiendas',
       margin,
       aportesPension,
       icaRate,
       tipoContribuyente,
+      anioGravable,
     });
+    if (comparacion.estado === 'nd') {
+      return {
+        estado: 'nd',
+        anioGravable,
+        motivo: comparacion.motivo,
+        avisos: comparacion.avisos,
+        result: null,
+        rst: null,
+        ordinario: null,
+        recommended: null,
+        comparable: false,
+        savings: null,
+        semaforo: null,
+        ordinarioDisponible: false,
+        ordinarioMotivoND: comparacion.motivo,
+        ordinarioBaseLegal: null,
+        advertencias: [],
+      };
+    }
+    const result = comparacion.resultado;
     return {
+      estado: 'liquidado',
+      anioGravable,
+      motivo: null,
+      avisos: [],
       result,
       rst: result.rst,
       ordinario: result.ordinario,
@@ -95,7 +134,7 @@ export function useTaxCalculator(
       ordinarioBaseLegal: result.ordinarioBaseLegal,
       advertencias: result.advertencias,
     };
-  }, [annualSales, group, margin, aportesPension, icaRate, tipoContribuyente]);
+  }, [annualSales, group, margin, aportesPension, icaRate, tipoContribuyente, anioGravable]);
 }
 
 export default useTaxCalculator;

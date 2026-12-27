@@ -1,30 +1,42 @@
 import { z } from 'zod';
-import { SMMLV_2026 } from '@/lib/tax/taxCalculator';
-
-/** Salario integral mínimo — CST art. 132 (10 SMMLV + 30 % factor prestacional). */
-const SALARIO_INTEGRAL_MIN = 13 * SMMLV_2026;
+import { valorParaLiquidar } from '@/lib/normativa/parametros-anuales';
+import { anioDe, type FechaLike } from '@/lib/payroll/normativa-laboral';
+import { SALARIO_INTEGRAL_MIN_SMMLV } from '@/lib/payroll/prestaciones';
 
 /**
  * Reglas de salario del empleado (auditoría contab-nomina-19): jornada
  * completa ≥ SMMLV (el módulo no modela tiempo parcial) y salario integral
  * ≥ 13 SMMLV sólo para empleados. Se reutiliza en POST y en el PATCH ya
  * combinado con el registro existente.
+ *
+ * El SMMLV es el del año de `fecha` (hoy en Colombia por defecto) y se lee al
+ * validar, no al cargar el módulo: un proceso que cruza el 1 de enero usa el
+ * salario mínimo nuevo.
  */
 export function empleadoSalaryIssues(e: {
   tipo: string;
   salarioCop: number;
   salarioIntegral?: boolean | null;
-}): string[] {
+}, fecha?: FechaLike): string[] {
   const issues: string[] = [];
-  if (e.tipo === 'empleado' && e.salarioCop < SMMLV_2026) {
+  const anio = anioDe(fecha);
+  const smmlv = valorParaLiquidar('SMMLV', anio);
+  if (smmlv === null) {
+    // Sólo el empleado tiene un mínimo que comprobar; el dueño no depende de él.
+    if (e.tipo === 'empleado') {
+      issues.push(`No hay SMMLV registrado para ${anio}: no se puede validar el salario.`);
+    }
+  } else if (e.tipo === 'empleado' && e.salarioCop < smmlv) {
     issues.push(
-      `El salario mensual de un empleado de jornada completa no puede ser inferior al SMMLV (${SMMLV_2026}); tiempo parcial no soportado.`,
+      `El salario mensual de un empleado de jornada completa no puede ser inferior al SMMLV de ${anio} (${smmlv}); tiempo parcial no soportado.`,
     );
   }
   if (e.salarioIntegral) {
     if (e.tipo !== 'empleado') issues.push('El salario integral sólo aplica a empleados.');
-    if (e.salarioCop < SALARIO_INTEGRAL_MIN) {
-      issues.push(`El salario integral no puede ser inferior a 13 SMMLV (${SALARIO_INTEGRAL_MIN}).`);
+    if (smmlv !== null && e.salarioCop < SALARIO_INTEGRAL_MIN_SMMLV * smmlv) {
+      issues.push(
+        `El salario integral no puede ser inferior a 13 SMMLV de ${anio} (${SALARIO_INTEGRAL_MIN_SMMLV * smmlv}).`,
+      );
     }
   }
   return issues;

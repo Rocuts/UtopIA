@@ -25,6 +25,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { authClient } from '@/lib/auth/client';
+import { cifrasLegales } from '@/components/workspace/cifras-legales';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -308,8 +309,13 @@ function IdiomaPanel({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void
         onChange={setLang}
       />
       <SettingRow name={s.idiomaCurrencyLabel} desc={s.idiomaCurrencyDesc} first>
-        <span className="font-mono text-sm text-n-700">$ 1.750.905</span>
+        <span className="font-mono text-sm text-n-700">$ 1.234.567</span>
       </SettingRow>
+      {cifrasLegales(lang).map((c) => (
+        <SettingRow key={c.clave} name={c.nombre} desc={c.detalle}>
+          <span className="font-mono text-sm text-n-700 whitespace-nowrap">{c.valor ?? 'N/D'}</span>
+        </SettingRow>
+      ))}
     </PanelCard>
   );
 }
