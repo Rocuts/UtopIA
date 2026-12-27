@@ -12,14 +12,15 @@
  *   - Validamos que la fuente oficial sigue VIVA y mantiene el formato
  *     esperado (heurística por keywords del Comunicado 128).
  *   - Generamos el calendario derivando cada vencimiento a partir del
- *     N-ésimo día hábil del mes correspondiente, usando el calendario de
- *     festivos colombianos 2026 (ground truth interno).
+ *     N-ésimo día hábil del mes correspondiente, usando los festivos de
+ *     `src/data/calendars/festivos.ts` (fuente única).
  *   - Hash SHA-256 del payload fuente → permite al cron detectar cuándo
  *     la DIAN cambió el comunicado (señal para re-validar manualmente).
  *
  * Los rangos textuales del Comunicado DIAN 128/2025 (ground truth):
  *   - Renta GC C1: feb (10–23), C2 abr (13–27), C3 jun (10–24)
- *   - Renta PJ Decl+C1: may (12–26), C2 jul (9–23)
+ *   - Renta PJ Decl+C1: may (12–26), C2 jul (9–23 en el comunicado; 9–24 desde
+ *     el Comunicado 092 del 2-jul-2026, por el festivo de la Ley 2578 de 2026)
  *   - Renta PN: ago–oct (12 ago – 26 oct), por los DOS últimos dígitos
  *   - IVA Bimestral B1–B6: mar, may, jul, sep, nov, ene'27
  *   - IVA Cuatrimestral C1–C3: may, sep, ene'27
@@ -47,6 +48,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { nesimoDiaHabilDian, tieneCoberturaPlazosDian } from '@/data/calendars/festivos';
 import type { NationalDeadline } from '@/data/calendars/types';
 
 const COMUNICADO_URL =
@@ -63,95 +65,28 @@ const DECREE = 'Decreto 2229 de 2023';
 const COMUNICADO_NOTE =
   'Fecha calculada con la regla del Decreto 2229/2023 — no confrontada con la tabla oficial';
 
-// Días NO hábiles 2026 — usados para calcular días hábiles.
-// Fuente: Ley 51 de 1983 (traslado al lunes) + Ley 35 de 1939 / Ley 43 de 1975.
-const FESTIVOS_2026 = new Set<string>([
-  '2026-01-01', // Año Nuevo
-  '2026-01-12', // Reyes (lun)
-  '2026-03-23', // San José (lun)
-  '2026-04-02', // Jueves Santo
-  '2026-04-03', // Viernes Santo
-  // Día Cívico de la Paz con la Naturaleza — tercer viernes de abril.
-  // Decreto 500 de 2024 (Presidencia de la República), de aplicación anual.
-  // La DIAN confirmó el 4-mar-2026 que, por estar los plazos fijados en DÍAS
-  // HÁBILES (Decreto 2229 de 2023), el 17-abr-2026 no cuenta y CORRE un día
-  // hábil todos los vencimientos posteriores de abril: la 2ª cuota de grandes
-  // contribuyentes pasa de 13–24 abr a 13–27 abr, y la retención del período
-  // marzo/2026 de 13–24 abr a 13–27 abr.
-  // https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=238215
-  // https://incp.org.co/publicaciones/infoincp-publicaciones/impuestos/2026/03/dian-informo-cambios-en-los-plazos-para-declaracion-y-pago-de-algunos-impuestos/
-  '2026-04-17',
-  '2026-05-01', // Día del Trabajo
-  '2026-05-18', // Ascensión (lun)
-  '2026-06-08', // Corpus Christi (lun)
-  '2026-06-15', // Sagrado Corazón (lun)
-  '2026-06-29', // San Pedro y San Pablo (lun)
-  '2026-07-20', // Independencia
-  '2026-08-07', // Batalla de Boyacá
-  '2026-08-17', // Asunción (lun)
-  '2026-10-12', // Día de la Raza (lun)
-  '2026-11-02', // Todos los Santos (lun)
-  '2026-11-16', // Independencia de Cartagena (lun)
-  '2026-12-08', // Inmaculada Concepción
-  '2026-12-25', // Navidad
-]);
-
-// Festivos colombianos enero 2027 — necesarios para IVA B6 / Cuatrimestral C3
-// y para la retención del período diciembre/2026. NO cubrimos el resto de 2027.
-const FESTIVOS_2027_ENERO = new Set<string>([
-  '2027-01-01', // Año Nuevo
-  '2027-01-11', // Reyes (trasladado al lunes — Ley 51 de 1983)
-]);
-
 /**
- * ¿Tenemos el set de días no hábiles VERIFICADO para este (año, mes)?
+ * ¿Están revisadas las normas de días no hábiles de este (año, mes)?
  *
  * Auditoría normativa 2026-08: `nthBusinessDay` devolvía una fecha para
- * cualquier año, calculándola con un calendario de festivos que sólo conoce
- * 2026 y enero de 2027. Para febrero de 2027 en adelante eso produce fechas
- * silenciosamente TARDÍAS (los festivos no descontados corren el conteo), que
- * es exactamente el error que genera sanción por extemporaneidad. Preferimos
- * fallar ruidosamente a inventar un vencimiento.
+ * cualquier año con un calendario de festivos que sólo conocía 2026; eso
+ * produce fechas falsas en silencio. Fuera de la cobertura se falla de forma
+ * explícita. Los festivos y la cobertura viven en `@/data/calendars/festivos`.
  */
 export function tieneFestivosVerificados(year: number, month: number): boolean {
-  if (year === 2026) return true;
-  if (year === 2027 && month === 1) return true;
-  return false;
-}
-
-function isBusinessDay(d: Date): boolean {
-  const day = d.getUTCDay();
-  if (day === 0 || day === 6) return false;
-  const iso = d.toISOString().slice(0, 10);
-  if (FESTIVOS_2026.has(iso)) return false;
-  if (FESTIVOS_2027_ENERO.has(iso)) return false;
-  return true;
+  return tieneCoberturaPlazosDian(year, month);
 }
 
 /**
- * Devuelve el N-ésimo día hábil del mes (1-indexed) en formato ISO `YYYY-MM-DD`.
- * Sábados, domingos y festivos colombianos no cuentan.
+ * Devuelve el N-ésimo día hábil del mes (1-indexed) en formato ISO `YYYY-MM-DD`
+ * para plazos DIAN: no cuentan sábados, domingos, festivos nacionales (incluido
+ * el de la Ley 2578 de 2026) ni el Día Cívico del Decreto 500 de 2024.
  *
  * @throws si `n` excede los días hábiles disponibles en el mes, o si el
- *         (año, mes) pedido no tiene set de festivos verificado.
+ *         (año, mes) pedido no tiene cobertura de festivos.
  */
 export function nthBusinessDay(year: number, month: number, n: number): string {
-  if (!tieneFestivosVerificados(year, month)) {
-    throw new Error(
-      `Sin calendario de festivos verificado para ${year}-${String(month).padStart(2, '0')}: ` +
-        'no se puede calcular un día hábil sin inventar la fecha.',
-    );
-  }
-  const d = new Date(Date.UTC(year, month - 1, 1));
-  let count = 0;
-  while (d.getUTCMonth() === month - 1) {
-    if (isBusinessDay(d)) {
-      count++;
-      if (count === n) return d.toISOString().slice(0, 10);
-    }
-    d.setUTCDate(d.getUTCDate() + 1);
-  }
-  throw new Error(`No hay ${n} días hábiles en ${year}-${month}`);
+  return nesimoDiaHabilDian(year, month, n);
 }
 
 /**
@@ -279,7 +214,7 @@ function buildRentaPJDecl(): NationalDeadline[] {
   );
 }
 
-/** Renta PJ — 2ª cuota: julio 2026 (9–23 jul). */
+/** Renta PJ — 2ª cuota: julio 2026 (9–24 jul, Comunicado DIAN 092 de 2026). */
 function buildRentaPJCuota2(): NationalDeadline[] {
   return buildRange(
     'Declaración Renta — Personas Jurídicas',

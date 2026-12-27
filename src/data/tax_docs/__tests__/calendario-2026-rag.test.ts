@@ -119,11 +119,20 @@ describe('documento RAG — renta personas jurídicas (no grandes contribuyentes
     for (const [, f] of filas) expect(aIso(f) <= '2026-05-26').toBe(true);
   });
 
-  it('la 2ª cuota va del 9-jul al 23-jul-2026 y no se desborda a agosto', () => {
+  // Hasta 2026-12 esta prueba fijaba el 23-jul. El lunes 13-jul-2026 es festivo
+  // (Ley 2578 de 2026) y la DIAN corrió los vencimientos: Comunicado de Prensa
+  // 092 del 2-jul-2026.
+  it('la 2ª cuota sigue la tabla del Comunicado DIAN 092 (9-jul al 24-jul-2026)', () => {
     const filas = filasBajo('#### 2ª cuota (julio 2026)');
-    expect(aIso(filas[0][1])).toBe('2026-07-09');
-    expect(aIso(filas[9][1])).toBe('2026-07-23');
-    for (const [, f] of filas) expect(aIso(f) <= '2026-07-23').toBe(true);
+    expect(filas.map(([, f]) => aIso(f))).toEqual([
+      '2026-07-09', '2026-07-10', '2026-07-14', '2026-07-15', '2026-07-16',
+      '2026-07-17', '2026-07-21', '2026-07-22', '2026-07-23', '2026-07-24',
+    ]);
+  });
+
+  it('IVA, retención y SIMPLE de julio terminan el 24, no el 23', () => {
+    expect(DOC).not.toMatch(/9-jul a 23-jul/);
+    expect(DOC.match(/9-jul a 24-jul-2026/g)).toHaveLength(3);
   });
 });
 

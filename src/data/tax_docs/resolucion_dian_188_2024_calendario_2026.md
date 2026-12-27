@@ -16,6 +16,7 @@ keyValues:
   resolucion_origen: "Res 188/2024 modifica Res 162/2023; compiladas en la Res Única 000227 de 2025"
   fundamento: "Decreto 2229 de 2023 (días hábiles: 7º al 16º según último dígito del NIT sin DV)"
   dia_no_habil_extra_2026: "2026-04-17 (Decreto 500 de 2024 — Día Cívico de la Paz con la Naturaleza)"
+  festivo_nuevo_2026: "2026-07-13 (Ley 2578 de 2026; Comunicado DIAN 092 del 2-jul-2026)"
 fetch_failed: false
 ---
 
@@ -119,16 +120,16 @@ Se indexa por el **ÚLTIMO dígito** del NIT (sin dígito de verificación), del
 |-------------------|-------------------|
 | 1 | 9-jul-2026 |
 | 2 | 10-jul-2026 |
-| 3 | 13-jul-2026 |
-| 4 | 14-jul-2026 |
-| 5 | 15-jul-2026 |
-| 6 | 16-jul-2026 |
-| 7 | 17-jul-2026 |
-| 8 | 21-jul-2026 |
-| 9 | 22-jul-2026 |
-| 0 | 23-jul-2026 |
+| 3 | 14-jul-2026 |
+| 4 | 15-jul-2026 |
+| 5 | 16-jul-2026 |
+| 6 | 17-jul-2026 |
+| 7 | 21-jul-2026 |
+| 8 | 22-jul-2026 |
+| 9 | 23-jul-2026 |
+| 0 | 24-jul-2026 |
 
-(El 20 de julio de 2026 es festivo — Día de la Independencia — y no cuenta.)
+(No cuentan el lunes 13 de julio de 2026 —festivo creado por la Ley 2578 de 2026— ni el 20 de julio, Día de la Independencia. La DIAN fijó esta tabla en el Comunicado de Prensa 092 del 2 de julio de 2026; el calendario original iba del 9 al 23 de julio.)
 
 > Estas dos tablas se corrigieron en la auditoría normativa de agosto de 2026: figuraban indexadas por los dos últimos dígitos y en orden descendente, con fechas posteriores al plazo legal. Verificado contra el art. 1.6.1.13.2.12 del DUR 1625 de 2016, modificado por el Decreto 2229 de 2023.
 
@@ -247,7 +248,7 @@ Art. 600 num. 1 E.T. — seis períodos. El rango va del 7º al 16º día hábil
 |----------|------------------|-------------|
 | 1 (Enero-Febrero) | 1-ene a 28-feb | 10-mar a 24-mar-2026 |
 | 2 (Marzo-Abril) | 1-mar a 30-abr | 12-may a 26-may-2026 |
-| 3 (Mayo-Junio) | 1-may a 30-jun | 9-jul a 23-jul-2026 |
+| 3 (Mayo-Junio) | 1-may a 30-jun | 9-jul a 24-jul-2026 |
 | 4 (Julio-Agosto) | 1-jul a 31-ago | 9-sep a 22-sep-2026 |
 | 5 (Sep-Oct) | 1-sep a 31-oct | 11-nov a 25-nov-2026 |
 | 6 (Nov-Dic) | 1-nov a 31-dic | 13-ene a 26-ene-2027 |
@@ -279,7 +280,7 @@ Vencimiento: del **7º al 16º día hábil** del mes siguiente al período (Decr
 | Marzo 2026 | 13-abr a 27-abr-2026 |
 | Abril 2026 | 12-may a 26-may-2026 |
 | Mayo 2026 | 10-jun a 24-jun-2026 |
-| Junio 2026 | 9-jul a 23-jul-2026 |
+| Junio 2026 | 9-jul a 24-jul-2026 |
 | Julio 2026 | 12-ago a 26-ago-2026 |
 | Agosto 2026 | 9-sep a 22-sep-2026 |
 | Septiembre 2026 | 9-oct a 23-oct-2026 |
@@ -288,6 +289,8 @@ Vencimiento: del **7º al 16º día hábil** del mes siguiente al período (Decr
 | Diciembre 2026 | 13-ene a 26-ene-2027 |
 
 El rango de abril termina el 27 y no el 24 porque el **17 de abril de 2026 es día NO hábil** (Día Cívico de la Paz con la Naturaleza, Decreto 500 de 2024; la DIAN confirmó el corrimiento el 4 de marzo de 2026).
+
+El rango de julio termina el 24 y no el 23 porque el **lunes 13 de julio de 2026 es festivo** (Ley 2578 de 2026, que declara festivo el 9 de julio y lo traslada al lunes). La DIAN corrió por esa razón la segunda cuota de renta de personas jurídicas, la retención en la fuente, el IVA bimestral, el impuesto nacional al consumo y el anticipo del SIMPLE; las obligaciones de fecha única del 10º día hábil quedaron para el 15 de julio (Comunicado de Prensa 092 del 2 de julio de 2026).
 
 ## 8. Autorretención (Decreto 1625/2016 + Decreto 572/2025)
 
@@ -338,7 +341,7 @@ Los anticipos del SIMPLE **no** coinciden con el IVA bimestral: los dos primeros
 |----------|--------------------------------------------|
 | Ene-Feb | 12-may a 26-may-2026 |
 | Mar-Abr | 10-jun a 24-jun-2026 |
-| May-Jun | 9-jul a 23-jul-2026 |
+| May-Jun | 9-jul a 24-jul-2026 |
 | Jul-Ago | 9-sep a 22-sep-2026 |
 | Sep-Oct | 11-nov a 25-nov-2026 |
 | Nov-Dic | 13-ene a 26-ene-2027 |
@@ -362,6 +365,7 @@ Los anticipos del SIMPLE **no** coinciden con el IVA bimestral: los dos primeros
 - No todas las obligaciones siguen esa regla: la **información exógena**, la **renta de personas naturales** y la **declaración anual del Régimen Simple** tienen tablas propias indexadas por los DOS últimos dígitos del NIT.
 - Toda fecha que coincida con sábado, domingo o festivo se traslada al **día hábil siguiente** (Art. 62 CRPACA y Decreto 2229/2023).
 - Para "días hábiles" se descuentan sábados, domingos y festivos nacionales. En 2026 se descuenta además el **viernes 17 de abril**, declarado Día Cívico de la Paz con la Naturaleza por el Decreto 500 de 2024; la DIAN confirmó el 4 de marzo de 2026 que corre un día hábil todos los vencimientos posteriores de ese mes.
+- Desde 2026 también se descuenta el festivo del 9 de julio trasladado al lunes (Ley 2578 de 2026): **13 de julio de 2026**. La ley está demandada ante la Corte Constitucional, sin decisión conocida al 27 de diciembre de 2026.
 - Si el contribuyente cambia de régimen durante el año, los plazos del nuevo régimen se aplican desde el período fiscal siguiente.
 - Las declaraciones presentadas extemporáneamente generan sanción de 5% mensual o fracción (Art. 641 ET) más intereses moratorios (Art. 635 ET).
 
@@ -376,5 +380,7 @@ Los anticipos del SIMPLE **no** coinciden con el IVA bimestral: los dos primeros
 - **BBVA** — *Calendario tributario DIAN 2026 para empresas en Colombia*. https://www.bbva.com/es/co/empresas/calendario-tributario-dian-fechas-y-obligaciones-para-empresas-en-colombia/
 - **dian.com.co** — *Calendario tributario DIAN 2026 (resumen)*. https://dian.com.co/calendario-tributario-dian-2026/
 - **Actualícese** — *Plazos para reportar información exógena en 2026*. https://actualicese.com/plazos-para-reportar-informacion-exogena-en-2026/
+- **DIAN** — *Comunicado de Prensa 092 del 2 de julio de 2026* (vencimientos de julio de 2026). https://www.dian.gov.co/Prensa/Paginas/NG-Comunicado-de-Prensa-092-2026.aspx
+- **Ley 2578 de 2026** — Festivo nacional del 9 de julio.
 - **Decreto 2229 de 2023** — Metodología días hábiles para plazos tributarios.
 - **Resolución DIAN 000162 de 2023** y **Resolución DIAN 000188 de 2024**.

@@ -220,14 +220,36 @@ describe('procedencia de las fechas', () => {
 // Guarda de festivos — no inventar fechas fuera del calendario verificado
 // ---------------------------------------------------------------------------
 describe('nthBusinessDay sólo opera sobre períodos con festivos verificados', () => {
-  it('acepta 2026 completo y enero de 2027', () => {
+  it('acepta 2026, 2027 y enero de 2028', () => {
     expect(tieneFestivosVerificados(2026, 4)).toBe(true);
     expect(tieneFestivosVerificados(2027, 1)).toBe(true);
+    // Desde 2026-12 los festivos salen de ../festivos.ts, revisados para 2027.
+    expect(tieneFestivosVerificados(2027, 2)).toBe(true);
+    expect(nthBusinessDay(2027, 2, 7)).toBe('2027-02-09');
   });
 
-  it('lanza en vez de devolver una fecha calculada sin festivos (feb-2027 en adelante)', () => {
-    expect(tieneFestivosVerificados(2027, 2)).toBe(false);
-    expect(() => nthBusinessDay(2027, 2, 7)).toThrow(/festivos verificado/i);
+  it('lanza en vez de devolver una fecha fuera de la cobertura revisada', () => {
+    expect(tieneFestivosVerificados(2028, 2)).toBe(false);
+    expect(() => nthBusinessDay(2028, 2, 7)).toThrow(/festivos verificado/i);
     expect(() => nthBusinessDay(2028, 5, 7)).toThrow(/festivos verificado/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Julio de 2026 — festivo de la Ley 2578 (Comunicado DIAN 092 del 2-jul-2026)
+// ---------------------------------------------------------------------------
+describe('julio de 2026 — Comunicado DIAN 092', () => {
+  const TABLA: Record<number, string> = {
+    1: '2026-07-09', 2: '2026-07-10', 3: '2026-07-14', 4: '2026-07-15', 5: '2026-07-16',
+    6: '2026-07-17', 7: '2026-07-21', 8: '2026-07-22', 9: '2026-07-23', 0: '2026-07-24',
+  };
+
+  it.each([
+    ['estático', NACIONAL_2026],
+    ['cron', buildDeadlines2026()],
+  ])('el calendario %s sigue la tabla oficial en todas las obligaciones de julio', (_n, filas) => {
+    const julio = filas.filter((d) => d.dueDate.startsWith('2026-07'));
+    expect(julio.length).toBeGreaterThanOrEqual(30);
+    for (const d of julio) expect(d.dueDate, `${d.obligation}/${d.nitDigit}`).toBe(TABLA[d.nitDigit]);
   });
 });

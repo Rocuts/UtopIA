@@ -122,9 +122,9 @@ describe('L3.5 — retención mensual en el día hábil del dígito (Decreto 222
 
 describe('L3.6 — renta PJ: declaración y 1ª cuota en mayo, 2ª cuota en julio', () => {
   const MAYO = venc('Declaración de Renta PJ — Declaración y 1ª cuota', 'anual', '2026-05-15');
-  const JULIO = venc('Declaración de Renta PJ — 2ª cuota', 'anual', '2026-07-14');
+  const JULIO = venc('Declaración de Renta PJ — 2ª cuota', 'anual', '2026-07-15'); // 13-jul festivo: Comunicado DIAN 092 de 2026
 
-  it('las fechas del calendario del repo (dígito 4: 15-may y 14-jul) pasan', () => {
+  it('las fechas del calendario del repo (dígito 4: 15-may y 15-jul) pasan', () => {
     const c = find(validateFiscalAnchorL3(block({ vencimientos: [MAYO, JULIO] }), L3_BASE), 'L3.6_renta_juridica_2025_fecha');
     expect(c.passed).toBe(true);
     expect(c.norma).toMatch(/1\.6\.1\.13\.2\.12/);

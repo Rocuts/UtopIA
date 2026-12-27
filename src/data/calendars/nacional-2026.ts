@@ -31,8 +31,12 @@
  * séptimo día hábil"; dígito 9 → décimo quinto; dígito 0 → décimo sexto.
  * https://normograma.dian.gov.co/dian/compilacion/docs/decreto_2229_2023.htm
  *
- * El helper `nthBusinessDay` lo expone `src/lib/scrapers/dian-scraper.ts` y
- * maneja festivos colombianos 2026 + fines de semana.
+ * El helper `nthBusinessDay` lo expone `src/lib/scrapers/dian-scraper.ts`; los
+ * días no hábiles salen de `./festivos.ts` (fuente única).
+ *
+ * JULIO DE 2026: la Ley 2578 de 2026 hizo festivo el lunes 13-jul y la DIAN
+ * corrió los vencimientos del mes (Comunicado de Prensa 092 del 2-jul-2026):
+ * dígitos 1 a 0 = 9, 10, 14, 15, 16, 17, 21, 22, 23 y 24 de julio.
  *
  * VERIFICACIÓN
  * ------------
@@ -500,7 +504,8 @@ export const NACIONAL_2026: NationalDeadline[] = [
   // ─── RENTA PERSONAS JURÍDICAS (2 cuotas) ─────────────
   // FIX: antes estaba en abril; lo oficial es mayo 12–26 (días hábiles 7-16)
   ...buildPerDigit(2026, 5, (d, dueDate) => rentaPJ(d, 1, dueDate)),
-  // Cuota 2 — jul 9–23 (días hábiles 7-16)
+  // Cuota 2 — jul 9–24 (días hábiles 7-16). El 13-jul es festivo (Ley 2578 de
+  // 2026); tabla oficial en el Comunicado DIAN 092 del 2-jul-2026.
   ...buildPerDigit(2026, 7, (d, dueDate) => rentaPJ(d, 2, dueDate)),
 
   // ─── RENTA PERSONAS NATURALES ──────────────────────
