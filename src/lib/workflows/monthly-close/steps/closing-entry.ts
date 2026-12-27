@@ -173,7 +173,8 @@ export async function generateClosingEntry(
         createdBy: input.triggeredBy ?? null,
         lines,
       },
-      { idempotentBySource: true },
+      // Un saldo que entró sin centro de costo también tiene que cerrarse.
+      { idempotentBySource: true, allowMissingAuxiliaries: true },
     );
     return { closingEntryId: created.entry.id, ...summaryOut };
   } catch (err) {

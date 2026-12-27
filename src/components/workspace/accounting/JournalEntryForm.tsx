@@ -12,7 +12,9 @@
  *   - Los montos viven como texto del usuario («1.234.567,89») y se convierten
  *     con los helpers de `@/lib/format/cop` al enviar.
  *   - Totales en centavos con `sumCOPStrings()`.
- *   - Contabilizar exige asiento cuadrado y débito O crédito en cada renglón.
+ *   - Contabilizar o guardar exige asiento cuadrado, débito O crédito en cada
+ *     renglón y el tercero o centro de costo que pida la cuenta. Si falta uno,
+ *     se crea desde la misma casilla sin perder lo capturado.
  *
  * POST /api/accounting/journal { periodId, entryDate, description, status,
  * lines, sourceType }. El workspace lo resuelve el servidor.
@@ -26,15 +28,19 @@ import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
 import { formatPesos, sumCOPStrings } from '@/lib/format/cop';
 import { amountForTotals, findAmountIssues, parseLineAmount } from './journal-amounts';
-import { AccountAutocomplete, gridCellClass, type AccountSuggestion } from './AccountAutocomplete';
+import { AccountAutocomplete, type AccountSuggestion } from './AccountAutocomplete';
+import { CostCenterDialog, ThirdPartyDialog } from './AuxiliaryDialogs';
+import { CostCenterPicker, ThirdPartyPicker } from './AuxiliaryPickers';
+import type { CostCenter, ThirdParty } from './auxiliaries';
+import { gridCellClass } from './RecordCombobox';
 import type { AccountingPeriod } from './periods';
 import { controlClass, Field, Notice, PeriodOptions } from './ui';
 
 interface DraftLine {
   id: string;
   account: AccountSuggestion | null;
-  thirdPartyId: string | null;
-  costCenterId: string | null;
+  thirdParty: ThirdParty | null;
+  costCenter: CostCenter | null;
   description: string;
   /** Texto del usuario («1.234.567,89»). Vacío = 0. */
   debit: string;
@@ -48,8 +54,6 @@ export interface JournalEntryFormProps {
   defaultPeriodId: string | null;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function nowIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -61,8 +65,8 @@ function newLine(): DraftLine {
         ? window.crypto.randomUUID()
         : `l-${Math.random().toString(36).slice(2)}`,
     account: null,
-    thirdPartyId: null,
-    costCenterId: null,
+    thirdParty: null,
+    costCenter: null,
     description: '',
     debit: '',
     credit: '',
@@ -96,14 +100,12 @@ export function JournalEntryForm({
   const [error, setError] = useState<string | null>(null);
   const gridRef = useRef<HTMLTableSectionElement>(null);
   const focusLastLineRef = useRef(false);
-
-  // La API recibe el identificador interno del tercero y del centro de costo.
-  const hasFreeTextIds = lines.some((l) =>
-    [l.thirdPartyId, l.costCenterId].some((v) => v !== null && !UUID.test(v.trim())),
-  );
-  const idsNote = es
-    ? 'El tercero y el centro de costo se indican con su identificador interno, no con el NIT ni el código. Déjelos vacíos si no los tiene.'
-    : 'Third party and cost center take their internal identifier, not the tax ID or code. Leave them empty if you do not have it.';
+  // Tercero o centro de costo que se está creando desde una línea.
+  const [creating, setCreating] = useState<{
+    kind: 'thirdParty' | 'costCenter';
+    lineId: string;
+    text: string;
+  } | null>(null);
 
   // ─── Montos: parseCOPStrict (auditoría reportes-export-06) ────────────────
   // Una entrada no interpretable NO se convierte en "0": se muestra el error y
@@ -140,7 +142,7 @@ export function JournalEntryForm({
     if (amountIssueMessage) errors.push(amountIssueMessage);
 
     let nonEmptyLines = 0;
-    for (const ln of lines) {
+    for (const [index, ln] of lines.entries()) {
       const d = Number(amountForTotals(ln.debit));
       const c = Number(amountForTotals(ln.credit));
       const hasAmount = d > 0 || c > 0;
@@ -159,6 +161,20 @@ export function JournalEntryForm({
         errors.push(ac.validationLineRequired);
         break;
       }
+      const missing =
+        ln.account.requiresThirdParty && !ln.thirdParty
+          ? language === 'es' ? 'tercero' : 'a third party'
+          : ln.account.requiresCostCenter && !ln.costCenter
+            ? language === 'es' ? 'centro de costo' : 'a cost center'
+            : null;
+      if (missing) {
+        errors.push(
+          language === 'es'
+            ? `Línea ${index + 1}: la cuenta ${ln.account.code} exige ${missing}`
+            : `Line ${index + 1}: account ${ln.account.code} requires ${missing}`,
+        );
+        break;
+      }
     }
     if (nonEmptyLines < 2) {
       errors.push(language === 'es' ? 'Un asiento requiere al menos 2 líneas' : 'A journal entry needs at least 2 lines');
@@ -172,6 +188,7 @@ export function JournalEntryForm({
   // ─── Handlers ─────────────────────────────────────────────────────────────
   const updateLine = useCallback(
     (id: string, patch: Partial<DraftLine>) => {
+      setError(null);
       setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
     },
     [],
@@ -238,8 +255,8 @@ export function JournalEntryForm({
           })
           .map((l) => ({
             accountId: l.account!.id,
-            thirdPartyId: l.thirdPartyId,
-            costCenterId: l.costCenterId,
+            thirdPartyId: l.thirdParty?.id ?? null,
+            costCenterId: l.costCenter?.id ?? null,
             description: l.description.trim() || null,
             // Ya validados por findAmountIssues: nunca null aquí.
             debit: parseLineAmount(l.debit) ?? '0',
@@ -263,7 +280,7 @@ export function JournalEntryForm({
           let msg = ac.errorGeneric;
           try {
             const j = (await res.json()) as { error?: string; message?: string };
-            msg = j.message ?? (hasFreeTextIds ? idsNote : j.error) ?? msg;
+            msg = j.message ?? j.error ?? msg;
           } catch {
             /* ignore */
           }
@@ -279,7 +296,7 @@ export function JournalEntryForm({
         setSubmitting(null);
       }
     },
-    [validation, description, lines, periodId, entryDate, ac, router, amountIssueMessage, hasFreeTextIds, idsNote],
+    [validation, description, lines, periodId, entryDate, ac, router, amountIssueMessage],
   );
 
   // ─── Teclado ──────────────────────────────────────────────────────────────
@@ -307,6 +324,11 @@ export function JournalEntryForm({
     },
     [addLine],
   );
+
+  const advanceFromActive = useCallback(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) advance(active);
+  }, [advance]);
 
   function handleGridKeyDown(e: React.KeyboardEvent<HTMLTableSectionElement>) {
     const target = e.target as HTMLElement;
@@ -341,221 +363,242 @@ export function JournalEntryForm({
           : `Out of balance: ${formatPesos(diffAbs)} missing in credits`;
 
   return (
-    <form
-      onSubmit={(e) => e.preventDefault()}
-      aria-label={ac.newEntry}
-      className="flex flex-col gap-6"
-    >
-      <div className="grid gap-3 sm:grid-cols-[14rem_11rem_minmax(0,1fr)]">
-        <Field label={ac.period} htmlFor={`${formId}-period`}>
-          <select
-            id={`${formId}-period`}
-            className={controlClass}
-            value={periodId}
-            onChange={(e) => setPeriodId(e.target.value)}
-          >
-            <option value="" disabled>{ac.selectPeriod}</option>
-            <PeriodOptions periods={periods} />
-          </select>
-        </Field>
-        <Field label={ac.date} htmlFor={`${formId}-date`}>
-          <input
-            id={`${formId}-date`}
-            type="date"
-            className={controlClass}
-            value={entryDate}
-            onChange={(e) => setEntryDate(e.target.value)}
-          />
-        </Field>
-        <Field label={ac.description} htmlFor={`${formId}-desc`}>
-          <input
-            id={`${formId}-desc`}
-            type="text"
-            className={controlClass}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder={es ? 'Causación de la nómina de abril' : 'April payroll accrual'}
-          />
-        </Field>
-      </div>
-
-      <section aria-label={es ? 'Líneas del asiento' : 'Entry lines'}>
-        <div className="relative overflow-x-auto">
-          <table className="tabla min-w-[62rem] [&_tbody_td]:border-r [&_tbody_td]:border-r-n-200 [&_tbody_td]:p-0! [&_thead_th]:px-2! [&_tbody_td:first-child]:border-l [&_tbody_td:first-child]:border-l-n-200">
-            <thead>
-              <tr>
-                <th scope="col" className="w-10"><span className="sr-only">{es ? 'Línea' : 'Line'}</span></th>
-                <th scope="col">{ac.account}</th>
-                <th scope="col" className="w-56">{es ? 'Detalle' : 'Detail'}</th>
-                <th scope="col" className="w-36">{ac.thirdParty}</th>
-                <th scope="col" className="w-36">{ac.costCenter}</th>
-                <th scope="col" className="cifra w-36">{ac.debit}</th>
-                <th scope="col" className="cifra w-36">{ac.credit}</th>
-                <th scope="col" className="w-10"><span className="sr-only">{ac.removeLine}</span></th>
-              </tr>
-            </thead>
-            <tbody ref={gridRef} onKeyDown={handleGridKeyDown}>
-              {lines.map((ln, idx) => {
-                const cell = (name: string) => `${name}, ${es ? 'línea' : 'line'} ${idx + 1}`;
-                const debitBad = parseLineAmount(ln.debit) === null;
-                const creditBad = parseLineAmount(ln.credit) === null;
-                return (
-                  <tr key={ln.id}>
-                    <td className="text-center! leading-10 text-n-700">{idx + 1}</td>
-                    <td>
-                      <AccountAutocomplete
-                        variant="grid"
-                        value={ln.account}
-                        onSelect={(acc) => updateLine(ln.id, { account: acc })}
-                        onPicked={() => {
-                          const active = document.activeElement;
-                          if (active instanceof HTMLElement) advance(active);
-                        }}
-                        ariaLabel={cell(ac.account)}
-                        placeholder={es ? 'Código o nombre' : 'Code or name'}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="text"
-                        data-celda=""
-                        data-columna="description"
-                        value={ln.description}
-                        onChange={(e) => updateLine(ln.id, { description: e.target.value })}
-                        aria-label={cell(es ? 'Detalle' : 'Detail')}
-                        className={gridCellClass}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="text"
-                        data-celda={ln.account?.requiresThirdParty ? '' : 'opcional'}
-                        data-columna="thirdParty"
-                        value={ln.thirdPartyId ?? ''}
-                        onChange={(e) => updateLine(ln.id, { thirdPartyId: e.target.value || null })}
-                        placeholder={ln.account?.requiresThirdParty ? (es ? 'Requerido' : 'Required') : ''}
-                        aria-label={cell(ac.thirdParty)}
-                        className={cn(gridCellClass, ln.account?.requiresThirdParty && !ln.thirdPartyId && 'bg-notice')}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="text"
-                        data-celda={ln.account?.requiresCostCenter ? '' : 'opcional'}
-                        data-columna="costCenter"
-                        value={ln.costCenterId ?? ''}
-                        onChange={(e) => updateLine(ln.id, { costCenterId: e.target.value || null })}
-                        placeholder={ln.account?.requiresCostCenter ? (es ? 'Requerido' : 'Required') : ''}
-                        aria-label={cell(ac.costCenter)}
-                        className={cn(gridCellClass, ln.account?.requiresCostCenter && !ln.costCenterId && 'bg-notice')}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        data-celda=""
-                        data-columna="debit"
-                        value={ln.debit}
-                        onChange={(e) => handleDebitChange(ln.id, e.target.value)}
-                        aria-label={cell(ac.debit)}
-                        aria-invalid={debitBad}
-                        className={cn(gridCellClass, 'text-right')}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        data-celda=""
-                        data-columna="credit"
-                        value={ln.credit}
-                        onChange={(e) => handleCreditChange(ln.id, e.target.value)}
-                        aria-label={cell(ac.credit)}
-                        aria-invalid={creditBad}
-                        className={cn(gridCellClass, 'text-right')}
-                      />
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => removeLine(ln.id)}
-                        disabled={lines.length <= 2}
-                        aria-label={`${ac.removeLine} ${idx + 1}`}
-                        className="flex h-10 w-full items-center justify-center text-n-700 hover:text-danger focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <TrashIcon className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button variant="secondary" onClick={addLine} type="button">
-            {ac.addLine}
-          </Button>
-          <p className="text-xs text-n-700">
-            {es
-              ? 'Enter pasa a la casilla que sigue por llenar y, al final del renglón, abre otro. Las flechas ↑ y ↓ cambian de renglón.'
-              : 'Enter moves to the next cell to fill in and opens a new line at the end of the row. The ↑ and ↓ arrows change rows.'}
-          </p>
-        </div>
-      </section>
-
-      {hasFreeTextIds && !error && <Notice>{idsNote}</Notice>}
-      {amountIssueMessage && amountIssueMessage !== error && (
-        <div role="alert"><Notice>{amountIssueMessage}</Notice></div>
-      )}
-      {error && <Notice alert>{error}</Notice>}
-
-      <section
-        aria-label={es ? 'Totales del asiento' : 'Entry totals'}
-        className="sticky bottom-0 z-20 -mx-5 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-n-900 bg-n-0 px-5 py-3 md:mx-0 md:px-0"
+    <>
+      <form
+        onSubmit={(e) => e.preventDefault()}
+        aria-label={ac.newEntry}
+        className="flex flex-col gap-6"
       >
-        <dl className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
-          <div>
-            <dt className="text-xs text-n-700">{es ? 'Total débitos' : 'Total debits'}</dt>
-            <dd className="text-lg font-semibold tabular-nums text-n-1000">{formatPesos(totals.debit)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-n-700">{es ? 'Total créditos' : 'Total credits'}</dt>
-            <dd className="text-lg font-semibold tabular-nums text-n-1000">{formatPesos(totals.credit)}</dd>
-          </div>
-        </dl>
-        <p
-          role="status"
-          className={cn(
-            'text-sm font-semibold tabular-nums',
-            !hasAmounts ? 'text-n-700' : totals.isBalanced ? 'text-success' : 'text-danger',
-          )}
-        >
-          {balanceText}
-        </p>
-        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => submit('draft')}
-            loading={submitting === 'draft'}
-            disabled={submitting !== null || amountIssues.length > 0}
-          >
-            {ac.saveDraft}
-          </Button>
-          <Button
-            type="button"
-            onClick={() => submit('posted')}
-            loading={submitting === 'posted'}
-            disabled={submitting !== null || !validation.ok || amountIssues.length > 0}
-          >
-            {ac.post}
-          </Button>
+        <div className="grid gap-3 sm:grid-cols-[14rem_11rem_minmax(0,1fr)]">
+          <Field label={ac.period} htmlFor={`${formId}-period`}>
+            <select
+              id={`${formId}-period`}
+              className={controlClass}
+              value={periodId}
+              onChange={(e) => setPeriodId(e.target.value)}
+            >
+              <option value="" disabled>{ac.selectPeriod}</option>
+              <PeriodOptions periods={periods} />
+            </select>
+          </Field>
+          <Field label={ac.date} htmlFor={`${formId}-date`}>
+            <input
+              id={`${formId}-date`}
+              type="date"
+              className={controlClass}
+              value={entryDate}
+              onChange={(e) => setEntryDate(e.target.value)}
+            />
+          </Field>
+          <Field label={ac.description} htmlFor={`${formId}-desc`}>
+            <input
+              id={`${formId}-desc`}
+              type="text"
+              className={controlClass}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={es ? 'Causación de la nómina de abril' : 'April payroll accrual'}
+            />
+          </Field>
         </div>
-      </section>
-    </form>
+
+        <section aria-label={es ? 'Líneas del asiento' : 'Entry lines'}>
+          <div className="relative overflow-x-auto">
+            <table className="tabla min-w-[66rem] [&_tbody_td]:border-r [&_tbody_td]:border-r-n-200 [&_tbody_td]:p-0! [&_thead_th]:px-2! [&_tbody_td:first-child]:border-l [&_tbody_td:first-child]:border-l-n-200">
+              <thead>
+                <tr>
+                  <th scope="col" className="w-10"><span className="sr-only">{es ? 'Línea' : 'Line'}</span></th>
+                  <th scope="col">{ac.account}</th>
+                  <th scope="col" className="w-44">{es ? 'Detalle' : 'Detail'}</th>
+                  <th scope="col" className="w-52">{ac.thirdParty}</th>
+                  <th scope="col" className="w-40">{ac.costCenter}</th>
+                  <th scope="col" className="cifra w-36">{ac.debit}</th>
+                  <th scope="col" className="cifra w-36">{ac.credit}</th>
+                  <th scope="col" className="w-10"><span className="sr-only">{ac.removeLine}</span></th>
+                </tr>
+              </thead>
+              <tbody ref={gridRef} onKeyDown={handleGridKeyDown}>
+                {lines.map((ln, idx) => {
+                  const cell = (name: string) => `${name}, ${es ? 'línea' : 'line'} ${idx + 1}`;
+                  const debitBad = parseLineAmount(ln.debit) === null;
+                  const creditBad = parseLineAmount(ln.credit) === null;
+                  return (
+                    <tr key={ln.id}>
+                      <td className="text-center! leading-10 text-n-700">{idx + 1}</td>
+                      <td>
+                        <AccountAutocomplete
+                          variant="grid"
+                          value={ln.account}
+                          onSelect={(acc) => updateLine(ln.id, { account: acc })}
+                          onPicked={advanceFromActive}
+                          ariaLabel={cell(ac.account)}
+                          placeholder={es ? 'Código o nombre' : 'Code or name'}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          data-celda=""
+                          data-columna="description"
+                          value={ln.description}
+                          onChange={(e) => updateLine(ln.id, { description: e.target.value })}
+                          aria-label={cell(es ? 'Detalle' : 'Detail')}
+                          className={gridCellClass}
+                        />
+                      </td>
+                      <td>
+                        <ThirdPartyPicker
+                          variant="grid"
+                          gridColumn="thirdParty"
+                          optional={!ln.account?.requiresThirdParty}
+                          value={ln.thirdParty}
+                          onSelect={(thirdParty) => updateLine(ln.id, { thirdParty })}
+                          onPicked={advanceFromActive}
+                          onCreate={(text) => setCreating({ kind: 'thirdParty', lineId: ln.id, text })}
+                          placeholder={ln.account?.requiresThirdParty ? (es ? 'Requerido' : 'Required') : ''}
+                          ariaLabel={cell(ac.thirdParty)}
+                          className={cn(ln.account?.requiresThirdParty && !ln.thirdParty && 'bg-notice')}
+                        />
+                      </td>
+                      <td>
+                        <CostCenterPicker
+                          variant="grid"
+                          gridColumn="costCenter"
+                          optional={!ln.account?.requiresCostCenter}
+                          value={ln.costCenter}
+                          onSelect={(costCenter) => updateLine(ln.id, { costCenter })}
+                          onPicked={advanceFromActive}
+                          onCreate={(text) => setCreating({ kind: 'costCenter', lineId: ln.id, text })}
+                          placeholder={ln.account?.requiresCostCenter ? (es ? 'Requerido' : 'Required') : ''}
+                          ariaLabel={cell(ac.costCenter)}
+                          className={cn(ln.account?.requiresCostCenter && !ln.costCenter && 'bg-notice')}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          data-celda=""
+                          data-columna="debit"
+                          value={ln.debit}
+                          onChange={(e) => handleDebitChange(ln.id, e.target.value)}
+                          aria-label={cell(ac.debit)}
+                          aria-invalid={debitBad}
+                          className={cn(gridCellClass, 'text-right')}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          data-celda=""
+                          data-columna="credit"
+                          value={ln.credit}
+                          onChange={(e) => handleCreditChange(ln.id, e.target.value)}
+                          aria-label={cell(ac.credit)}
+                          aria-invalid={creditBad}
+                          className={cn(gridCellClass, 'text-right')}
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => removeLine(ln.id)}
+                          disabled={lines.length <= 2}
+                          aria-label={`${ac.removeLine} ${idx + 1}`}
+                          className="flex h-10 w-full items-center justify-center text-n-700 hover:text-danger focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <TrashIcon className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button variant="secondary" onClick={addLine} type="button">
+              {ac.addLine}
+            </Button>
+            <p className="text-xs text-n-700">
+              {es
+                ? 'Enter pasa a la casilla que sigue por llenar y, al final del renglón, abre otro. Las flechas ↑ y ↓ cambian de renglón.'
+                : 'Enter moves to the next cell to fill in and opens a new line at the end of the row. The ↑ and ↓ arrows change rows.'}
+            </p>
+          </div>
+        </section>
+
+        {amountIssueMessage && amountIssueMessage !== error && (
+          <div role="alert"><Notice>{amountIssueMessage}</Notice></div>
+        )}
+        {error && <Notice alert>{error}</Notice>}
+
+        <section
+          aria-label={es ? 'Totales del asiento' : 'Entry totals'}
+          className="sticky bottom-0 z-20 -mx-5 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-n-900 bg-n-0 px-5 py-3 md:mx-0 md:px-0"
+        >
+          <dl className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
+            <div>
+              <dt className="text-xs text-n-700">{es ? 'Total débitos' : 'Total debits'}</dt>
+              <dd className="text-lg font-semibold tabular-nums text-n-1000">{formatPesos(totals.debit)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-n-700">{es ? 'Total créditos' : 'Total credits'}</dt>
+              <dd className="text-lg font-semibold tabular-nums text-n-1000">{formatPesos(totals.credit)}</dd>
+            </div>
+          </dl>
+          <p
+            role="status"
+            className={cn(
+              'text-sm font-semibold tabular-nums',
+              !hasAmounts ? 'text-n-700' : totals.isBalanced ? 'text-success' : 'text-danger',
+            )}
+          >
+            {balanceText}
+          </p>
+          <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => submit('draft')}
+              loading={submitting === 'draft'}
+              disabled={submitting !== null || amountIssues.length > 0}
+            >
+              {ac.saveDraft}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => submit('posted')}
+              loading={submitting === 'posted'}
+              disabled={submitting !== null || amountIssues.length > 0}
+            >
+              {ac.post}
+            </Button>
+          </div>
+        </section>
+      </form>
+      {/* Fuera del formulario: un diálogo con su propio formulario no puede ir anidado. */}
+      <ThirdPartyDialog
+        open={creating?.kind === 'thirdParty'}
+        initialText={creating?.text}
+        onClose={() => setCreating(null)}
+        onSaved={(thirdParty) => {
+          if (creating) updateLine(creating.lineId, { thirdParty });
+          setCreating(null);
+        }}
+      />
+      <CostCenterDialog
+        open={creating?.kind === 'costCenter'}
+        initialText={creating?.text}
+        onClose={() => setCreating(null)}
+        onSaved={(costCenter) => {
+          if (creating) updateLine(creating.lineId, { costCenter });
+          setCreating(null);
+        }}
+      />
+    </>
   );
 }

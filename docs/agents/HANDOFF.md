@@ -105,9 +105,9 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
 - 15 vulnerabilidades altas transitivas sin parche compatible (0 críticas); motivo en `docs/AUDITORIA_OWASP_2026-08.md`.
 - Lector de pantalla real.
 - Sin pantalla: listar o borrar conexiones ERP guardadas en el servidor, suscripción a avisos por correo.
-- **Terceros y centros de costo no se pueden crear ni buscar desde la aplicación**, y 96 de las 194 cuentas auxiliares
-  del PUC sembrado exigen alguno (4135, nómina, retenciones): el servidor los rechaza, también como borrador (`validateAccounts`). Falta la
-  ruta (`/api/accounting/cost-centers`, `/third-parties`) y el buscador en el asiento. Además, el mayor, el asiento nuevo y la conciliación
+- Saldos de apertura sin tercero o centro de costo: entran con aviso (`allowMissingAuxiliaries`, sólo asientos que deriva
+  el sistema) y se enlazan los que ya existan; el lector del archivo aún no reconoce columnas de tercero ni de centro.
+- El mayor, el asiento nuevo y la conciliación
   sólo ofrecen periodos del año en curso.
 - Los textos de alertas, obligaciones y riesgos que redacta el servidor salen sólo en español.
 - `0020_workspaces_user_id_uq.sql` se aplica a mano (índice `CONCURRENTLY`): no está en el diario a propósito.
@@ -117,8 +117,6 @@ Contrato: [docs/spec/diseno-interfaz.md](../spec/diseno-interfaz.md). Léelo ant
   entregan movimientos.
 
 ## Próxima tarea recomendada
-
-Primero, terceros y centros de costo (ver *Pendientes*): sin ellos la contabilidad manual queda a medias.
 
 Con `OPENAI_API_KEY` y autorización para su costo, medir el pipeline con el LLM real y revisar visualmente un PDF y un
 Excel. Los cinco informes especializados nunca se han ejecutado con el modelo real desde la interfaz.

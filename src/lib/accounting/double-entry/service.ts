@@ -120,6 +120,13 @@ export interface CreateEntryOptions {
    */
   idempotentBySource?: boolean;
   /**
+   * Sólo para asientos que el sistema deriva de saldos (apertura, cierre anual,
+   * provisiones): admite líneas sin el tercero o centro de costo que pide la
+   * cuenta, porque el saldo de origen no lo trae. Un asiento de la persona
+   * nunca lo usa; por eso es una opción del servidor y no un `sourceType`.
+   */
+  allowMissingAuxiliaries?: boolean;
+  /**
    * Trabajo adicional en la MISMA transacción, después de insertar el asiento
    * y sus líneas (p. ej. actualizar la depreciación acumulada del activo). Si
    * lanza, el asiento tampoco se crea.
@@ -196,6 +203,7 @@ async function validateAccounts(
   tx: Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0],
   workspaceId: string,
   lines: JournalLineInput[],
+  allowMissingAuxiliaries = false,
 ) {
   const uniqueIds = Array.from(new Set(lines.map((l) => l.accountId)));
   if (uniqueIds.length === 0) {
@@ -235,13 +243,13 @@ async function validateAccounts(
         `${hint}: cuenta ${a.code} (${a.name}) no es auxiliar (no postable)`,
       );
     }
-    if (a.requiresThirdParty && !l.thirdPartyId) {
+    if (a.requiresThirdParty && !l.thirdPartyId && !allowMissingAuxiliaries) {
       throw new DoubleEntryError(
         ERR.INVALID_LINES,
         `${hint}: cuenta ${a.code} requiere tercero`,
       );
     }
-    if (a.requiresCostCenter && !l.costCenterId) {
+    if (a.requiresCostCenter && !l.costCenterId && !allowMissingAuxiliaries) {
       throw new DoubleEntryError(
         ERR.INVALID_LINES,
         `${hint}: cuenta ${a.code} requiere centro de costo`,
@@ -365,7 +373,7 @@ export async function createEntry(
           );
         }
 
-        await validateAccounts(tx, input.workspaceId, input.lines);
+        await validateAccounts(tx, input.workspaceId, input.lines, options.allowMissingAuxiliaries);
 
         if (options.idempotentBySource && input.sourceRef) {
           const existing = await findLiveEntryBySource(

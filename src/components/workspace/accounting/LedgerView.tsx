@@ -184,7 +184,7 @@ export function LedgerView() {
             </Notice>
           )}
           <TableScroll>
-            <table className="tabla min-w-[58rem]">
+            <table className="tabla min-w-[64rem]">
               <thead>
                 <tr>
                   <th scope="col">{ac.date}</th>
@@ -192,6 +192,7 @@ export function LedgerView() {
                   <th scope="col">{ac.account}</th>
                   <th scope="col">{ac.description}</th>
                   <th scope="col">{ac.thirdParty}</th>
+                  <th scope="col">{ac.costCenter}</th>
                   <th scope="col" className="cifra">{ac.debit}</th>
                   <th scope="col" className="cifra">{ac.credit}</th>
                   <th scope="col" className="cifra">{ac.balance}</th>
@@ -200,7 +201,7 @@ export function LedgerView() {
               <tbody>
                 {opening !== undefined && (
                   <tr>
-                    <td colSpan={7} className="text-n-700">{es ? 'Saldo anterior' : 'Opening balance'}</td>
+                    <td colSpan={8} className="text-n-700">{es ? 'Saldo anterior' : 'Opening balance'}</td>
                     <td className="cifra font-medium text-n-1000">{formatPesos(opening)}</td>
                   </tr>
                 )}
@@ -222,6 +223,7 @@ export function LedgerView() {
                       </td>
                       <td className="text-n-700">{l.description ?? ''}</td>
                       <td className="text-n-700">{l.thirdParty?.legalName ?? ''}</td>
+                      <td className="text-n-700" title={l.costCenter?.name}>{l.costCenter?.code ?? ''}</td>
                       <td className="cifra text-n-1000">{movement(l.debit)}</td>
                       <td className="cifra text-n-1000">{movement(l.credit)}</td>
                       {/* Débito − crédito: el saldo crédito (pasivo, patrimonio,
@@ -233,7 +235,7 @@ export function LedgerView() {
               </tbody>
               <tfoot>
                 <tr className="total">
-                  <th scope="row" colSpan={5}>
+                  <th scope="row" colSpan={6}>
                     {truncated ? (es ? 'Totales de las líneas mostradas' : 'Totals for the lines shown') : ac.totals}
                   </th>
                   <td className="cifra">{formatPesos(totals.debit)}</td>

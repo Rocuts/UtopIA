@@ -30,7 +30,9 @@
 // ---------------------------------------------------------------------------
 
 import { createEntry } from '@/lib/accounting/double-entry';
+import { resolveAuxiliaries } from '@/lib/accounting/auxiliaries/service';
 import { getAccount } from '@/lib/accounting/chart-of-accounts/queries';
+import type { ChartOfAccountsRow } from '@/lib/db/schema';
 import {
   type JournalLineInput,
   DoubleEntryError,
@@ -103,8 +105,17 @@ export async function importOpeningBalance(
   // hojas (multiperiodo). Cacheamos en memoria para ahorrar SELECTs.
   const accountCache = new Map<
     string,
-    { id: string; isPostable: boolean } | null
+    Pick<ChartOfAccountsRow, 'id' | 'isPostable' | 'requiresThirdParty' | 'requiresCostCenter'> | null
   >();
+
+  // Un balance de prueba rara vez trae tercero o centro de costo: se enlazan los
+  // que existan y el resto entra sin ellos, con aviso.
+  const auxiliaries = await resolveAuxiliaries(
+    input.workspaceId,
+    input.lines.map((l) => l.thirdPartyDocument),
+    input.lines.map((l) => l.costCenterCode),
+  );
+  const withoutAuxiliary: string[] = [];
 
   let codesAttempted = 0;
   let codesNotFound = 0;
@@ -165,7 +176,12 @@ export async function importOpeningBalance(
       try {
         const acc = await getAccount(input.workspaceId, rawLine.accountCode);
         cached = acc
-          ? { id: acc.id, isPostable: acc.isPostable }
+          ? {
+              id: acc.id,
+              isPostable: acc.isPostable,
+              requiresThirdParty: acc.requiresThirdParty,
+              requiresCostCenter: acc.requiresCostCenter,
+            }
           : null;
       } catch (err) {
         cached = null;
@@ -215,13 +231,22 @@ export async function importOpeningBalance(
     sumDebitCents += lineDebitCents;
     sumCreditCents += lineCreditCents;
 
+    const thirdPartyId = auxiliaries.thirdParty(rawLine.thirdPartyDocument);
+    const costCenterId = auxiliaries.costCenter(rawLine.costCenterCode);
+    if (
+      (cached.requiresThirdParty && !thirdPartyId) ||
+      (cached.requiresCostCenter && !costCenterId)
+    ) {
+      withoutAuxiliary.push(rawLine.accountCode);
+    }
+
     lines.push({
       accountId: cached.id,
       debit: centsToNumericString(lineDebitCents),
       credit: centsToNumericString(lineCreditCents),
       description: rawLine.accountName ?? null,
-      // thirdPartyId / costCenterId quedan null en este Ola — Ola 2.X
-      // resolvera el documento del tercero a un ID via lookup.
+      thirdPartyId,
+      costCenterId,
     });
   }
 
@@ -331,31 +356,43 @@ export async function importOpeningBalance(
     );
   }
 
+  if (withoutAuxiliary.length > 0) {
+    const codes = [...new Set(withoutAuxiliary)];
+    const shown = codes.slice(0, 10).join(', ') + (codes.length > 10 ? '…' : '');
+    warnings.push(
+      `${withoutAuxiliary.length === 1 ? '1 línea entró' : `${withoutAuxiliary.length} líneas entraron`} sin el tercero o el centro de costo que pide su cuenta ` +
+        `(${shown}): el archivo no lo trae o no está creado. Los saldos y los totales están completos.`,
+    );
+  }
+
   // ---------------------------------------------------------------------
   // 5. Llamar createEntry con status='posted' (asiento de apertura va
   //    directo al libro mayor — no es un draft).
   // ---------------------------------------------------------------------
   let entryWithLines;
   try {
-    entryWithLines = await createEntry({
-      workspaceId: input.workspaceId,
-      periodId: input.periodId,
-      entryDate: input.entryDate,
-      description: input.description ?? 'Saldos de apertura',
-      sourceType: 'opening',
-      sourceRef: input.sourceFilename ?? null,
-      status: 'posted',
-      lines,
-      metadata: {
-        kind: 'opening_balance',
-        companyName: input.companyName ?? null,
-        sourceFilename: input.sourceFilename ?? null,
-        importedAt: new Date().toISOString(),
-        warningsCount: warnings.length,
-        skippedRows,
-        sourceLineCount: input.lines.length,
+    entryWithLines = await createEntry(
+      {
+        workspaceId: input.workspaceId,
+        periodId: input.periodId,
+        entryDate: input.entryDate,
+        description: input.description ?? 'Saldos de apertura',
+        sourceType: 'opening',
+        sourceRef: input.sourceFilename ?? null,
+        status: 'posted',
+        lines,
+        metadata: {
+          kind: 'opening_balance',
+          companyName: input.companyName ?? null,
+          sourceFilename: input.sourceFilename ?? null,
+          importedAt: new Date().toISOString(),
+          warningsCount: warnings.length,
+          skippedRows,
+          sourceLineCount: input.lines.length,
+        },
       },
-    });
+      { allowMissingAuxiliaries: true },
+    );
   } catch (err) {
     if (err instanceof DoubleEntryError) {
       // Re-emitir errores conocidos como OpeningBalanceError con codigo

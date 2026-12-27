@@ -23,6 +23,8 @@ export const NAV: readonly NavSection[] = [
       { href: '/workspace/contabilidad/asientos', es: 'Asientos', en: 'Entries' },
       { href: '/workspace/contabilidad/mayor', es: 'Libro mayor', en: 'General ledger' },
       { href: '/workspace/contabilidad/cuentas', es: 'Plan de cuentas', en: 'Chart of accounts' },
+      { href: '/workspace/contabilidad/terceros', es: 'Terceros', en: 'Third parties' },
+      { href: '/workspace/contabilidad/centros-de-costo', es: 'Centros de costo', en: 'Cost centers' },
       { href: '/workspace/contabilidad/conciliacion', es: 'Conciliación bancaria', en: 'Bank reconciliation' },
       { href: '/workspace/contabilidad/periodos', es: 'Periodos', en: 'Periods' },
       { href: '/workspace/contabilidad/apertura', es: 'Saldos iniciales', en: 'Opening balances' },

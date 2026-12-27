@@ -15,6 +15,8 @@
 
 import { z } from 'zod';
 
+import { ID_TYPES, type IdType } from '@/lib/accounting/auxiliaries/identity';
+
 // Match: optional sign-free decimal "0", "0.00", "1234.56", ".5", etc.
 // We forbid scientific notation and signs at the schema layer; the
 // validator double-checks at the service layer.
@@ -229,3 +231,50 @@ export const listAccountsQuerySchema = z.object({
 export type CreateAccountBody = z.infer<typeof createAccountBodySchema>;
 export type UpdateAccountBody = z.infer<typeof updateAccountBodySchema>;
 export type ListAccountsQuery = z.infer<typeof listAccountsQuerySchema>;
+
+// ---------------------------------------------------------------------------
+// Terceros y centros de costo. El documento y el código los normaliza el
+// servicio (`lib/accounting/auxiliaries`), que responde con la causa exacta.
+// ---------------------------------------------------------------------------
+
+const optionalText = (max: number) =>
+  z.string().trim().max(max).nullable().transform((v) => v || null);
+
+const thirdPartyFields = z.object({
+  identificationType: z.enum(ID_TYPES.map((t) => t.value) as [IdType, ...IdType[]]),
+  identification: z.string().max(40),
+  legalName: z.string().trim().min(1).max(200),
+  isCustomer: z.boolean(),
+  isSupplier: z.boolean(),
+  isEmployee: z.boolean(),
+  email: optionalText(200).refine((v) => v === null || z.string().email().safeParse(v).success, 'invalid email'),
+  phone: optionalText(40),
+  address: optionalText(200),
+  city: optionalText(64),
+});
+
+export const createThirdPartyBodySchema = thirdPartyFields.partial({
+  isCustomer: true,
+  isSupplier: true,
+  isEmployee: true,
+  email: true,
+  phone: true,
+  address: true,
+  city: true,
+});
+export const updateThirdPartyBodySchema = thirdPartyFields.extend({ active: z.boolean() }).partial();
+
+const costCenterFields = z.object({
+  code: z.string().max(32),
+  name: z.string().trim().min(1).max(120),
+});
+
+export const createCostCenterBodySchema = costCenterFields;
+export const updateCostCenterBodySchema = costCenterFields.extend({ active: z.boolean() }).partial();
+
+export const listAuxiliariesQuerySchema = z.object({
+  search: z.string().max(100).optional(),
+  /** `all` incluye los inactivos. */
+  status: z.enum(['active', 'all']).optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});

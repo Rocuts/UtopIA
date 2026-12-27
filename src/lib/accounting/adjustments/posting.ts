@@ -181,7 +181,7 @@ export async function postProvisions(
     try {
       const { entry } = await createEntry(
         { ...proposed, status: 'posted', createdBy: postedBy ?? null },
-        { idempotentBySource: true },
+        { idempotentBySource: true, allowMissingAuxiliaries: true },
       );
       out.postedEntryIds.push(entry.id);
     } catch (err) {
