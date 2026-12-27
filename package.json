@@ -48,7 +48,7 @@
     "@react-three/postprocessing": "^3.2.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@vercel/blob": "^2.9.0",
-    "@vercel/firewall": "^1.2.6",
+    "@vercel/firewall": "^2.0.2",
     "@vercel/functions": "^3.13.0",
     "@workflow/next": "^4.0.5",
     "ai": "^6.0.354",
