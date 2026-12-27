@@ -403,11 +403,6 @@ export const fiscalAuditOpinionRequestSchema = z.object({
     consolidatedReport: z.string().min(1, 'Consolidated report is required'),
     generatedAt: z.string(),
   }),
-  auditReport: z.object({
-    consolidatedReport: z.string(),
-    overallScore: z.number(),
-    opinionType: z.string(),
-  }).optional(),
   language: z.enum(['es', 'en']).default('es'),
   instructions: z.string().max(2_000).optional(),
 });

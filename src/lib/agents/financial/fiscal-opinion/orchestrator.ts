@@ -12,6 +12,7 @@ import { runGoingConcernEvaluator } from './agents/going-concern';
 import { runMisstatementReviewer } from './agents/misstatement-reviewer';
 import { runComplianceChecker } from './agents/compliance-checker';
 import { runOpinionDrafter } from './agents/opinion-drafter';
+import { deriveReportIntegrity, describeIntegrity } from '../audit/integrity';
 import type { FinancialReport, CompanyInfo } from '../types';
 import type {
   EvaluatorDomain,
@@ -52,8 +53,15 @@ export async function orchestrateFiscalOpinion(
   const { report, auditReport, language, instructions, preprocessed } = request;
   const { onProgress } = options;
 
+  // Igual que la Parte IV: un informe con la ecuación rota o sin reconciliar no
+  // puede terminar en un dictamen limpio aunque el modelo no lo advierta.
+  const integrity = deriveReportIntegrity(report, preprocessed, request.integrity);
+
   // Build the content that evaluators will analyze
-  const reportContent = buildEvaluationContent(report, auditReport, instructions);
+  const reportContent = [
+    buildEvaluationContent(report, auditReport, instructions),
+    `---\n## INTEGRIDAD ARITMETICA DETERMINISTA\n${describeIntegrity(integrity)}`,
+  ].join('\n\n');
 
   const evaluatorNames = [
     'Evaluador de Empresa en Marcha (NIA 570)',
@@ -139,7 +147,7 @@ export async function orchestrateFiscalOpinion(
       report.company,
       language,
       onProgress,
-      { auditReport, preprocessed },
+      { auditReport, preprocessed, integrity },
     );
     onProgress?.({ type: 'drafter_complete', name: 'Redactor del Dictamen (NIA 700/705/706)' });
   }
@@ -371,7 +379,7 @@ function buildConsolidatedReport(
 ---
 
 # DICTAMEN FORMAL
-
+${dictamen?.overrideNotice ? `\n> **${dictamen.overrideNotice}**\n` : ''}
 ${dictamenText || (dictamen?.blockedReason ? `**${dictamen.blockedReason}**` : '*Dictamen no disponible.*')}
 ${dictamen?.goingConcernSection ? `\n## INCERTIDUMBRE MATERIAL RELACIONADA CON EMPRESA EN FUNCIONAMIENTO\n\n${dictamen.goingConcernSection}\n` : ''}
 

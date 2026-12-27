@@ -21,7 +21,7 @@ import {
   type FiscalOpinionDraftJson,
 } from '../../contracts/fiscal-opinion';
 import type { CompanyInfo } from '../../types';
-import type { AuditReport, AuditFinding } from '../../audit/types';
+import type { AuditIntegrity, AuditReport, AuditFinding } from '../../audit/types';
 import type {
   GoingConcernResult,
   MisstatementResult,
@@ -43,6 +43,26 @@ export interface OpinionDrafterExtraContext {
    * preprocesador esta evolucionando en paralelo.
    */
   preprocessed?: unknown;
+  /** Integridad aritmética determinista del informe examinado. */
+  integrity?: AuditIntegrity;
+}
+
+/**
+ * Motivos que impiden una opinión limpia, sea cual sea la del modelo:
+ *   - bloqueantes de integridad aritmética, el mismo piso que aplica el
+ *     Dictamen 4 de la Parte IV (`enforceOpinionCoherence`);
+ *   - una Parte IV no favorable sobre la misma versión: dos opiniones opuestas
+ *     del mismo informe no se sostienen.
+ */
+export function cleanOpinionBlockers(
+  integrity: AuditIntegrity | undefined,
+  auditReport: AuditReport | undefined,
+): string[] {
+  const blockers = integrity?.status === 'con_bloqueantes' ? [...integrity.motivos] : [];
+  if (auditReport?.opinionType && auditReport.opinionType !== 'favorable') {
+    blockers.push(`La auditoría previa (Parte IV) no concluyó con una opinión favorable (${auditReport.opinionType}).`);
+  }
+  return blockers;
 }
 
 export async function runOpinionDrafter(
@@ -68,7 +88,10 @@ export async function runOpinionDrafter(
   const reclasState = detectReclasificacionesNoCompensacion(extra?.preprocessed);
   const comparativosImpracticables = detectComparativosImpracticables(extra?.preprocessed);
 
+  const blockers = cleanOpinionBlockers(extra?.integrity, extra?.auditReport);
+
   const hints: OpinionDrafterPromptHints = {
+    cleanOpinionBlockers: blockers,
     hasReclasificacionesNoCompensacion: reclasState.hasAny,
     notaReferenceLabel: reclasState.notaLabel,
     comparativosImpracticables,
@@ -96,7 +119,7 @@ export async function runOpinionDrafter(
     ...MODELS_CONFIG.opinionDrafter,
   });
 
-  return toLegacyShape(json, v14State, reclasState, { goingConcern, misstatement: misstatementReview });
+  return toLegacyShape(json, v14State, reclasState, { goingConcern, misstatement: misstatementReview }, blockers);
 }
 
 // ---------------------------------------------------------------------------
@@ -134,6 +157,7 @@ export function toLegacyShape(
   v14State: { detected: boolean; pervasive: boolean },
   reclasState: { hasAny: boolean; notaLabel: string },
   evidence: { goingConcern?: GoingConcernResult; misstatement?: MisstatementResult } = {},
+  blockers: string[] = [],
 ): FiscalOpinionDictamen {
   // Override post-LLM: si V14 disparo y el LLM emitio "limpia", forzamos
   // modificada (NIA 705 §7 con_salvedades; o adversa si pervasive).
@@ -141,6 +165,15 @@ export function toLegacyShape(
   if (v14State.detected && opinionType === 'limpia') {
     opinionType = v14State.pervasive ? 'adversa' : 'con_salvedades';
   }
+  if (blockers.length > 0 && opinionType === 'limpia') opinionType = 'con_salvedades';
+  // El texto lo redactó el modelo para otra opinión: se dice, no se oculta.
+  const overrideNotice =
+    opinionType === json.opinionType
+      ? null
+      : [
+          `El control determinista cambió la opinión de "${json.opinionType}" a "${opinionType}". El texto redactado todavía sustenta la anterior: ajústelo antes de usarlo.`,
+          ...blockers,
+        ].join(' ');
 
   // Si reclasificaciones-no-compensacion + reveladas → garantizamos parrafo
   // de enfasis NIA 706 §A1 (no override de opinion, solo augment).
@@ -168,6 +201,7 @@ export function toLegacyShape(
     otherMatterParagraphs: [...json.otherMatterParagraphs],
     managementLetter: json.managementLetter,
     goingConcernSection: json.goingConcernSection,
+    overrideNotice,
     blockedReason: null,
     fullContent,
   };

@@ -159,3 +159,55 @@ describe('NIA 570 / 701 y causales derogadas (prompts-normativa-20)', () => {
     expect(res.consolidatedReport).toContain('INCERTIDUMBRE MATERIAL RELACIONADA CON EMPRESA EN FUNCIONAMIENTO');
   });
 });
+
+describe('Piso determinista de la opinión', () => {
+  const draft = () =>
+    callMock.mockImplementation(async (args: { agentName: string }) => {
+      switch (args.agentName) {
+        case 'going-concern':
+          return { json: { assessment: 'pass', conclusion: 'sin_incertidumbre', indicators: [], recommendedDisclosures: [], analysis: 'a' }, meta: {} };
+        case 'misstatement-reviewer':
+          return { json: misstatementJson({ misstatements: [], totalUncorrected: 0 }), meta: {} };
+        case 'compliance-checker':
+          return { json: { statutoryFunctions: [], regulatoryItems: [], independenceAssessment: 'i', nonComplianceItems: [], complianceScore: 90, analysis: 'a' }, meta: {} };
+        default:
+          return {
+            json: { opinionType: 'limpia', dictamenText: 'Dictamen.', keyAuditMatters: [], emphasisParagraphs: [], otherMatterParagraphs: [], managementLetter: 'Carta.', goingConcernSection: null },
+            meta: {},
+          };
+      }
+    });
+  const run = async (extra: Record<string, unknown>, report: Record<string, unknown> = {}) => {
+    draft();
+    const { orchestrateFiscalOpinion } = await import('../orchestrator');
+    return orchestrateFiscalOpinion({
+      report: { company: COMPANY, consolidatedReport: 'Informe', ...report } as never,
+      language: 'es',
+      ...extra,
+    } as never);
+  };
+
+  it('con la ecuación patrimonial rota no hay dictamen limpio aunque el modelo lo redacte', async () => {
+    const res = await run({ preprocessed: { periods: [{ period: '2025', summary: { equationBalanced: false } }] } });
+    expect(res.dictamen.opinionType).toBe('con_salvedades');
+    expect(res.consolidatedReport).not.toContain('LIMPIA (Sin Salvedades)');
+    // El texto redactado sigue diciendo otra cosa: el informe lo advierte.
+    expect(res.consolidatedReport).toContain('El control determinista cambió la opinión');
+    const prompt = callMock.mock.calls.find((c) => c[0].agentName === 'opinion-drafter')![0];
+    expect(prompt.system).toContain('NO CUADRA');
+    expect(prompt.userContent).toContain('CON BLOQUEANTES');
+  });
+
+  it('un informe no emitible o una Parte IV no favorable tampoco lo permiten', async () => {
+    expect((await run({}, { emittability: { kind: 'no-emitible' } })).dictamen.opinionType).toBe('con_salvedades');
+    expect(
+      (await run({ auditReport: { opinionType: 'con_salvedades', consolidatedReport: '', consolidatedFindings: [] } })).dictamen.opinionType,
+    ).toBe('con_salvedades');
+  });
+
+  it('sin bloqueantes respeta la opinión y no añade avisos', async () => {
+    const res = await run({ auditReport: { opinionType: 'favorable', consolidatedReport: '', consolidatedFindings: [] } });
+    expect(res.dictamen.opinionType).toBe('limpia');
+    expect(res.dictamen.overrideNotice).toBeNull();
+  });
+});

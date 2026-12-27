@@ -1765,7 +1765,7 @@ export const dict = {
         modeChat: {
           document: 'Sin documento se abre una consulta con estos datos. Para generar el informe especializado, cargue el documento en el primer paso.',
           project: 'Se abre una consulta con estos datos. Para generar el estudio, indique el sector y describa el proyecto en las instrucciones o cargue un documento.',
-          opinion: 'Se abre una consulta con estos datos. El dictamen formal necesita un informe NIIF ya emitido y todavía no se genera desde este formulario.',
+          opinion: 'Se abre una consulta con estos datos. Para generar el dictamen, primero emita el informe NIIF y use «Dictamen de revisoría fiscal» en su barra de acciones.',
         },
         unitAskMiles: 'El documento dice que sus cifras están en miles. ¿En qué unidad están?',
         unitAskMillones: 'El documento dice que sus cifras están en millones. ¿En qué unidad están?',
@@ -1840,6 +1840,12 @@ export const dict = {
      * artefactos (Excel, PDF, HTML) y avisos de la UI del pipeline NIIF.
      * Marcadores `{...}` se sustituyen en `src/lib/reports/provenance-stamp.ts`.
      */
+    fiscalOpinion: {
+      action: 'Dictamen de revisoría fiscal',
+      hint: 'Genera un proyecto de dictamen sobre esta versión del informe. Requiere revisión y firma del revisor fiscal.',
+      unavailable: 'Disponible cuando el informe está guardado en el servidor, sin bloqueos de descarga, y su auditoría (si la hay) quedó completa.',
+      message: 'Prepare el proyecto de dictamen de revisoría fiscal de {company}, periodo {period}, sobre el informe NIIF guardado.',
+    },
     reportProvenance: {
       verifiedTitle: 'PROCEDENCIA VERIFICADA',
       verifiedBody:
@@ -3629,7 +3635,7 @@ export const dict = {
         modeChat: {
           document: 'Without a document, a consultation opens with this data. To generate the specialized report, upload the document in the first step.',
           project: 'A consultation opens with this data. To generate the study, state the sector and describe the project in the instructions or upload a document.',
-          opinion: 'A consultation opens with this data. The formal opinion needs an NIIF report that has already been issued and is not generated from this form yet.',
+          opinion: 'A consultation opens with this data. To generate the opinion, first issue the NIIF report and use "Statutory audit opinion" in its action bar.',
         },
         unitAskMiles: 'The document says its figures are in thousands. Which unit are they in?',
         unitAskMillones: 'The document says its figures are in millions. Which unit are they in?',
@@ -3693,6 +3699,12 @@ export const dict = {
       regimenNone: 'Not specified',
       regimenOrdinario: 'Ordinary',
       regimenSimple: 'Simple Regime (RST)',
+    },
+    fiscalOpinion: {
+      action: 'Statutory audit opinion',
+      hint: 'Drafts an opinion on this version of the report. It requires review and signature by the statutory auditor.',
+      unavailable: 'Available once the report is saved on the server, has no download blocks, and its audit (if any) is complete.',
+      message: 'Prepare the draft statutory audit opinion for {company}, period {period}, on the saved NIIF report.',
     },
     reportProvenance: {
       verifiedTitle: 'VERIFIED PROVENANCE',

@@ -26,6 +26,11 @@ export interface OpinionDrafterPromptHints {
    * Fuerza opinion modificada — el override final se aplica post-parse.
    */
   hasMaterialMeasurementBlocker?: boolean;
+  /**
+   * Motivos por los que el control determinista impide una opinion limpia
+   * (integridad aritmetica, Parte IV no favorable).
+   */
+  cleanOpinionBlockers?: string[];
 }
 
 export function buildOpinionDrafterPrompt(
@@ -66,6 +71,11 @@ export function buildOpinionDrafterPrompt(
   if (hints?.hasMaterialMeasurementBlocker) {
     dynamicNiaRules.push(
       'Blocker de medicion material detectado (auditoria previa, V14 margen bruto vs banda CIIU): NUNCA emitas opinion = limpia. Selecciona con_salvedades (efecto material no generalizado) o adversa (material y generalizado). Documenta el blocker en el parrafo "Fundamento de la Opinion Modificada" dentro de dictamenText, citando NIA 705 §7-§9.',
+    );
+  }
+  if (hints?.cleanOpinionBlockers?.length) {
+    dynamicNiaRules.push(
+      `El control determinista impide una opinion limpia: ${hints.cleanOpinionBlockers.join(' ')} NEVER emitas opinionType = limpia. Expon estos motivos en el parrafo "Fundamento de la Opinion Modificada" de dictamenText, citando NIA 705 §7-§9.`,
     );
   }
   const dynamicNiaBlock =

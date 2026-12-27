@@ -84,15 +84,15 @@ firma de informes, Ley 1581, seguridad, accesibilidad y dependencias.
 
 - Cotejar la Ley 2646, los Decretos 1985 y 1986 de 2026 y el calendario 2027 con el texto oficial. Lo contradictorio
   entre fuentes sigue en N/D.
-- El dictamen de revisoría fiscal (`/api/fiscal-audit-opinion`) no tiene interfaz: necesita un informe NIIF ya emitido.
-  Conectarlo exige resolver antes que la ruta recibe la Parte IV como texto del cliente.
+- El dictamen de revisoría fiscal se pide desde el informe NIIF, por `reportRef`/`auditRef`, y no puede ser limpio si el
+  informe tiene bloqueantes o su Parte IV no es favorable. No se persiste en el servidor: queda en el historial local.
 - Los cinco informes especializados corren en la pestaña: cambiar de área no los corta, cerrarla sí.
 - `erp_account_mapping`, `agent_telemetry` y `macro_factors` están en el esquema y ninguna migración las crea.
 - 15 vulnerabilidades altas transitivas sin parche compatible (0 críticas); motivo en `docs/AUDITORIA_OWASP_2026-08.md`.
 - Contraste de la landing (`/`), lector de pantalla real y `/admin`, que es una maqueta.
 - Designar un contacto de seguridad y publicar `SECURITY.md` y `security.txt`.
 - Los de la auditoría del 2026-09-24 que siguen abiertos: filas del dashboard de la Parte II sin ancla, límites del
-  validador de prosa, `/api/fiscal-audit-opinion` con la Parte IV como texto del cliente y saldos de ERP que sólo
+  validador de prosa y saldos de ERP que sólo
   entregan movimientos.
 
 ## Próxima tarea recomendada

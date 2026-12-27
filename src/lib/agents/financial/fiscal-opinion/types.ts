@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import type { FinancialReport, CompanyInfo } from '../types';
-import type { AuditReport } from '../audit/types';
+import type { AuditIntegrity, AuditReport } from '../audit/types';
 
 // ---------------------------------------------------------------------------
 // Request
@@ -33,6 +33,11 @@ export interface FiscalOpinionRequest {
    * el shape en paralelo.
    */
   preprocessed?: unknown;
+  /**
+   * Bloqueantes deterministas que el llamador ya conoce; se suman a los que el
+   * orquestador deriva del informe. Sólo pueden degradar la opinión.
+   */
+  integrity?: AuditIntegrity;
 }
 
 // ---------------------------------------------------------------------------
@@ -223,6 +228,11 @@ export interface FiscalOpinionDictamen {
    * funcionamiento" (NIA 570 revisada par. 22). null si no aplica.
    */
   goingConcernSection?: string | null;
+  /**
+   * Por qué el control determinista cambió la opinión del redactor. Con él, el
+   * texto redactado todavía sustenta otra opinión y hay que ajustarlo.
+   */
+  overrideNotice?: string | null;
   /** Motivo del bloqueo cuando opinionType = 'no_emitida'. */
   blockedReason?: string | null;
   /** Full raw Markdown content */

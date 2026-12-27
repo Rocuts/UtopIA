@@ -3,18 +3,26 @@ import { requireAuthSession } from '@/lib/auth/require-session';
 import { fiscalAuditOpinionRequestSchema } from '@/lib/validation/schemas';
 import { orchestrateFiscalOpinion } from '@/lib/agents/financial/fiscal-opinion/orchestrator';
 import type { FinancialReport } from '@/lib/agents/financial/types';
-import type { AuditReport } from '@/lib/agents/financial/audit/types';
-import type { FiscalOpinionProgressEvent } from '@/lib/agents/financial/fiscal-opinion/types';
+import type {
+  FiscalOpinionProgressEvent,
+  FiscalOpinionRequest,
+} from '@/lib/agents/financial/fiscal-opinion/types';
 import { createSafeSse } from '@/lib/api/sse-safe';
 import { toFriendlyError } from '@/lib/agents/utils/gateway-errors';
 import { resolveClientPreprocessed } from '@/lib/reports/client-preprocessed';
 import { resolveAuditedReport } from '@/lib/reports/audited-report';
 import type { PreprocessedBalance } from '@/lib/preprocessing/trial-balance';
+import { resolvePersistedReport } from '@/lib/reports/persisted-report-request';
+import { resolveReportWorkspaceId } from '@/lib/reports/financial-report-store';
+import { loadBoundAuditResults } from '@/lib/reports/audit-result-store';
+import { parseAuditResultRef } from '@/lib/reports/audit-result-version';
+import { withServerRenderedPersisted } from '@/lib/reports/part-markdown';
+import { isProvisionalDraft } from '@/lib/reports/provenance-stamp';
 
 // ---------------------------------------------------------------------------
 // POST /api/fiscal-audit-opinion
 // ---------------------------------------------------------------------------
-// Accepts a FinancialReport (and optionally an AuditReport) and produces a
+// Accepts a FinancialReport and produces a
 // formal Dictamen del Revisor Fiscal through a hybrid 4-agent pipeline:
 //
 //   [Going Concern Evaluator]   ──┐
@@ -25,6 +33,11 @@ import type { PreprocessedBalance } from '@/lib/preprocessing/trial-balance';
 // with all three outputs to produce the formal dictamen.
 //
 // Supports SSE streaming via X-Stream: true header for real-time progress.
+//
+// Procedencia servidor: con `reportRef` se dictamina la versión persistida del
+// workspace de la sesión y, con `auditRef`, la Parte IV persistida y completa
+// que examinó ESA versión. El texto de una Parte IV nunca se toma del cuerpo:
+// dirigiría la opinión con contenido que el servidor no produjo.
 // ---------------------------------------------------------------------------
 
 export const maxDuration = 300; // 5 minutes
@@ -35,6 +48,20 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
+
+    if (body && typeof body === 'object' && (body as { auditReport?: unknown }).auditReport) {
+      return NextResponse.json(
+        {
+          error: 'auditReport is not accepted: send reportRef and auditRef of the persisted results.',
+          code: 'AUDIT_REPORT_NOT_ACCEPTED',
+        },
+        { status: 400 },
+      );
+    }
+    const persisted = await resolvePersistedReport(body);
+    if (persisted.kind === 'error') return persisted.response;
+    if (persisted.kind === 'ok') return await opinionOnPersisted(req, body, persisted);
+
     const parsed = fiscalAuditOpinionRequestSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -45,11 +72,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { auditReport, language, instructions } = parsed.data;
-
-    const stream =
-      req.headers.get('X-Stream') === 'true' ||
-      new URL(req.url).searchParams.get('stream') === '1';
+    const { language, instructions } = parsed.data;
 
     // `preprocessed` (round-trip JSON de /niif) alimenta cifras deterministas
     // del dictamen (umbral SAGRILAFT, reclasificaciones, comparativos). Se
@@ -71,7 +94,6 @@ export async function POST(req: Request) {
     );
     if (!audited.ok) return audited.response;
     const typedReport: FinancialReport = audited.report;
-    const typedAuditReport = auditReport as unknown as AuditReport | undefined;
 
     // Auto-fill comparativePeriod when the source FinancialReport carries
     // detectedPeriods >= 2 but no comparativePeriod is set on report.company.
@@ -88,19 +110,7 @@ export async function POST(req: Request) {
       }
     }
 
-    if (stream) {
-      return handleStreaming(typedReport, typedAuditReport, language, instructions, preprocessed);
-    }
-
-    const fiscalOpinion = await orchestrateFiscalOpinion({
-      report: typedReport,
-      auditReport: typedAuditReport,
-      language,
-      instructions,
-      preprocessed,
-    });
-
-    return NextResponse.json(fiscalOpinion);
+    return await respond(req, { report: typedReport, language, instructions, preprocessed });
   } catch (error) {
     console.error(
       '[fiscal-audit-opinion] API error:',
@@ -114,23 +124,71 @@ export async function POST(req: Request) {
 }
 
 // ---------------------------------------------------------------------------
+// Dictamen sobre la versión persistida
+// ---------------------------------------------------------------------------
+
+async function opinionOnPersisted(
+  req: Request,
+  body: unknown,
+  persisted: Extract<Awaited<ReturnType<typeof resolvePersistedReport>>, { kind: 'ok' }>,
+): Promise<Response> {
+  const raw = body as { language?: unknown; instructions?: unknown; auditRef?: unknown };
+  // Entrarían textuales en los cuatro prompts de un dictamen que se presenta
+  // como hecho sobre la versión del servidor (igual que `auditFocus`).
+  if (raw.instructions !== undefined && raw.instructions !== null && raw.instructions !== '') {
+    return NextResponse.json(
+      { error: 'instructions is not accepted for a persisted report.', code: 'INSTRUCTIONS_NOT_ALLOWED' },
+      { status: 400 },
+    );
+  }
+  const auditRef = parseAuditResultRef(raw.auditRef);
+  if (auditRef.kind === 'invalid') {
+    return NextResponse.json({ error: 'Invalid auditRef.', code: 'AUDIT_RESULT_REF_INVALID' }, { status: 400 });
+  }
+  const { preprocessed, provenance } = persisted;
+  const bound = await loadBoundAuditResults({
+    workspaceId: await resolveReportWorkspaceId(),
+    reportRef: { reportId: provenance.reportId, reportHash: provenance.reportHash },
+    auditRef: auditRef.kind === 'ok' ? auditRef.ref : null,
+    qualityRef: null,
+  });
+  if (!bound.ok) return NextResponse.json({ error: bound.error, code: bound.code }, { status: bound.status });
+
+  const language = raw.language === 'en' || raw.language === 'es' ? raw.language : persisted.language;
+  return respond(req, {
+    report: withServerRenderedPersisted(persisted.report, preprocessed, language),
+    auditReport: bound.audit ?? undefined,
+    language,
+    preprocessed,
+    ...(isProvisionalDraft(persisted.report)
+      ? {
+          integrity: {
+            status: 'con_bloqueantes' as const,
+            motivos: ['El informe NIIF es un BORRADOR con la validación pendiente.'],
+          },
+        }
+      : {}),
+  });
+}
+
+async function respond(req: Request, request: FiscalOpinionRequest): Promise<Response> {
+  const stream =
+    req.headers.get('X-Stream') === 'true' || new URL(req.url).searchParams.get('stream') === '1';
+  return stream ? handleStreaming(request) : NextResponse.json(await orchestrateFiscalOpinion(request));
+}
+
+// ---------------------------------------------------------------------------
 // SSE streaming handler
 // ---------------------------------------------------------------------------
 
-function handleStreaming(
-  report: FinancialReport,
-  auditReport: AuditReport | undefined,
-  language: 'es' | 'en',
-  instructions: string | undefined,
-  preprocessed: PreprocessedBalance | undefined,
-) {
+function handleStreaming(request: FiscalOpinionRequest) {
   const readableStream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const sse = createSafeSse(controller);
 
       try {
         const fiscalOpinion = await orchestrateFiscalOpinion(
-          { report, auditReport, language, instructions, preprocessed },
+          request,
           {
             onProgress: (event: FiscalOpinionProgressEvent) => {
               sse.send('progress', event);

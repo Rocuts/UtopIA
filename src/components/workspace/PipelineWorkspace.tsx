@@ -19,6 +19,7 @@ import {
   Stethoscope,
   GitCompare,
   Globe,
+  Scale,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -84,6 +85,7 @@ import {
 import { derivePeriodBounds } from '@/lib/reports/period-bounds';
 import { foldReportQualifications } from '@/lib/reports/fold-qualifications';
 import { isProvisionalDraft } from '@/lib/reports/provenance-stamp';
+import { buildFiscalOpinionPipeline } from './fiscalOpinionPipeline';
 import { isReusedAuditResult } from '@/lib/reports/audit-result-notice';
 import { fileReceiptNotice } from '@/lib/reports/signature-texts';
 import {
@@ -2001,6 +2003,8 @@ interface ReportViewerProps {
   onShowHtml?: () => void;
   /** Error de la última corrida de HTML — se muestra como banner inline. */
   htmlError?: string | null;
+  /** Pide el dictamen de revisoría fiscal; `null` si este informe no lo admite. */
+  onFiscalOpinion?: (() => void) | null;
 }
 
 function ReportViewer({
@@ -2028,6 +2032,7 @@ function ReportViewer({
   htmlReady,
   onShowHtml,
   htmlError,
+  onFiscalOpinion,
 }: ReportViewerProps) {
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
@@ -2451,6 +2456,22 @@ function ReportViewer({
                   : language === 'es' ? 'Generar HTML' : 'Generate HTML'}
             </button>
           )}
+          {onFiscalOpinion !== undefined && (
+            <button
+              type="button"
+              onClick={onFiscalOpinion ?? undefined}
+              disabled={!onFiscalOpinion || downloadsBlocked}
+              title={
+                onFiscalOpinion && !downloadsBlocked
+                  ? dict[language].fiscalOpinion.hint
+                  : dict[language].fiscalOpinion.unavailable
+              }
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-n-200 text-n-700 text-xs font-medium hover:bg-n-50 hover:text-n-1000 transition-colors disabled:text-n-600 disabled:cursor-not-allowed"
+            >
+              <Scale className="w-3.5 h-3.5" aria-hidden="true" />
+              {dict[language].fiscalOpinion.action}
+            </button>
+          )}
           {hasDiff && (
             <button
               type="button"
@@ -2651,6 +2672,8 @@ export function PipelineWorkspace() {
     setLastCompletedReport,
     updateReportTurns,
     setPendingChatContext,
+    startConsultationFromIntake,
+    setActiveMode,
   } = useWorkspace();
   const [streamedContent, setStreamedContent] = useState('');
   const [report, setReport] = useState<FinancialReport | null>(null);
@@ -3748,6 +3771,22 @@ export function PipelineWorkspace() {
     }
   }, [backendReport, auditReport, qualityReport, conversationId, setLastCompletedReport, setPipelineState]);
 
+  // El dictamen corre como los demás informes especializados: en su propia
+  // conversación, con avance, reintento e historial.
+  const fiscalOpinionPipeline = buildFiscalOpinionPipeline(backendReport, auditReport, language);
+  const handleFiscalOpinion = fiscalOpinionPipeline && companyInfo
+    ? () => {
+        startConsultationFromIntake('fiscal-audit-opinion', {
+          message: dict[language].fiscalOpinion.message
+            .replace('{company}', companyInfo.name)
+            .replace('{period}', companyInfo.fiscalPeriod),
+          documents: [],
+          pipeline: fiscalOpinionPipeline,
+        });
+        setActiveMode('chat');
+      }
+    : null;
+
   // Persistencia de turnos del chat de seguimiento.
   const handleTurnsChange = useCallback(
     (turns: ReportIterationTurn[]) => {
@@ -4263,6 +4302,7 @@ export function PipelineWorkspace() {
             htmlReady={htmlReport !== null}
             onShowHtml={() => setShowHtmlViewer(true)}
             htmlError={htmlError}
+            onFiscalOpinion={handleFiscalOpinion}
           />
         </div>
       </div>
