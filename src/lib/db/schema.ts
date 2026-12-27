@@ -63,7 +63,7 @@ export const workspaces = pgTable('workspaces', {
 });
 
 // Vault server-side de credenciales ERP.
-// `encrypted_secret` almacena un envelope AES-256-GCM en formato
+// `encrypted_secret` almacena un sobre del vault, v2 (híbrido poscuántico) o v1,
 // `v1:gcm:<iv>:<tag>:<ct>` (ver src/lib/security/vault.ts). El payload
 // cifrado es un JSON con los campos secretos (apiKey, apiToken, password,
 // accessToken, refreshToken, clientSecret). Los campos no-secretos (baseUrl,
