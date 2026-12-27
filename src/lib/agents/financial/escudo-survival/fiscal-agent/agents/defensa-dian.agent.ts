@@ -23,7 +23,7 @@ export async function runDefensaDianAgent(
     input.dianRequirementKind,
   );
 
-  const system = buildDefensaDianPrompt(input.language, input.company.nit);
+  const system = buildDefensaDianPrompt(input.language, input.company.nit, input.fiscalAnchor.fuente.periodo);
 
   const userContent = `<context>
 TEXTO_REQUERIMIENTO_DIAN (del usuario):

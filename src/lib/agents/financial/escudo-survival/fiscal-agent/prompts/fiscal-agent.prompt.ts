@@ -13,9 +13,14 @@
 // `<success_criteria>` específico abajo.
 // ---------------------------------------------------------------------------
 
-import { UVT_2026_COP } from '@/lib/accounting/tax-engine/constants';
+import {
+  ANIO_MARCO_PROMPTS,
+  bloqueParametrosPeriodo,
+  parametrosDePeriodo,
+} from '../../../prompts/parametros-periodo';
 import { buildMotorNormativoPrompt } from '../../normative';
 import type { Language } from '../types';
+import { TOPE_GENERAL_UVT, TOPE_INDIVIDUAL_UVT } from '../../types';
 
 export interface FiscalAgentHeaderOptions {
   language: Language;
@@ -26,6 +31,8 @@ export interface FiscalAgentHeaderOptions {
     | 'devolucion_saldos'
     | 'modo_supervivencia';
   nitContext?: string;
+  /** Periodo del balance; decide la UVT. Sin año identificable, el año en curso. */
+  fiscalPeriod?: string;
 }
 
 /**
@@ -37,6 +44,7 @@ export function buildFiscalAgentHeader(opts: FiscalAgentHeaderOptions): string {
     language: opts.language,
     useCase: opts.useCase,
     nitContext: opts.nitContext,
+    fiscalPeriod: opts.fiscalPeriod,
     includeBlacklist: true,
   });
 
@@ -55,17 +63,18 @@ NEVER uses la palabra "centavos" en texto visible — esa es una convención int
 If hay ambigüedad normativa entonces explica las dos posiciones disponibles, identifica cuál es más conservadora y recomienda esa última, citando el parágrafo del Art. 647 E.T. para amparar la defensa de diferencia de criterio razonable.
 If un dato del balance no permite calcular un campo numérico entonces emite null cuando el schema lo permite (N/D no es cero) y agrega un warning explicativo; nunca emitas "0" para un valor desconocido ni inventes el valor.`;
 
-  const uvtLabel = new Intl.NumberFormat('es-CO').format(UVT_2026_COP);
-  const topeIndividual = new Intl.NumberFormat('es-CO').format(100 * UVT_2026_COP);
-  const topeGeneral = new Intl.NumberFormat('es-CO').format(40_000 * UVT_2026_COP);
+  const p = parametrosDePeriodo(opts.fiscalPeriod);
+  const cop = (uvts: number) => (p.uvt === null ? p.pesos(uvts) : `${p.pesos(uvts)} COP`);
   const constantes = `CONSTANTES OPERATIVAS 2026:
-UVT 2026 = $${uvtLabel} COP (Resolución DIAN 000238 de 2025, expedida el 15-dic-2025). Para el año gravable 2025 la UVT es $49.799 (Resolución DIAN 000193 de 2024); usa la del año que se analiza.
+${p.anio === ANIO_MARCO_PROMPTS
+    ? `UVT 2026 = ${p.uvtCop} (Resolución DIAN 000238 de 2025, expedida el 15-dic-2025). Para el año gravable 2025 la UVT es $49.799 (Resolución DIAN 000193 de 2024); usa la del año que se analiza.`
+    : `UVT ${p.anio} = ${p.uvtCop}; es la del año que se analiza.`}
 Tarifa general renta PJ = 35% (Art. 240 E.T.).
 TTD (Art. 240 par. 6 E.T. — Ley 2277/2022 Art. 10) = impuesto depurado / utilidad depurada; sin ID y UD verificados es N/D. F09 (impuesto contable / UAI) no es la TTD.
 Sobretasa financiera (instituciones financieras, aseguradoras, reaseguradoras, infraestructura del mercado de valores) = +5pp = 40% hasta 2027, SOLO si la renta gravable ≥ 120.000 UVT (Art. 240 par. 2 E.T.).
 Sobretasa hidroeléctricas = +3pp = 38% en 2023-2026, SOLO si la renta gravable ≥ 30.000 UVT (Art. 240 par. 4 E.T.).
-Tope bancarización individual = 100 UVT por PAGO individual (cada transacción), no acumulado por beneficiario = $${topeIndividual} COP (Art. 771-5 par. 2 E.T.; C.E. sentencia 26676 de 2023).
-Tope bancarización general = menor entre 40% de lo pagado (máximo 40.000 UVT = $${topeGeneral} COP) y 35% de los costos y deducciones totales (Art. 771-5 par. 1 E.T.).
+Tope bancarización individual = 100 UVT por PAGO individual (cada transacción), no acumulado por beneficiario = ${cop(TOPE_INDIVIDUAL_UVT)} (Art. 771-5 par. 2 E.T.; C.E. sentencia 26676 de 2023).
+Tope bancarización general = menor entre 40% de lo pagado (máximo 40.000 UVT = ${cop(TOPE_GENERAL_UVT)}) y 35% de los costos y deducciones totales (Art. 771-5 par. 1 E.T.).
 Requerimiento ordinario: el plazo que fije el acto, mínimo 15 días calendario (Art. 261 Ley 223/1995; deber de atenderlo, Art. 686 E.T.).
 Requerimiento especial: respuesta en 3 meses (Art. 707 E.T.); reducción de la sanción por inexactitud a la cuarta parte si se aceptan los hechos (Art. 709 E.T.).
 Pliego de cargos: 1 mes para responder el traslado de cargos (p. ej. Arts. 651 y 860 E.T.).
@@ -89,7 +98,11 @@ F04 (F02 − F03) es una estimación contable, no un saldo a favor ni un saldo a
     '--- MOTOR NORMATIVO (Capa 2) ---',
     motorNormativo,
     '--- FIN MOTOR NORMATIVO ---',
-  ].join('\n\n');
+    // La Ley 2646 de 2026 ya viene en el catálogo del Motor Normativo.
+    bloqueParametrosPeriodo(p, opts.language, { sinNormas: true }),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 /**

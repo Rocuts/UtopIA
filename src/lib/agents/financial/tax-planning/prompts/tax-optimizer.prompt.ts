@@ -38,7 +38,7 @@ export function buildTaxOptimizerPrompt(
       : 'CRITICO: RESPONDE COMPLETAMENTE EN ESPANOL.';
 
   const guardrail = buildAntiHallucinationGuardrail(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
 
   const detectedPeriods = (company as { detectedPeriods?: string[] }).detectedPeriods;
   const isMultiPeriod =

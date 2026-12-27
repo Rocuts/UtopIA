@@ -40,6 +40,7 @@ function buildSystem(input: FiscalAgentInput): string {
     language: input.language,
     useCase: 'analisis_completo',
     nitContext: input.company.nit,
+    fiscalPeriod: input.fiscalAnchor.fuente.periodo,
   });
 
   return `${header}

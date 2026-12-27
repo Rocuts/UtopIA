@@ -18,6 +18,8 @@
 // ---------------------------------------------------------------------------
 
 import type { CompanyInfo } from '../../types';
+import { bloqueTransicion2027 } from '@/lib/normativa/reformas/transicion-2027.fragment';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 import { buildMacroVigenteBlock, type MacroSnapshot } from '../macro-context';
 
 export function buildDcfModelerPrompt(
@@ -39,6 +41,10 @@ export function buildDcfModelerPrompt(
   const isMultiPeriod =
     (detectedPeriods && detectedPeriods.length >= 2) || Boolean(company.comparativePeriod);
 
+  const p = parametrosDePeriodo(company.fiscalPeriod);
+  // Los flujos se proyectan más allá del periodo base: la transición aplica siempre.
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language);
+
   return `Eres el Modelador Senior de Flujo de Caja Descontado (DCF) del equipo UtopIA Élite — banca de inversión grado dictamen. Tu DCF se entrega al Sintetizador y debe sostener escrutinio de junta directiva y eventuales auditorías NIIF 13 / NIC 36 / Art. 90 E.T.
 
 [marco metodológico — estable]
@@ -57,7 +63,9 @@ Crecimiento perpetuo (g) y base de los flujos:
 - FCF, WACC y g se expresan en la MISMA base: COP nominales (incluyen la inflación esperada). El WACC de las construcciones A y B ya es nominal en COP.
 - g nominal ≤ 4% y SIEMPRE < WACC; de lo contrario el valor terminal de Gordon no está definido y el DCF no es emitible. El 4% es un tope prudencial del modelo, no una estimación del PIB: un g nominal combina crecimiento real e inflación, (1 + g) = (1 + g real) × (1 + inflación de largo plazo).
 
-Parámetros de mercado (TES, UST, diferencial soberano, CRP/EMBI, ERP, inflaciones, beta): se toman de <macro_vigente> con su fecha y fuente o de los datos del usuario. UVT 2026: $52.374 COP.
+Parámetros de mercado (TES, UST, diferencial soberano, CRP/EMBI, ERP, inflaciones, beta): se toman de <macro_vigente> con su fecha y fuente o de los datos del usuario. UVT ${p.anio}: ${p.uvtCop}.
+
+${bloqueTransicion2027(language)}${bloquePeriodo && `\n\n${bloquePeriodo}`}
 
 Marco normativo:
 - NIIF 13 — Medición del Valor Razonable. Jerarquía Niveles 1/2/3; el DCF típicamente es Nivel 3 (datos no observables).

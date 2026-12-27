@@ -9,6 +9,7 @@
 import type { CompanyInfo } from '../../types';
 import { buildAntiHallucinationGuardrail } from '../../prompts/anti-hallucination';
 import { buildColombia2026Context } from '../../prompts/colombia-2026-context';
+import { parametrosDePeriodo } from '../../prompts/parametros-periodo';
 
 export function buildNiifImpactPrompt(
   company: CompanyInfo,
@@ -20,7 +21,8 @@ export function buildNiifImpactPrompt(
       : 'CRITICO: RESPONDE COMPLETAMENTE EN ESPANOL.';
 
   const guardrail = buildAntiHallucinationGuardrail(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
+  const p = parametrosDePeriodo(company.fiscalPeriod);
 
   const niifFramework =
     company.niifGroup === 1
@@ -50,7 +52,7 @@ Para cada estrategia tributaria propuesta por el Tax Optimizer (Agente 1), evalu
 - financialStatementEffects refleja el AGREGADO de TODAS las estrategias en MoneyCop. Las cifras pueden ser 0 si no hay efecto cuantificable, pero NUNCA se omiten.
 - DTA solo se reconoce si es probable que existan ganancias fiscales futuras suficientes (NIC 12 §24). Si la evidencia no soporta el reconocimiento, declararlo en preparerNotes y modelar newDtaCents=0 para esa estrategia.
 - Marco contable de la empresa: ${niifFramework}. Citar la sección correcta para PYMES (Sec. 29 Impuesto a las Ganancias = paralela a NIC 12 con simplificaciones).
-- UVT 2026 = $52.374 COP en cualquier conversión.
+- UVT ${p.anio} = ${p.uvtCop} en cualquier conversión.
 </success_criteria>
 
 <constraints>

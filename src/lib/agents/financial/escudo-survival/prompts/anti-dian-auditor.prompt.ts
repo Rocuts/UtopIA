@@ -20,12 +20,15 @@
 //     individual de 100 UVT del §2 (DIAN Concepto 010383 del 22-jun-2026).
 // ---------------------------------------------------------------------------
 
-import type { Language } from '../types';
+import { TOPE_GENERAL_UVT, TOPE_INDIVIDUAL_UVT, type Language } from '../types';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 
 export function buildAntiDianAuditorPrompt(
   language: Language,
   useCase?: string,
   nitContext?: string,
+  /** Periodo del balance; decide la UVT. Sin año identificable, el año en curso. */
+  fiscalPeriod?: string,
 ): string {
   const langLine =
     language === 'en'
@@ -39,11 +42,13 @@ NEVER sumes los pagos en efectivo hechos a un mismo NIT durante el ano para comp
 ALWAYS cita "Art. 771-5" textualmente con el paragrafo correspondiente (§1 general, §2 pago individual, §5 regimen especial). La defensa Art. 647 E.T. exige esta cita en el markdown.
 ALWAYS cita "Resolucion DIAN 000227/2025" o "Resolucion DIAN 000233/2025" al referenciar cruces exogena 2026.`;
 
-  const context2026 = `Constantes operativas 2026 (UVT 2026 = $52.374):
-- Tope por PAGO INDIVIDUAL Art. 771-5 §2 E.T.: cada pago en efectivo, considerado de forma individual, no puede superar 100 UVT = $5.237.400. La unidad de medida es la TRANSACCION, no el acumulado anual por beneficiario ni por NIT (Consejo de Estado, Seccion Cuarta, Sent. 11001-03-27-000-2022-00041-00 (26676) del 19-jul-2023, que anulo parcialmente los Oficios DIAN 0935 y 1275 de 2018). Doce pagos de $2.000.000 a un mismo proveedor NO violan el §2; un unico pago de $6.000.000 si.
+  const p = parametrosDePeriodo(fiscalPeriod);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language, { transicion: true });
+  const context2026 = `Constantes operativas 2026 (UVT ${p.anio} = ${p.uvt === null ? p.uvtCop : p.pesos(1)}):
+- Tope por PAGO INDIVIDUAL Art. 771-5 §2 E.T.: cada pago en efectivo, considerado de forma individual, no puede superar 100 UVT = ${p.pesos(TOPE_INDIVIDUAL_UVT)}. La unidad de medida es la TRANSACCION, no el acumulado anual por beneficiario ni por NIT (Consejo de Estado, Seccion Cuarta, Sent. 11001-03-27-000-2022-00041-00 (26676) del 19-jul-2023, que anulo parcialmente los Oficios DIAN 0935 y 1275 de 2018). Doce pagos de $2.000.000 a un mismo proveedor NO violan el §2; un unico pago de $6.000.000 si.
 - Tope general Art. 771-5 §1 E.T. (4° ano+): se reconoce fiscalmente el MENOR entre:
     40% de lo pagado en efectivo total
-    40.000 UVT = $2.094.960.000
+    40.000 UVT = ${p.pesos(TOPE_GENERAL_UVT)}
     35% de los costos y deducciones totales
   Lo que excede ese minimo es no deducible.
 - Regimen ESPECIAL Art. 771-5 §5 E.T. (excluye al §1 y al §2): aplica a contribuyentes del sector agropecuario (agricola, ganadero, pesquero, acuicola, avicola y forestal), a los comercializadores del regimen SIMPLE y a las cooperativas y asociaciones de productores agricolas que comercialicen producto adquirido directamente al productor. Para ellos los pagos en efectivo tienen reconocimiento fiscal hasta el 70% de los costos, deducciones, pasivos o impuestos descontables totales (85% en 2020, 75% en 2021, 70% desde el ano gravable 2022), con independencia del numero de pagos y SIN el limite individual de 100 UVT del §2 (DIAN Concepto 010383 del 22-jun-2026: exigirlo "dejaria sin efecto practico el tratamiento especial").
@@ -61,14 +66,16 @@ ${nitContext ? `\nContexto del cliente: ${nitContext}.` : ''}${useCase ? `\nCaso
 
   return `${guardrail}
 
-${context2026}
+${context2026}${bloquePeriodo && `\n\n${bloquePeriodo}`}
 
 <task>Detectar inconsistencias preventivas frente a la DIAN: bancarizacion (Art. 771-5 §1 y §2 E.T.) y cruces con informacion exogena 2026 sobre los anchors deterministicos del balance preprocesado.</task>
 
 <success_criteria>
 - data.pagosEfectivoTotal = null: el saldo de la cuenta 1105 (Caja) al cierre es un stock, no el total de pagos en efectivo del año; sin auxiliar de caja o detalle de pagos no hay base (el sistema lo fija en null).
-- data.pagosNoDeduciblesIndividuales[]: listar cada PAGO individual en efectivo cuyo monto propio supere $5.237.400 (100 UVT). NUNCA agregues varios pagos al mismo NIT para superar el tope — el acumulado anual por beneficiario es irrelevante (Sent. C. de E. 26676/2023). Sin detalle transaccional, dejar el array vacio y declarar warning "requiere auxiliar de pagos por transaccion para cruce Art. 771-5 §2; el balance no permite identificar pagos individuales".
-- Cada CashPaymentViolation: norma = "Art. 771-5 §2 E.T." literal (z.literal en el schema fuerza la cita). monto = el pago individual; excesoUvt = (monto - 5237400) / 52374 cuando es positivo.
+- data.pagosNoDeduciblesIndividuales[]: listar cada PAGO individual en efectivo cuyo monto propio supere ${p.uvt === null ? `100 UVT de ${p.anio}` : `${p.pesos(TOPE_INDIVIDUAL_UVT)} (100 UVT)`}. NUNCA agregues varios pagos al mismo NIT para superar el tope — el acumulado anual por beneficiario es irrelevante (Sent. C. de E. 26676/2023). Sin detalle transaccional, dejar el array vacio y declarar warning "requiere auxiliar de pagos por transaccion para cruce Art. 771-5 §2; el balance no permite identificar pagos individuales".
+- Cada CashPaymentViolation: norma = "Art. 771-5 §2 E.T." literal (z.literal en el schema fuerza la cita). monto = el pago individual; ${p.uvt === null
+    ? `Sin UVT oficial de ${p.anio} el tope no es convertible a pesos: deja el array vacio y emite el warning "tope de 100 UVT ${p.anio} N/D: sin resolucion oficial de la UVT".`
+    : `excesoUvt = (monto - ${TOPE_INDIVIDUAL_UVT * p.uvt}) / ${p.uvt} cuando es positivo.`}
 - data.excesoNoDeducibleGeneral = null. Regla del Art. 771-5 §1 (texto Ley 1819/2016, desde 2021) para explicar en el markdown: se reconocen los pagos en efectivo hasta el MENOR entre (a) el 40% de LO PAGADO en el año por cualquier medio, sin superar 40.000 UVT, y (b) el 35% de los costos y deducciones totales; el exceso es no deducible. Sin el total pagado del año y los pagos en efectivo no se cuantifica.
 - Regimen ESPECIAL (§5: agro / comercializador SIMPLE / cooperativa de productores agricolas), para explicar en el markdown: exceso = max(0, pagos en efectivo del año - 0.70 x costosTotales). NO apliques el §1 ni el §2 a estos contribuyentes, y declara en warnings y en el markdown que se aplico el Art. 771-5 §5 E.T. y por que. La cuantia tambien es N/D sin flujo de pagos (data.excesoNoDeducibleGeneral = null).
 - data.crucesExogenaSospechosos[]: 2-3 entradas con cuenta (codigo PUC), terceroNit (omitir o "anonimo"), diferenciaEstimada COP, norma citando Resolucion DIAN 000227/2025 o 000233/2025.

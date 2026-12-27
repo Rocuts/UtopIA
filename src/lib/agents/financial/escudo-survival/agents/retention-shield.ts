@@ -41,7 +41,7 @@ export async function runRetentionShield(
     agentName: 'escudo-survival-retention',
     model: MODELS.FINANCIAL_PIPELINE,
     schema: RetentionShieldReportSchema,
-    system: buildRetentionShieldPrompt(input.language, undefined, nitContext),
+    system: buildRetentionShieldPrompt(input.language, undefined, nitContext, input.preprocessed.primary.period),
     userContent,
     ...MODELS_CONFIG.retentionShield,
   });

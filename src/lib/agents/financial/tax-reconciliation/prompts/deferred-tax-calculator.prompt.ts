@@ -20,7 +20,7 @@ export function buildDeferredTaxCalculatorPrompt(
       : 'CRITICO: RESPONDE COMPLETAMENTE EN ESPANOL.';
 
   const guardrail = buildAntiHallucinationGuardrail(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
   // NIC 12 calcula impuesto diferido sobre bases de medición distintas
   // (contable vs fiscal). Las reglas de medición NIIF (NIIF 9/13/16, NIC 36)
   // determinan la base contable de cada partida — referencia técnica obligada.

@@ -16,6 +16,8 @@
 //     96): capitalizar utilidades tributa como distribución.
 // ---------------------------------------------------------------------------
 
+import { parametrosDePeriodo } from '../../prompts/parametros-periodo';
+import { reglaBloqueadaPorReforma } from '@/lib/normativa/reformas/ley-2646-2026';
 import { TTD_UNAVAILABLE_REASON } from '../fiscal-agent/tools/ccv-calculator';
 import type { SurvivalAnchorTotals } from './extract-totals';
 import type {
@@ -111,13 +113,32 @@ export const ART_36_3_DEROGADO_MOTIVO =
   'El Art. 36-3 E.T. fue derogado desde el 1-ene-2023 (Ley 2277 de 2022, art. 96; DIAN Concepto 2769 de 2026): capitalizar utilidades tributa como distribución (Arts. 48-49, 242 y 242-1 E.T.). El escenario de capitalización tiene la misma carga del socio que distribuir.';
 
 /**
+ * Por qué no se puede liquidar el dividendo de una persona natural en el año
+ * del balance, o null si las reglas tabuladas aplican. Desde 2027 la Ley 2646
+ * reemplaza la escala del Art. 242 E.T. y su texto está pendiente de cotejo.
+ */
+export function motivoDividendoNd(periodo?: string): string | null {
+  const p = parametrosDePeriodo(periodo);
+  if (reglaBloqueadaPorReforma({ claveCalculo: 'dividendos_pn', anioGravable: p.anio })) {
+    return `la Ley 2646 de 2026 cambió el Art. 242 E.T. para ${p.anio} y la regla nueva está pendiente de cotejo con el texto oficial`;
+  }
+  return p.uvt === null ? `sin UVT oficial de ${p.anio} el umbral de 1.090 UVT no es convertible a pesos` : null;
+}
+
+const AVISO_DIVIDENDO_2027 =
+  'La Ley 2646 de 2026 cambia desde 2027 el tratamiento de los dividendos de personas naturales residentes (Art. 242 E.T.). Si la distribución ocurre en 2027 esta estimación, hecha con las reglas de 2026, no aplica: regla nueva pendiente de cotejo.';
+
+/**
  * Capitalizar = distribuir en acciones o cuotas ⇒ misma carga del socio. Se
  * copian impuesto, neto y ahorro del escenario de distribución a los de
  * capitalización e híbrido (conservando el fortalecimiento patrimonial).
+ * Cuando el año no permite liquidar (`motivoDividendoNd`), impuesto y neto
+ * quedan en null (N/D).
  */
-export function enforceDividend(json: DividendOptimizerResult): DividendOptimizerResult {
+export function enforceDividend(json: DividendOptimizerResult, periodo?: string): DividendOptimizerResult {
   const e = json.data.escenarios;
-  const d = e.distribuirTotal;
+  const motivo = json.data.utilidadDistribuible > 0 ? motivoDividendoNd(periodo) : null;
+  const d = motivo ? { ...e.distribuirTotal, impuestoSocio: null, netoSocio: null } : e.distribuirTotal;
   return {
     ...json,
     data: {
@@ -129,6 +150,11 @@ export function enforceDividend(json: DividendOptimizerResult): DividendOptimize
       },
       norma: json.data.norma === 'Art. 242-1 E.T.' ? 'Art. 242-1 E.T.' : 'Art. 242 E.T.',
     },
-    warnings: [...json.warnings, ART_36_3_DEROGADO_MOTIVO],
+    warnings: [
+      ...json.warnings,
+      ART_36_3_DEROGADO_MOTIVO,
+      ...(motivo ? [`Impuesto del socio N/D: ${motivo}.`] : []),
+      ...(!motivo && parametrosDePeriodo(periodo).anio === 2026 ? [AVISO_DIVIDENDO_2027] : []),
+    ],
   };
 }

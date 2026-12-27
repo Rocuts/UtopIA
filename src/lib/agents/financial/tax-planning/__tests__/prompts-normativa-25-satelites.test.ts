@@ -73,7 +73,7 @@ describe('factibilidad — zona franca y constantes', () => {
   });
   it('SMMLV 2026 sale de la constante verificada', () => {
     expect(fm).toContain(`SMMLV 2026 = ${smmlv}`);
-    expect(buildRiskAssessorPrompt(base, 'es')).toContain(`SMMLV 2026 = ${smmlv}`);
-    expect(buildMarketAnalystPrompt(base, 'es')).toContain(`SMMLV 2026 = ${smmlv}`);
+    expect(buildRiskAssessorPrompt({ ...base, startYear: 2026 }, 'es')).toContain(`SMMLV 2026 = ${smmlv}`);
+    expect(buildMarketAnalystPrompt({ ...base, startYear: 2026 }, 'es')).toContain(`SMMLV 2026 = ${smmlv}`);
   });
 });

@@ -217,6 +217,22 @@ describe('procedencia de las fechas del Fiscal Anchor', () => {
     }
   });
 
+  it('2027: fechas calculadas con la regla, rotuladas y nunca ciertas', () => {
+    const v = calendario('901714014-6', '2027-01-04');
+    const retencion = buscar(v, 'Retención en la fuente');
+    expect(retencion.proximoVencimiento).toMatch(/^2027-01-/);
+    for (const venc of v) expect(venc.estado).toBe('verificar');
+    expect(retencion.norma).toMatch(/^NO VERIFICADO \(fecha calculada .* sin cotejar con la tabla oficial\)/);
+  });
+
+  it('en enero de 2027 el ICA de Bogotá pendiente es el bimestre 6 de 2026 (12-feb-2027)', () => {
+    const ica = buscar(calendario('901714014-6', '2027-01-04'), 'ICA bimestral');
+    expect(ica.proximoVencimiento).toBe('2027-02-12');
+    expect(ica.norma).toContain('SDH-000195');
+    // Pasado ese plazo no hay resolución de 2027 en el repo: no se da por cierta otra fecha.
+    expect(buscar(calendario('901714014-6', '2027-03-01'), 'ICA bimestral').estado).toBe('verificar');
+  });
+
   it('un año sin calendario verificado no produce fechas ciertas', () => {
     // 2028 no tiene set de festivos: el módulo no puede calcular días hábiles.
     for (const venc of calendario('901714014-6', '2028-03-01')) {

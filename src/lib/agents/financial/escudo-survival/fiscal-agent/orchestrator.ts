@@ -18,7 +18,7 @@
 // `metadata.partial = true` y sigue. El sintetizador trabaja con lo que tenga.
 // ---------------------------------------------------------------------------
 
-import { UVT_2026_COP } from '@/lib/accounting/tax-engine/constants';
+import { parametrosDePeriodo } from '../../prompts/parametros-periodo';
 import type { PreprocessedBalance } from '@/lib/preprocessing/trial-balance';
 import { buildFiscalAnchor } from '../fiscal-anchor';
 import { exigirBalanceUtilizable, leerBalanceEscudo } from '../lib/balance-ingesta';
@@ -334,7 +334,7 @@ export async function orchestrateFiscalAgent(
     synthesis,
     metadata: {
       mode,
-      uvt: UVT_2026_COP,
+      uvt: parametrosDePeriodo(fiscalAnchor.fuente.periodo).uvt,
       periodo: fiscalAnchor.fuente.periodo,
       nit: company.nit ?? fiscalAnchor.calendarioDian.nit ?? null,
       generatedAt: new Date().toISOString(),

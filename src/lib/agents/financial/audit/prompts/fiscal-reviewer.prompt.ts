@@ -28,7 +28,7 @@ import {
 
 export function buildFiscalReviewerPrompt(company: CompanyInfo, language: 'es' | 'en'): string {
   const guardrail = buildAntiHallucinationGuardrail(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
 
   const langLine =
     language === 'en'

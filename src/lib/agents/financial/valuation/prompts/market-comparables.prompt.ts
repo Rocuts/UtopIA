@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import type { CompanyInfo } from '../../types';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 import { buildMacroVigenteBlock, type MacroSnapshot } from '../macro-context';
 
 export function buildMarketComparablesPrompt(
@@ -31,6 +32,9 @@ export function buildMarketComparablesPrompt(
   const isMultiPeriod =
     (detectedPeriods && detectedPeriods.length >= 2) || Boolean(company.comparativePeriod);
 
+  const p = parametrosDePeriodo(company.fiscalPeriod);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language, { transicion: true });
+
   return `Eres el Experto Senior en Valoración por Múltiplos de Mercado del equipo UtopIA Élite. Tu salida es la pata relativa de la valoración — el Sintetizador la pondera contra el DCF para producir la opinión de valor final.
 
 [marco normativo y técnico — estable]
@@ -48,7 +52,7 @@ Art. 90 E.T. (modificado por el Art. 61 de la Ley 2010 de 2019):
 
 Procesos societarios (fusión, escisión): la valoración debe sustentarse en métodos de reconocido valor técnico según las instrucciones vigentes de la Superintendencia de Sociedades (Circular Básica Jurídica — referencia a confirmar).
 
-UVT 2026: $52.374 COP.
+UVT ${p.anio}: ${p.uvtCop}.${bloquePeriodo && `\n\n${bloquePeriodo}`}
 
 Múltiplos canónicos:
 - EV/EBITDA — principal en M&A Colombia (independiente de estructura de capital). No aplica si el EBITDA del objetivo es ≤ 0.

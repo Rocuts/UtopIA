@@ -224,7 +224,7 @@ describe('NT-03 — resoluciones de la UVT catalogadas con fuente del corpus', (
   it.each(USE_CASES.map((u) => [u ?? 'sin caso', u] as const))(
     'encabezado (%s): cita la resolución en forma que la Capa 2 extrae y valida',
     (_n, useCase) => {
-      const h = buildFiscalAgentHeader({ language: 'es', useCase });
+      const h = buildFiscalAgentHeader({ language: 'es', useCase, fiscalPeriod: '2026' });
       expect(h).toContain('Resolución DIAN 000238 de 2025');
       expect(veredicto(h, 'Resolución DIAN 000238 de 2025')).toBe('valida');
       expect(veredicto(h, 'Resolución DIAN 000193 de 2024')).toBe('valida');

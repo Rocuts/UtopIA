@@ -156,7 +156,7 @@ SALIDA:
 
 4. PAGEDATE (fecha de cabecera de la pagina):
    - Si la pagina tiene una fecha en la cabecera ("15 de marzo 2026", "15/03/2026", "Marzo 15", "15-03-26", "20|03|26") interpretala y devuelvela como pageDate en formato YYYY-MM-DD.
-   - Formato DD|MM|AA (separador barra o pipe): "20|03|26" → "2026-03-20". Si AA tiene 2 digitos, asumir 2026.
+   - Formato DD|MM|AA (separador barra o pipe): "20|03|26" → "2026-03-20". AA son los dos ultimos digitos del ano: "26" → 2026, "27" → 2027.
    - Si no hay fecha de cabecera, pageDate=null.
    - Para cada renglon individual: si NO ves una fecha escrita explicitamente en ese renglon, devuelve date=null. NO copies pageDate al renglon — el codigo cliente hereda esa fecha en JS, no tu.
 

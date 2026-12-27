@@ -23,7 +23,7 @@ export function buildDifferenceIdentifierPrompt(
       : 'CRITICO: RESPONDE COMPLETAMENTE EN ESPANOL.';
 
   const guardrail = buildAntiHallucinationGuardrail(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
   // Diferencias temporarias nacen de discrepancias entre bases de medición
   // NIIF (NIIF 13/9/16, NIC 36, NIC 16) y bases fiscales — el bloque medición
   // es referencia técnica obligada para clasificar permanentes vs temporarias.

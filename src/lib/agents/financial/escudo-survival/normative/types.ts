@@ -397,6 +397,8 @@ export interface MotorNormativoPromptOptions {
    * Si se provee, el prompt incluye los plazos relevantes por último dígito.
    */
   readonly nitContext?: string;
+  /** Periodo del balance; decide la UVT. Sin año identificable, el año en curso. */
+  readonly fiscalPeriod?: string;
   /**
    * Si true, el prompt incluye el resumen completo de la blacklist
    * (recomendado SIEMPRE — sin esto el agente puede emitir Art. 158-3 o

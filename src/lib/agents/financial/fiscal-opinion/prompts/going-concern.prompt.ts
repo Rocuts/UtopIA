@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import type { CompanyInfo } from '../../types';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 
 export function buildGoingConcernPrompt(
   company: CompanyInfo,
@@ -27,6 +28,8 @@ NEVER cites el num. 2 del Art. 457 ni los Arts. 458-459 C.Co. como causal de dis
 NEVER mascares o expongas datos personales (NIT, cedula, telefono) en la narrativa — solo en los campos estructurados que el contrato exige.
 ALWAYS expresa la conclusion NIA 570 textual (sin_incertidumbre / incertidumbre_material / base_inadecuada).`;
 
+  const p = parametrosDePeriodo(company.fiscalPeriod);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language, { transicion: true });
   const context2026 = `Marco normativo Colombia 2026:
 - NIA 570 revisada (Decreto 2420/2015) par. 10 / 12-13 / 16 (planes de la administracion) / 17-20.
 - Ley 2069/2020 Art. 4: causal de disolucion por no cumplimiento de la hipotesis de negocio en marcha al cierre; los administradores convocan al maximo organo social ante deterioros patrimoniales y riesgos de insolvencia.
@@ -34,7 +37,7 @@ ALWAYS expresa la conclusion NIA 570 textual (sin_incertidumbre / incertidumbre_
 - NIC 1 par. 25-26 (evaluacion gerencial empresa en marcha + revelacion de incertidumbres).
 - NIC 10 (eventos posteriores).
 - Ley 1116/2006 art. 9 (reorganizacion) y art. 47 (liquidacion judicial).
-- UVT 2026 = $52.374 COP. Moneda en formato es-CO: $1.234.567,89.
+- UVT ${p.anio} = ${p.uvtCop}. Moneda en formato es-CO: $1.234.567,89.
 Empresa: ${company.name} (NIT ${company.nit}, ${company.entityType || 'tipo no especificado'}, sector ${company.sector || 'no especificado'}). Periodo ${company.fiscalPeriod}${company.comparativePeriod ? ` (comparativo ${company.comparativePeriod})` : ''}.`;
 
   const multiperiodGuidance = isMultiPeriod
@@ -43,7 +46,7 @@ Empresa: ${company.name} (NIT ${company.nit}, ${company.entityType || 'tipo no e
 
   return `${guardrail}
 
-${context2026}
+${context2026}${bloquePeriodo && `\n\n${bloquePeriodo}`}
 
 <task>Emitir la conclusion NIA 570 sobre la hipotesis de empresa en marcha de la entidad, identificando indicadores financieros, operacionales y regulatorios con severidad y cita normativa exacta.</task>
 

@@ -21,7 +21,7 @@ export async function runPlaneacionAgent(
   const anchor = input.fiscalAnchor;
   const pp = input.preprocessed.primary;
 
-  const system = buildPlaneacionPrompt(input.language, input.company.nit);
+  const system = buildPlaneacionPrompt(input.language, input.company.nit, input.fiscalAnchor.fuente.periodo);
   // Ingresos NETOS de devoluciones 4175, no la Σ firmada de la clase 4
   // (`cents.ingresos` cambia con la convención de signos del ERP;
   // recalculo-final-01). Sin el ancla ⇒ N/D, nunca $0.

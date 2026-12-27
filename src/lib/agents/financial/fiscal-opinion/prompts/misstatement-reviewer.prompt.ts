@@ -10,6 +10,7 @@ import {
   buildNiifMeasurementKnowledge,
   buildNiifDisclosureKnowledge,
 } from '../../prompts/niif-colombia-knowledge';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 
 export function buildMisstatementReviewerPrompt(
   company: CompanyInfo,
@@ -35,6 +36,8 @@ NEVER inventes cifras, parrafos ni articulos. Cita SOLO normas reales: NIA 315, 
 ALWAYS muestra el calculo de materialidad explicitamente (benchmark elegido, monto base, formula).
 ALWAYS evalua el efecto agregado de incorrecciones no corregidas, no solo individual.`;
 
+  const p = parametrosDePeriodo(company.fiscalPeriod);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language, { transicion: true });
   const context2026 = `Marco normativo Colombia 2026:
 - NIA 315 (riesgos de incorreccion material) — presuncion de riesgo en ingresos (NIA 240).
 - NIA 320 — benchmarks de materialidad (5% UAI, 1% activos, 0.5-1% ingresos, 2% patrimonio).
@@ -43,7 +46,7 @@ ALWAYS evalua el efecto agregado de incorrecciones no corregidas, no solo indivi
 - NIA 450 par. 5/6/8/11 — acumular, comunicar, solicitar correccion, evaluar efecto agregado.
 - NIA 500 — fiabilidad de evidencia (interna vs externa, original vs copia).
 - NIC 8 (politicas, errores, estimaciones), NIC 37 (provisiones/contingencias), NIIF 15 (5 pasos ingresos).
-- UVT 2026 = $52.374 COP. Moneda en formato es-CO: $1.234.567,89.
+- UVT ${p.anio} = ${p.uvtCop}. Moneda en formato es-CO: $1.234.567,89.
 Empresa: ${company.name} (NIT ${company.nit}, ${company.entityType || 'tipo no especificado'}, sector ${company.sector || 'no especificado'}). Periodo ${company.fiscalPeriod}${company.comparativePeriod ? ` (comparativo ${company.comparativePeriod})` : ''}.`;
 
   const multiperiodGuidance = isMultiPeriod
@@ -52,7 +55,7 @@ Empresa: ${company.name} (NIT ${company.nit}, ${company.entityType || 'tipo no e
 
   return `${guardrail}
 
-${context2026}
+${context2026}${bloquePeriodo && `\n\n${bloquePeriodo}`}
 
 ${niifMeasurement}
 

@@ -18,11 +18,13 @@ import { buildFiscalAgentHeader, buildLanguageLine } from './fiscal-agent.prompt
 export function buildCcvFiscalPrompt(
   language: Language,
   nitContext?: string,
+  fiscalPeriod?: string,
 ): string {
   const header = buildFiscalAgentHeader({
     language,
     useCase: 'analisis_completo',
     nitContext,
+    fiscalPeriod,
   });
 
   return `${header}

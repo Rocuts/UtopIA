@@ -39,7 +39,7 @@ import type {
   SynthesisResult,
   TetCalculatorResult,
 } from './types';
-import { UVT_2026 } from './types';
+import { parametrosDePeriodo } from '../prompts/parametros-periodo';
 import { extractSurvivalAnchors, type SurvivalAnchorTotals } from './lib/extract-totals';
 import {
   ART_36_3_DEROGADO_MOTIVO,
@@ -224,7 +224,7 @@ export async function orchestrateEscudoSurvival(
     synthesis,
     fiscalAnchor,
     metadata: {
-      uvt: UVT_2026,
+      uvt: parametrosDePeriodo(preprocessed.primary.period).uvt,
       period: preprocessed.primary.period,
       generatedAt: new Date().toISOString(),
       partial,

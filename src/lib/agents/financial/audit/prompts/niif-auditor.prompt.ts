@@ -17,7 +17,7 @@ import {
 
 export function buildNiifAuditorPrompt(company: CompanyInfo, language: 'es' | 'en'): string {
   const guardrail = buildAntiHallucinationGuardrail(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
   const niifMeasurement = buildNiifMeasurementKnowledge(language);
   const niifDisclosures = buildNiifDisclosureKnowledge(language);
 

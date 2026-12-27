@@ -9,6 +9,7 @@
 
 import type { CompanyInfo } from '../../types';
 import { signatoriesFromCompany, renderSignatureBlock } from '../signatories';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 
 export interface OpinionDrafterPromptHints {
   /**
@@ -77,6 +78,8 @@ NEVER inventes parrafos, articulos, nombres ni numeros de Tarjeta Profesional. C
 ALWAYS copia LITERAL el bloque de firma inyectado en <context>. Si trae placeholders ("____________"), conservalos — la firma humana se completa fuera del LLM.
 ALWAYS aplica el override de coherencia: si recibes hints de blockers materiales o reclasificaciones sin revelar, NUNCA emitas opinion = limpia.`;
 
+  const p = parametrosDePeriodo(company.fiscalPeriod);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language, { transicion: true });
   const context2026 = `Marco normativo Colombia 2026:
 - NIA 700 par. 10-15 / 20-21 / 23-27 (formacion de la opinion, opinion limpia, estructura del informe).
 - NIA 570 revisada par. 16 (evaluacion de los planes de la administracion), 21 (base contable inadecuada → opinion desfavorable), 22 (incertidumbre material adecuadamente revelada → opinion NO modificada + seccion separada "Incertidumbre material relacionada con empresa en funcionamiento"), 23 (revelacion inadecuada → opinion modificada).
@@ -88,7 +91,7 @@ ALWAYS aplica el override de coherencia: si recibes hints de blockers materiales
 - Art. 207-209 C.Co. (responsabilidades estatutarias del Revisor Fiscal).
 - NIIF for SMEs §2.52 (no compensacion).
 - NIC 1 par. 38 (informacion comparativa); NIIF para PYMES §3.14 y §10.21 (impracticabilidad).
-- UVT 2026 = $52.374 COP. Moneda en formato es-CO: $1.234.567,89.
+- UVT ${p.anio} = ${p.uvtCop}. Moneda en formato es-CO: $1.234.567,89.
 Empresa: ${company.name} (NIT ${company.nit}, ${company.entityType || 'tipo no especificado'}, sector ${company.sector || 'no especificado'}, ciudad ${company.city || 'no especificada'}). Periodo ${company.fiscalPeriod}${company.comparativePeriod ? ` (comparativo ${company.comparativePeriod})` : ''}. Fecha del dictamen: ${date}.
 
 BLOQUE DE FIRMA — copialo literal en dictamenText (al pie):
@@ -100,7 +103,7 @@ ${signatureBlock}${dynamicNiaBlock}`;
 
   return `${guardrail}
 
-${context2026}
+${context2026}${bloquePeriodo && `\n\n${bloquePeriodo}`}
 
 <task>Redactar el Dictamen del Revisor Fiscal formal en formato colombiano profesional (incluyendo todas las secciones obligatorias en dictamenText) y la Carta de Gerencia con recomendaciones priorizadas, integrando los hallazgos de los tres evaluadores recibidos en el user content.</task>
 

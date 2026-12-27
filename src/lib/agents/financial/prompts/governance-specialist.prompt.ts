@@ -140,7 +140,7 @@ export function buildGovernancePrompt(
 
   const guardrail = buildAntiHallucinationGuardrail(language);
   const resilience0 = buildResilienceSection0(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
   const niifDisclosures = buildNiifDisclosureKnowledge(language);
 
   // Modo comparativo

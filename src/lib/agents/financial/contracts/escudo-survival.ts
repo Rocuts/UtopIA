@@ -135,8 +135,8 @@ export type ContingencyReserveReportJson = z.infer<typeof ContingencyReserveRepo
 
 export const DividendScenarioSchema = z.object({
   ahorroSocio: z.number(),
-  impuestoSocio: z.number(),
-  netoSocio: z.number(),
+  impuestoSocio: z.number().nullable().describe('null = N/D: sin UVT oficial del año gravable'),
+  netoSocio: z.number().nullable().describe('null = N/D: sin UVT oficial del año gravable'),
   fortPatrimonio: z.number().nullable(),
 });
 

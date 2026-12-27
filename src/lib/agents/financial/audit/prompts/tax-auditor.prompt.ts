@@ -9,6 +9,7 @@
 import type { CompanyInfo } from '../../types';
 import { buildAntiHallucinationGuardrail } from '../../prompts/anti-hallucination';
 import { buildColombia2026Context } from '../../prompts/colombia-2026-context';
+import { ANIO_MARCO_PROMPTS, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 import { MIN_SANCTION } from '@/lib/tools/sanction-calculator';
 import { EXCEPCIONES_TTD_PAR6 } from '../../tax-planning/prompts/tax-optimizer.prompt';
 
@@ -31,7 +32,8 @@ export function regimenRentaDeEmpresa(company: unknown): RegimenRentaAuditoria {
 
 export function buildTaxAuditorPrompt(company: CompanyInfo, language: 'es' | 'en'): string {
   const guardrail = buildAntiHallucinationGuardrail(language);
-  const context2026 = buildColombia2026Context(language);
+  const context2026 = buildColombia2026Context(language, company.fiscalPeriod);
+  const p = parametrosDePeriodo(company.fiscalPeriod);
 
   const langLine =
     language === 'en'
@@ -69,7 +71,9 @@ Producir un reporte JSON con score 0-100, resumen ejecutivo, hallazgos tributari
 - Tarifa de renta personas juridicas 2026: 35% (Art. 240 E.T.). Zona franca: 20% solo sobre la renta de exportacion del usuario industrial con plan de internacionalizacion (Art. 240-1 E.T., mod. Ley 2277/2022); 35% sobre el resto de su renta liquida gravable.
 - Tasa de Tributacion Depurada (TTD 15%, paragrafo 6 Art. 240 E.T.): TTD = ID / UD, con ID (impuesto depurado) y UD (utilidad depurada) segun la formula del paragrafo; aplica a todo contribuyente de los Arts. 240 / 240-1 E.T. sin umbral de activos ni de patrimonio, salvo las exclusiones del texto del paragrafo 6 (${EXCEPCIONES_TTD_PAR6.join('; ')}). El RTE (Art. 19) y el SIMPLE (Arts. 903-916) no son excepciones del paragrafo: no son contribuyentes del Art. 240, por eso la TTD no les aplica. El impuesto contable / UAI NO es la TTD.
 - Renta presuntiva: 0% desde 2021 — si aparece en el reporte como gasto, hallazgo alto.
-- UVT 2026: $52.374 COP (Res. DIAN 000238 del 15-dic-2025). Sancion minima: 10 UVT = ${MIN_SANCTION_COP} (10 x $52.374 = $523.740, aproximado al multiplo de mil segun Art. 868 E.T.).
+${p.anio === ANIO_MARCO_PROMPTS
+    ? `- UVT 2026: ${p.uvtCop} (Res. DIAN 000238 del 15-dic-2025). Sancion minima: 10 UVT = ${MIN_SANCTION_COP} (10 x ${p.pesos(1)} = ${p.pesos(10)}, aproximado al multiplo de mil segun Art. 868 E.T.).`
+    : `- UVT ${p.anio}: ${p.uvtCop}${p.normaUvt ? ` (${p.normaUvt})` : ''}. Sancion minima: 10 UVT del ano en que se liquida la sancion (Arts. 639 y 868 E.T.).`}
 - Signo del impuesto en P&L: la cuenta de impuesto a las ganancias (PUC 5405 / 540505 con sus auxiliares 17/26) va con signo DEBITO (gasto). Si aparece como ingreso o reductor del gasto, hallazgo alto bajo NIIF for SMEs §29.27 + E.T. Art. 850.
 - impactCop es centavos COP cuando el hallazgo sea cuantificable; null en caso contrario.
 - totalFiscalExposureCop = suma de impactCop cuantificables, o null si ninguno lo es.
@@ -102,7 +106,7 @@ Producir un reporte JSON con score 0-100, resumen ejecutivo, hallazgos tributari
 - NEVER invoques Art. 647 E.T. (diferencia de criterio) cuando exista jurisprudencia o doctrina explicita contraria al contribuyente — solo cuando la posicion sea razonable y defendible.
 - ALWAYS cuantifica el impacto en COP cuando los datos lo permitan (impactCop en centavos). Si no es cuantificable, impactCop = null.
 - ALWAYS los codigos de finding siguen el formato TRIB-001, TRIB-002, ... consecutivos.
-- NEVER fabriques benchmarks sectoriales, tarifas o UVT historicas — usa UVT 2026 = $52.374 COP.
+- NEVER fabriques benchmarks sectoriales, tarifas o UVT historicas — usa UVT ${p.anio} = ${p.uvtCop}.
 - ALWAYS los analisis 2-9 (rentaAnalysis, retencionesAnalysis, ivaIcaAnalysis, tmtAnalysis, riesgosTributarios, calendario2026, auditOpinion, requiredActions) usan la misma convencion de periodo y norma que findings.
 - ALWAYS cuando no se infiere una cifra del reporte, los campos *Cop correspondientes se emiten como null; no inventes valores ni interpoles.
 </constraints>

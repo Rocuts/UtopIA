@@ -73,7 +73,7 @@ describe('valoracion-18 — parámetros macro con fecha y fuente o N/D', () => {
 
 describe('valoracion-19 — clasificación MIPYME por ingresos en UVT (Decreto 957/2019)', () => {
   it('reemplaza "500 SMMLV ($711.750.000)" por los topes en UVT por macrosector', () => {
-    const ma = buildMarketAnalystPrompt(base, 'es');
+    const ma = buildMarketAnalystPrompt({ ...base, startYear: 2026 }, 'es');
     expect(ma).not.toContain('711.750.000');
     expect(ma).not.toContain('Ley 590/2000, Ley 905/2004');
     expect(ma).toContain('Manufactura: micro <= 23.563 UVT ($1.234.088.562)');

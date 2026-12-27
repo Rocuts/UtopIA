@@ -89,7 +89,12 @@ export function DividendOptimizerCard({
                     {language === 'es' ? label.es : label.en}
                   </span>
                   <div className="flex items-center gap-3 shrink-0">
-                    {scenario.impuestoSocio > 0 && (
+                    {scenario.impuestoSocio === null && (
+                      <span className="text-n-700">
+                        {language === 'es' ? 'Impuesto N/D' : 'Tax N/A'}
+                      </span>
+                    )}
+                    {scenario.impuestoSocio !== null && scenario.impuestoSocio > 0 && (
                       <span className="text-danger num">−{formatCOP(scenario.impuestoSocio)}</span>
                     )}
                     {scenario.ahorroSocio > 0 && (

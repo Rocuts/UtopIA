@@ -10,8 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ProjectInfo } from '../types';
-import { UVT_2026_COP } from '@/lib/accounting/tax-engine/constants';
-import { SMMLV_2026 } from '@/lib/tax/taxCalculator';
+import { bloqueParametrosPeriodo, parametrosDePeriodo } from '../../prompts/parametros-periodo';
 
 export function buildRiskAssessorPrompt(
   project: ProjectInfo,
@@ -29,6 +28,8 @@ NEVER inventes probabilidades ni nombres de companias aseguradoras, y NEVER afir
 ALWAYS cita normativa colombiana real: Ley 99/1993 (SINA), Estatuto Tributario, decretos del DNP, Convenio 169 OIT (consulta previa).
 ALWAYS verifica el anclaje historico: si los inputs se construyeron sobre un solo periodo, eleva un riesgo "metodologico" probabilidad >= 3 e impacto >= 3.`;
 
+  const p = parametrosDePeriodo(project.startYear);
+  const bloquePeriodo = bloqueParametrosPeriodo(p, language, { transicion: true });
   const context2026 = `Marco de analisis Colombia 2026:
 - Riesgo politico/regulatorio: reformas tributarias cada 1,5-2 anos; estabilidad institucional; politica comercial (TLC, antidumping).
 - Riesgo mercado: TRM, commodities, elasticidad precio/ingreso, disrupcion tecnologica.
@@ -46,7 +47,7 @@ Escalas:
 
 Proyecto: "${project.projectName}" — ${project.sector}.${project.estimatedInvestment ? ` Inversion: $${project.estimatedInvestment.toLocaleString('es-CO')} COP.` : ''} Horizonte: ${horizon} anos.${project.city ? ` Ciudad: ${project.city}.` : ''}
 ${project.isZomac ? 'Aplica regimen ZOMAC.' : ''}${project.isZonaFranca ? ' Aplica regimen Zona Franca (riesgo cumplimiento Plan Maestro).' : ''}
-UVT 2026 = $${UVT_2026_COP.toLocaleString('es-CO')} COP. SMMLV 2026 = $${SMMLV_2026.toLocaleString('es-CO')} COP.`;
+UVT ${p.anio} = ${p.uvtCop}. SMMLV ${p.anio} = ${p.smmlvCop}.${bloquePeriodo && `\n\n${bloquePeriodo}`}`;
 
   return `${guardrail}
 

@@ -35,6 +35,7 @@
 //     12 meses de resultados) no compara sus ingresos contra el umbral.
 // ---------------------------------------------------------------------------
 
+import { aniosTabulados } from '@/lib/normativa/parametros-anuales';
 import { smmlvVerificado } from '@/lib/tax/taxCalculator';
 
 export const SAGRILAFT_UMBRAL_SMMLV = 40_000;
@@ -141,7 +142,7 @@ export function evaluateSagrilaft(
     umbralCop === null
       ? anio === null
         ? 'Sin año de corte identificable: el SMMLV aplicable y el umbral no se determinan.'
-        : `El SMMLV del año ${anio} no está en las constantes verificadas del repositorio (sólo 2026, Decreto 1469/2025): el umbral no se evalúa.`
+        : `El SMMLV del año ${anio} no está en las constantes verificadas del repositorio (sólo ${aniosTabulados('SMMLV').join(', ')}): el umbral no se evalúa.`
       : superaUmbralGeneral === null
         ? 'Sin cifras estructuradas de activos e ingresos: el umbral no se evalúa.'
         : superaUmbralGeneral

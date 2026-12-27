@@ -22,9 +22,9 @@
 import {
   RTF_OTROS_INGRESOS_THRESHOLD_UVT,
   RTF_THRESHOLD_UVT,
-  UVT_2026_COP,
 } from '@/lib/accounting/tax-engine/constants';
 import { MIN_SANCTION } from '@/lib/tools/sanction-calculator';
+import { ANIO_MARCO_PROMPTS, parametrosDePeriodo } from '../../../prompts/parametros-periodo';
 import { extractCalendarDigit } from '../../fiscal-anchor/dian-calendar';
 import { MOTOR_NORMATIVO_CATALOG } from '../catalog';
 import type {
@@ -151,7 +151,8 @@ export function buildMotorNormativoPrompt(
   catalogue: NormativeCatalogue = MOTOR_NORMATIVO_CATALOG,
 ): string {
   const fmt = (n: number) => new Intl.NumberFormat('es-CO').format(n);
-  const uvtFormatted = fmt(UVT_2026_COP);
+  const p = parametrosDePeriodo(opts.fiscalPeriod);
+  const esMarco = p.anio === ANIO_MARCO_PROMPTS;
   // Fuente única: la constante del calculador de sanciones (10 UVT aproximado
   // por el Art. 868 E.T. = $524.000 en 2026), no un literal ni un recálculo.
   const sancionMinima = fmt(MIN_SANCTION);
@@ -167,7 +168,7 @@ ALWAYS expresar valores monetarios en formato colombiano: $1.234.567,89 (punto m
 
   // ── 2. Constantes operativas 2026 (estable) ───────────────────────────────
   const context2026 = `CONSTANTES OPERATIVAS 2026 (vinculantes — no modificar):
-  • UVT 2026: $${uvtFormatted} COP (Resolución DIAN 000238 de 2025, expedida el 15-dic-2025)
+  • UVT ${p.anio}: ${p.uvtCop}${esMarco ? ' (Resolución DIAN 000238 de 2025, expedida el 15-dic-2025)' : ''}
   • Tarifa general renta PJ: 35% (Art. 240 E.T.)
   • Sobretasa financiera/seguros/bolsa/reaseguros: +5pp = 40% hasta 2027, con renta gravable ≥ 120.000 UVT (Art. 240 par. 2 E.T.)
   • Sobretasa hidroeléctricas: +3pp = 38% en 2023-2026, con renta gravable ≥ 30.000 UVT (Art. 240 par. 4 E.T.)
@@ -178,7 +179,7 @@ ALWAYS expresar valores monetarios en formato colombiano: $1.234.567,89 (punto m
   • Sanción inexactitud: 100% mayor valor impuesto (Art. 648 E.T.)
   • Sanción extemporaneidad antes del emplazamiento: 5% por mes o fracción, tope 100% del impuesto (Art. 641 E.T.)
   • Sanción extemporaneidad posterior al emplazamiento: 10% por mes o fracción, tope 200% del impuesto (Art. 642 E.T.)
-  • Sanción mínima: 10 UVT = $${sancionMinima} COP (Art. 639 E.T.; aproximación Art. 868 E.T.)
+  • Sanción mínima: 10 UVT${esMarco ? ` = $${sancionMinima} COP` : ' del año en que se liquide la sanción'} (Art. 639 E.T.; aproximación Art. 868 E.T.)
   • Descuento I+D+i: 30% (Art. 256 E.T.) — tope conjunto Arts. 255+256+257 = 25% impuesto (Art. 258 E.T.)
   • Descuento IVA activos fijos: 100% (Art. 258-1 E.T.) — fuera del tope conjunto
   • Umbral agentes retención PN comerciantes: 30.000 UVT (Art. 368-2 E.T.)
