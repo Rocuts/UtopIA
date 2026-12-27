@@ -105,7 +105,11 @@ function LoginContent() {
 
     const { error: err } = await signInWithCredentials({ email, password, rememberMe });
     if (err) {
-      setError(err.message ?? 'Credenciales incorrectas.');
+      setError(
+        err.status === 401
+          ? 'Correo o contraseña incorrectos.'
+          : (err.message ?? 'No se pudo iniciar sesión.'),
+      );
       setLoading(false);
       return;
     }
@@ -141,13 +145,14 @@ function LoginContent() {
           position: 'relative',
           overflow: 'hidden',
           padding: '56px clamp(36px, 5vw, 72px)',
-          display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
           background: 'linear-gradient(160deg, #1A1611, #2F2A20)',
           color: '#FCFBF8',
         }}
-        className="max-[860px]:hidden"
+        // `display` va en la clase: en `style` le ganaba a `hidden` y el panel no se
+        // ocultaba en el teléfono.
+        className="flex max-[860px]:hidden"
       >
         {/* floating blob */}
         <div

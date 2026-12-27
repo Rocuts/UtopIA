@@ -4,7 +4,7 @@
 // Fuente única del texto de /privacidad y de la versión que se guarda como
 // prueba de la autorización. Todo cambio SUSTANCIAL (identidad del responsable,
 // finalidades, encargados) obliga a subir VERSION_BASE: la autorización previa
-// deja de estar al día y se vuelve a pedir (Decreto 1377/2013, art. 5).
+// deja de estar al día y se vuelve a pedir.
 //
 // Este texto describe lo que HACE el código. Al integrar un proveedor nuevo o
 // cambiar una finalidad, se actualiza aquí en el mismo cambio.
@@ -22,8 +22,7 @@ export const POLITICA_VIGENTE_DESDE = '2026-12-27';
 /**
  * Sin los datos del responsable la versión lleva el sufijo «provisional»: al
  * configurarlos cambia la versión y la autorización se vuelve a pedir, porque
- * autorizar a un responsable no identificado no informa lo que exige el art. 12
- * de la Ley 1581.
+ * nadie autoriza de forma informada a un responsable que no se identifica.
  */
 export function versionPolitica(r: ResponsableTratamiento): string {
   return responsableCompleto(r) ? VERSION_BASE : `${VERSION_BASE}-provisional`;
