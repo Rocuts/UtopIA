@@ -10,12 +10,19 @@ import { resolvePersistedReport } from '@/lib/reports/persisted-report-request';
 import { resolveReportWorkspaceId } from '@/lib/reports/financial-report-store';
 import { withServerRenderedPersisted } from '@/lib/reports/part-markdown';
 import {
-  buildAuditResultVersion,
   parseAuditResultRef,
   sameReportRef,
   type AuditResultRef,
 } from '@/lib/reports/audit-result-version';
-import { loadAuditResult, persistAuditResult } from '@/lib/reports/audit-result-store';
+import { loadAuditResult } from '@/lib/reports/audit-result-store';
+import {
+  AUDIT_IN_PROGRESS_CODE,
+  AUDIT_IN_PROGRESS_RETRY_SECONDS,
+  auditGenerationOptionsSchema,
+  auditInProgressMessage,
+  generateOrReuseAuditResult,
+} from '@/lib/reports/audit-result-idempotency';
+import type { QualityAssessment } from '@/lib/agents/financial/quality/types';
 
 // ---------------------------------------------------------------------------
 // POST /api/financial-quality
@@ -41,6 +48,12 @@ import { loadAuditResult, persistAuditResult } from '@/lib/reports/audit-result-
 // si esa Parte IV era parcial, la Parte V tampoco es exportable. El informe y
 // el dictamen del cuerpo se ignoran.
 //
+// Idempotencia: por referencia, repetir la petición (p. ej. si se perdió la
+// respuesta después de guardar) devuelve la meta-auditoría completa ya emitida
+// para la misma versión y la misma Parte IV, con `reused: true`; una petición
+// simultánea espera a la que está en curso. `regenerate: true` pide una nueva.
+// Si la espera se agota: 409 AUDIT_RESULT_IN_PROGRESS con Retry-After.
+//
 // POST-MVP: este endpoint deberia migrar a Vercel Workflow DevKit como un
 // `step.do("quality-meta-audit", ...)` dentro del workflow durable que tambien
 // ejecute Fase 1 y Fase 2. Ver `docs/POST_MVP_WORKFLOW_MIGRATION.md`.
@@ -49,6 +62,12 @@ import { loadAuditResult, persistAuditResult } from '@/lib/reports/audit-result-
 // 300s = maximo default de Fluid Compute (2026). Igualamos Fases 1 y 2 para
 // que la meta-auditoria no sea el eslabon mas debil del pipeline.
 export const maxDuration = 300;
+
+/**
+ * Espera a otra petición en curso. Más corta que en /financial-audit: vercel.ts
+ * declara 120 s para esta ruta y la espera debe caber en el menor de los dos.
+ */
+const WAIT_SECONDS = 100;
 
 // Validación de forma mínima del cuerpo (no viaja al LLM). El informe se usa
 // completo tras validar para conservar sus banderas de reconciliación.
@@ -83,7 +102,7 @@ export async function POST(req: Request) {
 
     const persisted = await resolvePersistedReport(body);
     if (persisted.kind === 'error') return persisted.response;
-    if (persisted.kind === 'ok') return await qualityPersisted(body, persisted);
+    if (persisted.kind === 'ok') return await qualityPersisted(req, body, persisted);
 
     const parsed = QualityRequestSchema.safeParse(body);
 
@@ -133,9 +152,16 @@ export async function POST(req: Request) {
 
 type PersistedResolution = Extract<Awaited<ReturnType<typeof resolvePersistedReport>>, { kind: 'ok' }>;
 
-async function qualityPersisted(body: unknown, persisted: PersistedResolution): Promise<Response> {
+async function qualityPersisted(req: Request, body: unknown, persisted: PersistedResolution): Promise<Response> {
   const raw = (body && typeof body === 'object' ? body : {}) as { language?: unknown; auditRef?: unknown };
   const language: 'es' | 'en' = raw.language === 'en' || raw.language === 'es' ? raw.language : persisted.language;
+  const options = auditGenerationOptionsSchema.safeParse(raw);
+  if (!options.success) {
+    return NextResponse.json(
+      { error: 'Invalid request format.', details: options.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) },
+      { status: 400 },
+    );
+  }
   const parsedAuditRef = parseAuditResultRef(raw.auditRef);
   if (parsedAuditRef.kind === 'invalid') {
     return NextResponse.json({ error: 'Invalid auditRef.', code: 'AUDIT_RESULT_REF_INVALID' }, { status: 400 });
@@ -165,15 +191,41 @@ async function qualityPersisted(body: unknown, persisted: PersistedResolution): 
   }
 
   const report = withServerRenderedPersisted(persisted.report, preprocessed, language);
-  const result = await runQualityAudit({ report, auditReport, preprocessed, language });
-
-  const version = buildAuditResultVersion({
-    part: 'v', reportRef, auditRef, auditComplete, language, result,
+  const outcome = await generateOrReuseAuditResult<QualityAssessment>({
+    workspaceId,
+    key: { part: 'v', reportRef, auditRef, language },
+    auditComplete,
+    regenerate: options.data.regenerate === true,
+    companyName: report.company?.name,
+    generate: () => runQualityAudit({ report, auditReport, preprocessed, language }),
+    maxDurationSeconds: maxDuration,
+    waitSeconds: WAIT_SECONDS,
+    signal: req.signal,
   });
-  const outcome = await persistAuditResult({ workspaceId, version, companyName: report.company?.name });
-  return NextResponse.json(
-    outcome.status === 'persisted'
-      ? { ...result, qualityRef: outcome.ref, qualityComplete: outcome.complete, persistence: { status: 'persisted' } }
-      : { ...result, qualityComplete: version.complete, persistence: { status: 'not_persisted', reason: outcome.reason } },
-  );
+
+  if (outcome.kind === 'in_progress') {
+    return NextResponse.json(
+      { error: auditInProgressMessage(language), code: AUDIT_IN_PROGRESS_CODE },
+      { status: 409, headers: { 'Retry-After': String(AUDIT_IN_PROGRESS_RETRY_SECONDS) } },
+    );
+  }
+  if (outcome.kind === 'reused') {
+    return NextResponse.json({
+      ...outcome.result,
+      qualityRef: outcome.ref,
+      qualityComplete: true,
+      persistence: { status: 'persisted' },
+      reused: true,
+      issuedAt: outcome.createdAt,
+    });
+  }
+  const { persisted: saved } = outcome;
+  return NextResponse.json({
+    ...outcome.result,
+    qualityComplete: outcome.complete,
+    ...(saved.status === 'persisted'
+      ? { qualityRef: saved.ref, persistence: { status: 'persisted' } }
+      : { persistence: { status: 'not_persisted', reason: saved.reason } }),
+    reused: false,
+  });
 }

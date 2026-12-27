@@ -33,6 +33,7 @@ import { ReportFollowUpChat } from './ReportFollowUpChat';
 import { RepairChat } from './repair/RepairChat';
 import { ReportDiff } from './ReportDiff';
 import { HtmlReportViewer } from './HtmlReportViewer';
+import { AuditReuseNotice } from './AuditReuseNotice';
 import type {
   ProvisionalFlag,
   Adjustment,
@@ -81,6 +82,7 @@ import {
 import { derivePeriodBounds } from '@/lib/reports/period-bounds';
 import { foldReportQualifications } from '@/lib/reports/fold-qualifications';
 import { isProvisionalDraft } from '@/lib/reports/provenance-stamp';
+import { isReusedAuditResult } from '@/lib/reports/audit-result-notice';
 import {
   attachServerVersion,
   detachServerVersion,
@@ -253,6 +255,11 @@ const runtimeRun: {
 // final.
 // ────────────────────────────────────────────────────────────────────────────
 
+/** Código con que el servidor avisa que otra solicitud genera el mismo resultado. */
+const AUDIT_IN_PROGRESS = 'AUDIT_RESULT_IN_PROGRESS';
+const AUDIT_IN_PROGRESS_RETRIES = 4;
+const AUDIT_IN_PROGRESS_DELAY_MS = 5_000;
+
 /**
  * Fetch con reintentos ante errores de red transitorios (`TypeError: Failed to
  * fetch`, p.ej. `ERR_NETWORK_CHANGED`). Solo reintenta errores de RED — los
@@ -260,7 +267,7 @@ const runtimeRun: {
  * deterministas). Respeta `AbortSignal` durante el backoff para no bloquear
  * unmounts del componente.
  */
-async function fetchJSONWithRetry<T>(
+export async function fetchJSONWithRetry<T>(
   url: string,
   init: RequestInit,
   opts: { retries?: number; backoffMs?: number[] } = {},
@@ -269,6 +276,7 @@ async function fetchJSONWithRetry<T>(
   const backoff = opts.backoffMs ?? [1000, 3000];
   const signal = init.signal ?? undefined;
   let lastErr: unknown;
+  let inProgressLeft = AUDIT_IN_PROGRESS_RETRIES;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -276,6 +284,13 @@ async function fetchJSONWithRetry<T>(
       const res = await fetch(url, init);
       if (!res.ok) {
         const errBody = await res.text().catch(() => '');
+        // Otra solicitud (p. ej. la que perdió la conexión) sigue generando el
+        // mismo resultado: se vuelve a pedir, no se da por fallida.
+        if (res.status === 409 && errBody.includes(AUDIT_IN_PROGRESS) && inProgressLeft-- > 0) {
+          await new Promise((resolve) => setTimeout(resolve, AUDIT_IN_PROGRESS_DELAY_MS));
+          attempt -= 1;
+          continue;
+        }
         throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 300)}`);
       }
       return (await res.json()) as T;
@@ -771,13 +786,16 @@ export { derivePeriodBounds, foldReportQualifications };
 export function buildQualityRequestBody(args: {
   report: BackendFinancialReport;
   auditReport: BackendAuditReport | null;
-  language: 'es' | 'en';
+  /** Ausente: el de la versión persistida. */
+  language?: 'es' | 'en';
   preprocessed: unknown;
   /**
    * Ledger confirmado del Doctor de Datos: el servidor re-deriva el
    * preprocesado (ya ajustado) desde sus filas con él (cross-dep P1).
    */
   adjustmentLedger?: AdjustmentLedger | null;
+  /** Pide otra meta-auditoría en vez de la ya emitida (sólo por referencia). */
+  regenerate?: boolean;
 }): Record<string, unknown> {
   // Procedencia servidor (Parte V): con versión persistida viajan sólo
   // referencias; el servidor evalúa esa versión y la Parte IV persistida. Si
@@ -789,7 +807,12 @@ export function buildQualityRequestBody(args: {
   const unsavedAudit = !!args.auditReport && !args.auditReport.auditRef;
   if (ref && !unsavedAudit) {
     const auditRef = args.auditReport?.auditRef;
-    return { reportRef: ref, language: args.language, ...(auditRef ? { auditRef } : {}) };
+    return {
+      reportRef: ref,
+      language: args.language,
+      ...(auditRef ? { auditRef } : {}),
+      ...(args.regenerate ? { regenerate: true } : {}),
+    };
   }
   return {
     report: args.report,
@@ -810,10 +833,13 @@ export function buildAuditRequestBody(args: {
   report: BackendFinancialReport;
   preprocessed: unknown;
   adjustmentLedger?: AdjustmentLedger | null;
-  language: 'es' | 'en';
+  /** Ausente: el de la versión persistida. */
+  language?: 'es' | 'en';
+  /** Pide otros dictámenes en vez de los ya emitidos (sólo por referencia). */
+  regenerate?: boolean;
 }): Record<string, unknown> {
   const ref = readReportRef(args.report);
-  if (ref) return { reportRef: ref, language: args.language };
+  if (ref) return { reportRef: ref, language: args.language, ...(args.regenerate ? { regenerate: true } : {}) };
   return {
     report: args.report,
     language: args.language,
@@ -1519,9 +1545,13 @@ export async function runAuditInBackground(args: {
   preprocessed: unknown;
   /** Ledger con el que /niif ajustó ese preprocesado (el servidor lo re-deriva). */
   adjustmentLedger?: AdjustmentLedger | null;
-  language: 'es' | 'en';
+  /** Ausente: el de la versión persistida. */
+  language?: 'es' | 'en';
   signal: AbortSignal;
   callbacks: ParallelAuditCallbacks;
+  regenerate?: boolean;
+  /** Veces que vuelve a pedir un resultado que otra solicitud sigue generando. */
+  inProgressRetries?: number;
 }): Promise<ParallelAuditOutcome> {
   let res: Response;
   try {
@@ -1530,7 +1560,8 @@ export async function runAuditInBackground(args: {
       headers: { 'Content-Type': 'application/json', 'X-Stream': 'true' },
       body: JSON.stringify(buildAuditRequestBody(args)),
       signal: args.signal,
-    });
+      // Repetir una regeneración perdida emitiría un tercer resultado.
+    }, args.regenerate ? { retries: 0 } : undefined);
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') return { ok: true, value: null };
     return { ok: false, error: err instanceof Error ? err.message : 'Error desconocido' };
@@ -1545,6 +1576,7 @@ export async function runAuditInBackground(args: {
   }
 
   const box: { value: BackendAuditReport | null } = { value: null };
+  let inProgress = false;
   try {
     await consumeSSE(res, args.signal, {
       progress: (raw) => {
@@ -1559,12 +1591,20 @@ export async function runAuditInBackground(args: {
         box.value = raw as BackendAuditReport;
       },
       error: (raw) => {
-        const { detail } = raw as { detail?: string };
+        const { detail, code } = raw as { detail?: string; code?: string };
+        inProgress = code === AUDIT_IN_PROGRESS;
         throw new Error(detail || 'Error en auditoría');
       },
     });
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') return { ok: true, value: null };
+    const left = args.inProgressRetries ?? 2;
+    if (inProgress && left > 0) {
+      // Sin `regenerate`: lo que termine de emitir la otra solicitud ya es nuevo.
+      await new Promise((resolve) => setTimeout(resolve, AUDIT_IN_PROGRESS_DELAY_MS));
+      if (args.signal.aborted) return { ok: true, value: null };
+      return runAuditInBackground({ ...args, regenerate: false, inProgressRetries: left - 1 });
+    }
     return { ok: false, error: err instanceof Error ? err.message : 'Error desconocido' };
   }
 
@@ -1577,6 +1617,59 @@ export async function runAuditInBackground(args: {
     args.callbacks.onAllAuditorsComplete();
   }
   return { ok: true, value: box.value };
+}
+
+/**
+ * "Regenerar" sobre resultados ya emitidos. Si la Parte IV en pantalla es
+ * reutilizada se emiten otros dictámenes, y la meta-auditoría, si la había, se
+ * hace sobre ellos (la anterior leyó otra Parte IV; si falla queda en null). Si
+ * la reutilizada es sólo la Parte V, se regenera sólo ella.
+ */
+export async function regenerateAudits(args: {
+  report: BackendFinancialReport;
+  auditReport: BackendAuditReport | null;
+  qualityReport: BackendQualityAssessment | null;
+  signal: AbortSignal;
+}): Promise<{
+  auditReport: BackendAuditReport | null;
+  qualityReport: BackendQualityAssessment | null;
+  error: string | null;
+}> {
+  // Sin `language`: el servidor usa el de la versión, no el actual de la UI.
+  let audit = args.auditReport;
+  const renewAudit = audit !== null && isReusedAuditResult(audit);
+  if (renewAudit) {
+    const outcome = await runAuditInBackground({
+      report: args.report,
+      preprocessed: null,
+      signal: args.signal,
+      regenerate: true,
+      callbacks: { onAuditorStarted() {}, onAuditorComplete() {}, onAllAuditorsComplete() {}, onFindings() {} },
+    });
+    if (!outcome.ok || !outcome.value) {
+      return { auditReport: audit, qualityReport: args.qualityReport, error: outcome.ok ? 'la solicitud terminó sin resultado.' : outcome.error };
+    }
+    audit = outcome.value;
+  }
+  if (!args.qualityReport) return { auditReport: audit, qualityReport: null, error: null };
+  try {
+    const qualityReport = await fetchJSONWithRetry<BackendQualityAssessment>('/api/financial-quality', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildQualityRequestBody({
+        report: args.report, auditReport: audit, preprocessed: null,
+        regenerate: !renewAudit,
+      })),
+      signal: args.signal,
+    }, renewAudit ? undefined : { retries: 0 });
+    return { auditReport: audit, qualityReport, error: null };
+  } catch (err) {
+    return {
+      auditReport: audit,
+      qualityReport: renewAudit ? null : args.qualityReport,
+      error: err instanceof Error ? err.message : 'Error desconocido',
+    };
+  }
 }
 
 function splitReportIntoSections(markdown: string): ReportSection[] {
@@ -1879,6 +1972,8 @@ interface ReportViewerProps {
   adjustmentLedger?: AdjustmentLedger | null;
   onReset?: () => void;
   onPatchReport?: (newConsolidatedMarkdown: string) => void;
+  /** Regenera las Partes IV/V ya emitidas; devuelve el detalle del error, o null. */
+  onRegenerateAudits?: () => Promise<string | null>;
   onTurnsChange?: (turns: ReportIterationTurn[]) => void;
   /**
    * Markdown del reporte ORIGINAL — capturado por el host antes de regenerar
@@ -1920,6 +2015,7 @@ function ReportViewer({
   adjustmentLedger,
   onReset,
   onPatchReport,
+  onRegenerateAudits,
   onTurnsChange,
   originalContent,
   affectedAccounts,
@@ -2446,6 +2542,13 @@ function ReportViewer({
             </>
           );
         })()}
+
+        <AuditReuseNotice
+          auditReport={auditReport}
+          qualityReport={qualityReport}
+          language={language}
+          onRegenerate={onRegenerateAudits}
+        />
 
         {exportError && (
           <div className="mx-6 my-3 rounded border border-danger bg-danger/10 px-3 py-2 flex items-start gap-2 text-xs text-danger">
@@ -3596,6 +3699,44 @@ export function PipelineWorkspace() {
     [companyInfo, conversationId, rawData, initialTurns, setLastCompletedReport],
   );
 
+  // "Regenerar" en el aviso de resultado ya emitido (Partes IV/V). El reporte
+  // guardado se lee al terminar: el chat pudo añadir turnos mientras tanto.
+  const lastCompletedRef = useRef(lastCompletedReport);
+  useEffect(() => {
+    lastCompletedRef.current = lastCompletedReport;
+  }, [lastCompletedReport]);
+  const handleRegenerateAudits = useCallback(async (): Promise<string | null> => {
+    if (!backendReport || !readReportRef(backendReport) || runtimeRun.inFlight) return null;
+    // Registrado como corrida viva: "Nuevo Reporte" u otra corrida lo cancelan.
+    const controller = new AbortController();
+    runtimeRun.controller = controller;
+    runtimeRun.inFlight = true;
+    try {
+      const next = await regenerateAudits({
+        report: backendReport, auditReport, qualityReport, signal: controller.signal,
+      });
+      if (controller.signal.aborted) return null;
+      setAuditReport(next.auditReport);
+      auditReportRef.current = next.auditReport;
+      setQualityReport(next.qualityReport);
+      setPipelineState((prev) => ({
+        ...prev,
+        qualityGrade: next.qualityReport?.grade as QualityGrade | undefined,
+        qualityScore: next.qualityReport?.overallScore,
+      }));
+      const stored = lastCompletedRef.current;
+      if (stored && stored.conversationId === conversationId) {
+        setLastCompletedReport({ ...stored, auditReport: next.auditReport, qualityReport: next.qualityReport });
+      }
+      return next.error;
+    } finally {
+      if (runtimeRun.controller === controller) {
+        runtimeRun.controller = null;
+        runtimeRun.inFlight = false;
+      }
+    }
+  }, [backendReport, auditReport, qualityReport, conversationId, setLastCompletedReport, setPipelineState]);
+
   // Persistencia de turnos del chat de seguimiento.
   const handleTurnsChange = useCallback(
     (turns: ReportIterationTurn[]) => {
@@ -4102,6 +4243,7 @@ export function PipelineWorkspace() {
             adjustmentLedger={effectiveAdjustmentLedger}
             onReset={handleReset}
             onPatchReport={handlePatchReport}
+            onRegenerateAudits={handleRegenerateAudits}
             onTurnsChange={handleTurnsChange}
             originalContent={originalReport}
             affectedAccounts={diffAffectedAccounts}
