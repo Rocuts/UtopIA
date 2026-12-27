@@ -133,11 +133,14 @@ export function nationalToAlert(d: NationalDeadline, userNit?: string): Alert | 
   };
 }
 
-async function deadlineAlerts(userNit?: string): Promise<Alert[]> {
+/** `null` si el calendario no se pudo leer: no es lo mismo que «no hay fechas». */
+async function deadlineAlerts(userNit?: string): Promise<Alert[] | null> {
   try {
     const deadlines = await cargarVencimientos(
       async (year) => (await fetchVerifiedNational(year)).deadlines,
     );
+
+    if (deadlines.length === 0) return null;
 
     const out: Alert[] = [];
     for (const d of deadlines) {
@@ -148,7 +151,7 @@ async function deadlineAlerts(userNit?: string): Promise<Alert[]> {
   } catch (err) {
     // Never crash the dashboard if the calendar source layer fails.
     console.error('[alerts] Failed to load verified national deadlines.', err);
-    return [];
+    return null;
   }
 }
 
@@ -266,17 +269,28 @@ export interface GetAlertsInput {
   userNit?: string;
 }
 
-export async function getAlerts(input: GetAlertsInput = {}): Promise<Alert[]> {
+export interface AlertFeed {
+  alerts: Alert[];
+  /** `false` si no se pudo leer el calendario tributario: la lista está incompleta. */
+  calendarLoaded: boolean;
+}
+
+export async function getAlertFeed(input: GetAlertsInput = {}): Promise<AlertFeed> {
   const connections = input.erpConnections ?? [];
   const maxItems = input.maxItems ?? 12;
 
+  const deadlines = await deadlineAlerts(input.userNit);
   const buckets: Alert[] = [
     ...reportAlerts(),
     ...erpAlerts(connections),
-    ...(await deadlineAlerts(input.userNit)),
+    ...(deadlines ?? []),
   ];
 
-  return sortAlerts(buckets).slice(0, maxItems);
+  return { alerts: sortAlerts(buckets).slice(0, maxItems), calendarLoaded: deadlines !== null };
+}
+
+export async function getAlerts(input: GetAlertsInput = {}): Promise<Alert[]> {
+  return (await getAlertFeed(input)).alerts;
 }
 
 export function summarizeAlerts(alerts: Alert[]): {

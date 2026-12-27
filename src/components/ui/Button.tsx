@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
+import { CircleNotchIcon } from './icons';
 
 /**
  * Botón único de la aplicación. La acción principal va en tinta; el vino se
@@ -78,7 +78,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       {...props}
     >
       {loading ? (
-        <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+        <CircleNotchIcon className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
       ) : (
         leftIcon && (
           <span className="inline-flex shrink-0 items-center" aria-hidden="true">

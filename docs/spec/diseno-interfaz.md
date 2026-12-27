@@ -33,6 +33,10 @@ La letra es la de orbexs.co, por decisión de la persona dueña del producto: **
 
 Escala `n-*` y acentos de `globals.css`, con las reglas de polaridad de `CLAUDE.md`. El fondo es liso: `n-0` contenido, `n-50` paneles, `n-100` menú. El dorado marca selección y foco; el vino, error o peligro; el verde, que algo cuadra. Un área no tiñe su pantalla con su color. En gráficos, el color distingue series y siempre hay leyenda o rótulo.
 
+## Iconos
+
+Phosphor (abierta, MIT), siempre desde `@/components/ui/icons`; nunca `lucide-react`. Peso `regular`, 16–20px, en el color del texto que acompañan. Van sólo donde ahorran lectura: cerrar, buscar, adjuntar, descargar, desplegar, borrar, estado de una comprobación. Un botón con texto no necesita icono; un título, una fila o una sección tampoco. `weight="fill"` sólo para un estado activo o grave. Cargando: `CircleNotchIcon` con `animate-spin`.
+
 ## Lo que no va
 
 Antetítulos encima del título. Mayúsculas espaciadas. Numeración decorativa («I. Resiliencia»). Una palabra del título en otro color o cursiva. Degradados, vidrio, brillos, partículas, círculos o formas de fondo. Cuadrícula de tarjetas con icono, título y descripción. Franja de cifras gigantes. Barra de color al costado de una caja. Iconos sin función o dentro de cuadritos teñidos. Flechas de adorno en botones y enlaces. Datos unidos con « · » (usar coma, columnas o dos renglones). Pastillas (`rounded-full`) salvo avatar, interruptor o punto de estado. Esquinas de más de 6px. Sombras en lo que no flota. Entradas animadas de cada bloque, elementos que suben o crecen al pasar el cursor.

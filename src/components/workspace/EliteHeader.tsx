@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, FileText, LogOut, Menu, Settings, User as UserIcon, X } from 'lucide-react';
+import { CaretDownIcon, ListIcon, XIcon } from '@/components/ui/icons';
 import { InsightInboxButton } from '@/components/notifications/InsightInboxButton';
 import { useTheme, type Theme } from '@/components/providers/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
@@ -157,7 +157,7 @@ function UserMenu() {
           {initials}
         </span>
         <span className="sr-only">{labels.menu}</span>
-        <ChevronDown
+        <CaretDownIcon
           aria-hidden="true"
           className={cn(
             'h-3 w-3 text-bar-muted',
@@ -189,7 +189,6 @@ function UserMenu() {
                   'text-n-800 hover:bg-n-100 transition-colors',
                 )}
               >
-                <FileText className="w-3.5 h-3.5 text-n-600" />
                 <span className="flex-1 min-w-0">
                   <span className="block font-medium truncate">{labels.lastReport}</span>
                   <span className="block text-xs text-n-700 truncate">
@@ -209,7 +208,6 @@ function UserMenu() {
                 'text-n-800 hover:bg-n-100 transition-colors',
               )}
             >
-              <Settings className="w-3.5 h-3.5 text-n-600" />
               <span>{labels.settings}</span>
             </Link>
             <div
@@ -230,7 +228,6 @@ function UserMenu() {
                     'text-n-800 hover:bg-n-100 transition-colors',
                   )}
                 >
-                  <LogOut className="w-3.5 h-3.5 text-n-600" />
                   <span>{labels.signOut}</span>
                 </button>
               </>
@@ -249,7 +246,6 @@ function UserMenu() {
                     'text-n-800 hover:bg-n-100 transition-colors',
                   )}
                 >
-                  <UserIcon className="w-3.5 h-3.5 text-n-600" />
                   <span>{labels.signIn}</span>
                 </Link>
               </>
@@ -284,7 +280,7 @@ export function EliteHeader({ menuOpen, onToggleMenu }: EliteHeaderProps) {
         aria-label={menuOpen ? (es ? 'Cerrar menú' : 'Close menu') : es ? 'Abrir menú' : 'Open menu'}
         className={cn('inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-white/10 lg:hidden', BAR_FOCUS)}
       >
-        {menuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+        {menuOpen ? <XIcon className="h-5 w-5" aria-hidden="true" /> : <ListIcon className="h-5 w-5" aria-hidden="true" />}
       </button>
 
       <Link

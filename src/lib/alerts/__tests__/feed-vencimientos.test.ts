@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NACIONAL_2026 } from '@/data/calendars/nacional-2026';
 import { NACIONAL_2027 } from '@/data/calendars/nacional-2027';
-import { getAlerts } from '../feed';
+import { getAlertFeed, getAlerts } from '../feed';
 
 vi.mock('@/lib/storage/conversation-history', () => ({ listReports: () => [] }));
 
@@ -36,5 +36,12 @@ describe('avisos de vencimientos al cambiar de año', () => {
     expect(pedidos).toEqual([2027]);
     expect(ids.length).toBeGreaterThan(0);
     expect(ids.every((i) => i.startsWith('2027-'))).toBe(true);
+  });
+
+  it('si el calendario no responde lo dice, en vez de aparentar que nada vence', async () => {
+    vi.setSystemTime(new Date('2026-12-27T15:00:00Z'));
+    expect((await getAlertFeed()).calendarLoaded).toBe(true);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 503 })));
+    expect(await getAlertFeed()).toEqual({ alerts: [], calendarLoaded: false });
   });
 });

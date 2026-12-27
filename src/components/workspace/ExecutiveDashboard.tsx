@@ -8,9 +8,9 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAncoraView } from '@/hooks/useAncoraView';
-import { getAlerts } from '@/lib/alerts/feed';
+import { getAlertFeed, type AlertFeed } from '@/lib/alerts/feed';
 import { groupPending, type PendingGroupKey, type PendingItem } from '@/lib/alerts/pending';
-import type { Alert, ErpConnectionLite } from '@/lib/alerts/types';
+import type { ErpConnectionLite } from '@/lib/alerts/types';
 import { formatPesosInteger } from '@/lib/format/cop';
 import { cn } from '@/lib/utils';
 
@@ -129,25 +129,27 @@ export function ExecutiveDashboard() {
   const { view, loading: loadingView } = useAncoraView();
   const nit = view.meta.nit ?? undefined;
 
-  const [alerts, setAlerts] = useState<Alert[] | null>(null);
+  const [feed, setFeed] = useState<AlertFeed | null>(null);
   useEffect(() => {
     if (loadingView) return;
     let cancelled = false;
-    // `getAlerts` nunca lanza: si falla el calendario devuelve lo demás.
-    getAlerts({ erpConnections: readStoredConnections(), userNit: nit, maxItems: 500 }).then((list) => {
-      if (!cancelled) setAlerts(list);
+    // Nunca lanza: si falla el calendario devuelve lo demás y lo indica.
+    getAlertFeed({ erpConnections: readStoredConnections(), userNit: nit, maxItems: 500 }).then((f) => {
+      if (!cancelled) setFeed(f);
     });
     return () => {
       cancelled = true;
     };
   }, [loadingView, nit]);
 
-  const groups = useMemo(() => (alerts ? groupPending(alerts) : null), [alerts]);
+  const groups = useMemo(() => (feed ? groupPending(feed.alerts) : null), [feed]);
   const total = groups ? GROUPS.reduce((n, k) => n + groups[k].length, 0) : 0;
   const urgent = groups ? groups.fix.length + groups.week.length : 0;
 
   const summary = !groups
     ? es ? 'Revisando vencimientos y hallazgos.' : 'Checking due dates and findings.'
+    : !feed?.calendarLoaded && urgent === 0
+      ? es ? 'No hay correcciones pendientes en los informes.' : 'There are no pending corrections in the reports.'
     : total === 0
       ? es ? 'No hay vencimientos ni correcciones en los próximos 90 días.' : 'No due dates or corrections in the next 90 days.'
       : urgent === 0
@@ -174,6 +176,13 @@ export function ExecutiveDashboard() {
           {es ? 'Pendientes' : 'To do'}
         </h1>
         <p role="status" className="mt-2 text-md text-n-700">{summary}</p>
+        {feed && !feed.calendarLoaded && (
+          <p role="alert" className="mt-4 rounded-md bg-notice px-4 py-3 text-sm text-n-1000">
+            {es
+              ? 'No se pudo cargar el calendario tributario, así que aquí faltan los vencimientos. Recargue la página para intentarlo de nuevo.'
+              : 'The tax calendar could not be loaded, so due dates are missing here. Reload the page to try again.'}
+          </p>
+        )}
         {groups && !nit && groups.week.length + groups.month.length + groups.later.length > 0 && (
           <p className="mt-1 max-w-xl text-sm text-n-700">
             {es
